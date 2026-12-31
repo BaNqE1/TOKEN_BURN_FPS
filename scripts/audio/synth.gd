@@ -2,7 +2,11 @@ extends RefCounted
 ## 効果音を計算で作る。起動時に1回だけ動く。
 
 const RATE := 44100
+const STYLES := ["やわらかい(控えめ)", "重い", "室内で響く", "短く軽い", "乾いた(以前の音)"]
+const KILLS := ["ジャキン(刃)", "ガキン(重い金属)", "シャキーン(高く光る)", "ズバッ(斬撃)", "ピロン(以前の音)"]
+const DRY := 4  # STYLES で、手を加えない番号
 
+var style := DRY  # 銃声だけに使う
 var _rng := RandomNumberGenerator.new()
 
 
@@ -96,8 +100,47 @@ func _tone(out: PackedFloat32Array, at: float, level: float, decay: float, from:
 		out[i] += sin(phase) * level * envelope * minf(1.0, t / 0.001)
 
 
+## 1次の低域通過。後の処理で何度も使う
+func _low(from: PackedFloat32Array, high: float) -> PackedFloat32Array:
+	var out := from.duplicate()
+	var a := 1.0 - exp(-TAU * high / RATE)
+	var smooth := 0.0
+	for i in out.size():
+		smooth += (out[i] - smooth) * a
+		out[i] = smooth
+	return out
+
+
+## できあがった銃声の性格を変える。どの銃にも同じように効くので、銃どうしの違いは残る
+func _restyle(dry: PackedFloat32Array) -> PackedFloat32Array:
+	var out := dry
+	match style:
+		0:  # やわらかい: 耳に刺さる高い所と、鋭い立ち上がりを丸める
+			out = _low(_low(dry, 2400.0), 5000.0)
+			for i in 90:
+				out[i] *= (i + 1) / 90.0
+		1:  # 重い: 高い所を抑え、低い所を足す
+			var body := _low(dry, 2200.0)
+			var deep := _low(_low(dry, 170.0), 170.0)
+			for i in dry.size():
+				out[i] = body[i] + deep[i] * 2.6 + dry[i] * 0.2
+		2:  # 室内で響く: 壁からの跳ね返りを重ね、尾を引かせる
+			out = _low(dry, 7000.0)
+			out.resize(dry.size() + int(0.35 * RATE))
+			_reflect(out, [[0.009, 0.42], [0.016, 0.36], [0.027, 0.3], [0.041, 0.24], [0.063, 0.18], [0.092, 0.12], [0.14, 0.08]])
+			_band(out, 0.012, 0.14, 7.5, 180.0, 2200.0, 0.01)
+		3:  # 短く軽い: 響きをすぐ切る
+			out = _low(dry, 5200.0)
+			for i in out.size():
+				out[i] *= exp(-maxf(0.0, i / float(RATE) - 0.018) * 26.0)
+	return out
+
+
 ## 音量をそろえてWAVにする。drive が大きいほど歪んで太くなる
 func _finish(out: PackedFloat32Array, peak: float, drive := 1.0) -> AudioStreamWAV:
+	if style != DRY:
+		out = _restyle(out)
+		peak *= [0.6, 0.8, 0.75, 0.62][style]
 	var top := 0.0001
 	for i in out.size():
 		out[i] = tanh(out[i] * drive)
@@ -115,27 +158,21 @@ func _finish(out: PackedFloat32Array, peak: float, drive := 1.0) -> AudioStreamW
 	return stream
 
 
-## 銃声。style: 0=乾いた 1=重い 2=室内で響く
-func gun(style := 0) -> AudioStreamWAV:
-	var heavy := style == 1
-	var room := style == 2
-	var out := _blank(0.75 if room else 0.5)
+## AR の銃声
+func gun() -> AudioStreamWAV:
+	var out := _blank(0.5)
 	# 衝撃波: 1ミリ秒に満たない鋭い立ち上がり
 	for i in 22:
 		out[i] += 3.2 * (1.0 - i / 11.0)
-	_band(out, 0.0, 1.0 if heavy else 1.5, 170.0, 2200.0, 15000.0)   # 破裂の「パッ」
-	_band(out, 0.0003, 1.5, 62.0, 350.0, 3800.0)                       # 発砲の本体
-	_band(out, 0.001, 1.7 if heavy else 0.8, 30.0 if heavy else 44.0, 55.0, 330.0)  # 腹に来る低音
-	_band(out, 0.004, 0.22, 16.0, 250.0, 2600.0)                       # 銃口から広がるガス
-	_band(out, 0.038, 0.1, 120.0, 1800.0, 7000.0)                      # ボルトの往復
+	_band(out, 0.0, 1.5, 170.0, 2200.0, 15000.0)      # 破裂の「パッ」
+	_band(out, 0.0003, 1.5, 62.0, 350.0, 3800.0)      # 発砲の本体
+	_band(out, 0.001, 0.8, 44.0, 55.0, 330.0)         # 腹に来る低音
+	_band(out, 0.004, 0.22, 16.0, 250.0, 2600.0)      # 銃口から広がるガス
+	_band(out, 0.038, 0.1, 120.0, 1800.0, 7000.0)     # ボルトの往復
 	for i in out.size():
 		out[i] = tanh(out[i] * 0.9) * (1.0 + 1.0 * exp(-300.0 * i / RATE))  # 頭の破裂を反響より前に出す
-	if room:
-		_reflect(out, [[0.009, 0.5], [0.016, 0.42], [0.027, 0.34], [0.041, 0.27], [0.063, 0.2], [0.092, 0.13]])
-		_band(out, 0.012, 0.17, 7.5, 180.0, 2200.0, 0.01)
-	else:
-		_reflect(out, [[0.011, 0.24], [0.023, 0.16], [0.043, 0.1]])
-		_band(out, 0.015, 0.05, 11.0, 150.0, 1500.0, 0.01)
+	_reflect(out, [[0.011, 0.24], [0.023, 0.16], [0.043, 0.1]])
+	_band(out, 0.015, 0.05, 11.0, 150.0, 1500.0, 0.01)
 	return _finish(out, 0.92, 1.0)
 
 
@@ -269,11 +306,63 @@ func head() -> AudioStreamWAV:
 	return _finish(out, 0.95, 1.4)
 
 
+# ---- 撃破音の候補 ----
+
+## 金属の「キン」。整数倍にならない高さを重ねると、鈴や笛ではなく刃物に聞こえる
+func _ring(out: PackedFloat32Array, at: float, level: float, base: float, decay: float) -> void:
+	var ratios := [1.0, 1.47, 2.09, 2.56, 3.39, 4.08]
+	for i in ratios.size():
+		var f: float = base * ratios[i]
+		if f < 15000.0:
+			_tone(out, at, level * [1.0, 0.7, 0.8, 0.45, 0.4, 0.25][i], decay * (1.0 + i * 0.35), f * 1.004, f, 60.0)
+			_tone(out, at, level * 0.35, decay * (1.2 + i * 0.35), f * 1.006)  # わずかにずらして、うなりを出す
+
+
 func kill() -> AudioStreamWAV:
-	var out := _blank(0.35)
-	_tone(out, 0.0, 0.6, 22.0, 880.0)
-	_tone(out, 0.07, 0.7, 15.0, 1320.0)
-	return _finish(out, 0.6)
+	return kill_style(0)
+
+
+## 番号は KILLS の順
+func kill_style(style: int) -> AudioStreamWAV:
+	var out := _blank(0.9)
+	match style:
+		0:  # ジャキン: 刃がこすれて「ジャッ」、すぐ「キン!」
+			_band(out, 0.0, 0.75, 38.0, 2600.0, 9500.0, 0.012)
+			_band(out, 0.022, 0.6, 60.0, 1500.0, 6000.0, 0.004)
+			_band(out, 0.06, 1.5, 230.0, 2500.0, 14000.0)
+			_ring(out, 0.06, 0.34, 2350.0, 9.0)
+			_tone(out, 0.06, 0.95, 22.0, 190.0, 62.0, 40.0)
+		1:  # ガキン: 重い金属がかみ合う
+			_band(out, 0.0, 0.9, 60.0, 500.0, 3500.0)
+			_band(out, 0.05, 1.7, 90.0, 700.0, 7000.0)
+			_ring(out, 0.05, 0.36, 1120.0, 11.0)
+			_tone(out, 0.05, 1.4, 14.0, 150.0, 48.0, 30.0)
+		2:  # シャキーン: 高く長く光る
+			_band(out, 0.0, 0.5, 22.0, 4000.0, 13000.0, 0.03)
+			_ring(out, 0.055, 0.32, 3150.0, 4.6)
+			for i in 4:
+				_tone(out, 0.075 + i * 0.045, 0.2, 9.0, [2093.0, 2637.0, 3136.0, 4186.0][i])
+			_tone(out, 0.055, 0.5, 26.0, 200.0, 80.0, 40.0)
+		3:  # ズバッ: 空気を裂いて、重く落ちる
+			_band(out, 0.0, 1.1, 26.0, 900.0, 6500.0, 0.03)
+			_band(out, 0.045, 1.6, 34.0, 250.0, 2600.0, 0.002)
+			_tone(out, 0.045, 1.7, 9.0, 130.0, 38.0, 18.0)
+			_ring(out, 0.05, 0.12, 2700.0, 12.0)
+		_:  # ピロン: これまでの音
+			_tone(out, 0.0, 0.6, 22.0, 880.0)
+			_tone(out, 0.07, 0.7, 15.0, 1320.0)
+			return _finish(out, 0.6)
+	return _finish(out, 0.9, 1.25)
+
+
+## 木の板を撃ち抜いた「バキッ」
+func pierce() -> AudioStreamWAV:
+	var out := _blank(0.25)
+	_band(out, 0.0, 1.3, 75.0, 500.0, 3200.0)
+	_band(out, 0.0, 0.9, 45.0, 180.0, 800.0)
+	for i in 5:
+		_band(out, 0.012 + _rng.randf() * 0.07, _rng.randf_range(0.3, 0.7), 200.0, 900.0, 4500.0)
+	return _finish(out, 0.75, 1.2)
 
 
 func impact() -> AudioStreamWAV:

@@ -18,6 +18,34 @@ func _run() -> void:
 		check("音がある: " + title, peak > 10000 and peak < 32767 and loud > 0.01,
 				"%.2f秒 最大%.2f 平均%.3f" % [stream.get_length(), peak / 32768.0, loud])
 
+	# ---- 選べる銃声、撃破音、背景音
+	var sizes := []
+	for i in Sfx.Synth.STYLES.size():
+		var synth := Sfx.Synth.new(5)
+		synth.style = i
+		sizes.append(_loud(synth.gun()))
+	check("最初の銃声は、以前の音よりはっきり小さい", sizes[0] < sizes[4] * 0.75, str(sizes.map(func(v: float) -> String: return "%.3f" % v)))
+	check("銃声の種類は、どれも鳴る", sizes.all(func(v: float) -> bool: return v > 0.02))
+	for i in Sfx.Synth.KILLS.size():
+		check("撃破音がある: " + Sfx.Synth.KILLS[i], _loud(Sfx.Synth.new(5).kill_style(i)) > 0.02)
+	for i in range(1, Sfx.MUSIC.size()):
+		var music: AudioStreamWAV = load(Sfx.MUSIC_FILES[i])
+		check("背景音は繰り返す: " + Sfx.MUSIC[i], music.loop_mode == AudioStreamWAV.LOOP_FORWARD and music.get_length() > 30.0
+				and absf(music.loop_end - music.get_length() * music.mix_rate) < 2.0, "%.1f秒" % music.get_length())
+	Settings.gun_sound = 3
+	Sfx.change_gun_sound()
+	Sfx.wait_tasks()
+	check("選び直すと、全部の銃が新しい音になる", Sfx.GUNS.all(func(t: String) -> bool: return Sfx.streams[t].size() == Sfx.VARIANTS.get(t, 1))
+			and is_equal_approx(Sfx.streams.sniper[0].get_length(), 1.0))
+	Settings.gun_sound = 0
+	Sfx.log.clear()
+	Settings.kill_sound = Sfx.Synth.KILLS.size()
+	Sfx.kill(false, 1)
+	check("撃破音「なし」なら鳴らない", count("kill") == 0)
+	Settings.kill_sound = 0
+	Sfx.kill(true, 3)
+	check("撃破音が鳴る", count("kill") == 1)
+
 	var lane := Vector3(-11, 0, 6.5)
 	var east := -PI / 2
 	var reaches := {}
@@ -69,6 +97,14 @@ func _run() -> void:
 	var near_sound := Sfx.at("step", Vector3(-8, 0.5, -4), 20.0)
 	check("見える所の音はこもらない", near_sound.bus == "Master" and near_sound.max_distance == 20.0)
 	check("壁の向こうの音はこもる", Sfx.at("step", Vector3(-2, 0.5, -4), 20.0).bus == "Muffled")
+
+
+func _loud(stream: AudioStreamWAV) -> float:
+	var total := 0.0
+	var n := mini(4410, stream.data.size() / 2)  # 出だしの0.1秒
+	for i in n:
+		total += pow(stream.data.decode_s16(i * 2) / 32768.0, 2.0)
+	return sqrt(total / n)
 
 
 func count(title: String) -> int:

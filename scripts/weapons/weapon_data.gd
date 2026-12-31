@@ -9,7 +9,7 @@ const Rules := preload("res://scripts/match/rules.gd")
 @export var shield := false              ## 盾。撃てない代わりに、持っている間は前からの弾を止める
 @export var scope := false               ## 狙うとスコープの画面になる
 @export var bolt_action := false         ## 1発ごとにボルトを引く
-@export_range(0.3, 1) var move_scale := 1.0  ## 持っている間の移動の速さ
+@export_range(0.3, 1.2) var move_scale := 1.0  ## 持っている間の移動の速さ
 
 @export_group("ダメージ (体力100)")
 @export var chest_damage := 32.0

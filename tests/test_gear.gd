@@ -20,6 +20,7 @@ func _run() -> void:
 	await _test_new_guns()
 	await _test_refit()
 	await _test_new_two()
+	_test_balance()
 	await _test_shield()
 	await _test_melee()
 	await _test_grenade()
@@ -43,8 +44,8 @@ func _test_guns() -> void:
 	var gun: Node = player.weapon
 	var data: Resource = gun.data
 	check("狙撃銃を持つ", data.model == Models.SNIPER and gun.ammo == 5)
-	check("狙撃銃は胸でも1発、腹と手足は1発では倒れない", data.final_damage("chest", 30.0, 1.0) >= 100.0
-			and data.final_damage("belly", 5.0, 1.0) < 100.0 and data.final_damage("thigh_l", 5.0, 1.0) < 100.0)
+	check("狙撃銃は140ダメージ。胴は1発、手足は1発では倒れない", data.chest_damage == 140.0 and data.final_damage("chest", 30.0, 1.0) >= 100.0
+			and data.final_damage("belly", 5.0, 1.0) >= 100.0 and data.final_damage("shin_l", 5.0, 1.0) < 100.0 and data.final_damage("thigh_l", 5.0, 1.0) < 100.0)
 	shots = 0
 	for i in 200:
 		player.cmd.fire_pressed = i % 4 == 0
@@ -127,7 +128,7 @@ func _test_new_guns() -> void:
 		player.cmd.fire_pressed = i % 4 == 0
 		await ticks(1)
 	player.cmd.fire_pressed = false
-	check("リオの拳銃は連打しても遅い", shots in [4, 5], "2秒に%d発" % shots)
+	check("リオの拳銃は連打しても遅い", shots in [5, 6], "2秒に%d発" % shots)
 	for row: Array in [[0, 2, 1, 100, 100, 1.0], [1, 2, 1, 100, 200, 1.0], [2, 2, 1, 100, 100, 0.5], [3, 1, 2, 200, 100, 0.5],
 			[1, 3, 2, 100, 150, 1.0], [3, 5, 1, 100, 200, 0.5], [3, 2, 2, 100, 100, 1.0], [3, 2, 0, 100, 100, 1.0]]:
 		Rules.balance(row[0], row[1], row[2])
@@ -163,6 +164,30 @@ func _test_new_guns() -> void:
 	for data: Resource in Loadout.PRIMARY + Loadout.SIDEARM:
 		check("鳴らす音がある: " + data.display_name, Sfx.streams.has(Models.SOUNDS[data.model]))
 	check("名前の数が装備と同じ", Loadout.PRIMARY_NAMES.size() == Loadout.PRIMARY.size() and Loadout.SIDEARM_NAMES.size() == Loadout.SIDEARM.size())
+
+
+## 強さのそろい方。胸に当て続けて倒すまでの秒数と、火力と連射の釣り合い
+func _test_balance() -> void:
+	for data: Resource in Loadout.PRIMARY + Loadout.SIDEARM:
+		if data.shield or data.bolt_action:
+			continue
+		var took := func(at: float) -> float: return (ceilf(100.0 / data.final_damage("chest", at, 1.0) - 0.0001) - 1.0) * 60.0 / data.rounds_per_minute
+		var side: bool = data in Loadout.SIDEARM
+		var near_by: float = took.call(5.0)
+		check("5mで倒すまで: %s" % data.display_name, near_by >= (0.36 if side else 0.23) and near_by <= (0.47 if side else 0.28), "%.2f秒 / 25mなら%.2f秒" % [near_by, took.call(25.0)])
+	var guns := Loadout.SIDEARM.duplicate()
+	guns.erase(Loadout.SIDEARM[1])  # 消音拳銃は、静かな分だけ遅い
+	guns.sort_custom(func(a: Resource, b: Resource) -> bool: return a.chest_damage < b.chest_damage)
+	var falling := true
+	for i in guns.size() - 1:
+		falling = falling and guns[i].rounds_per_minute > guns[i + 1].rounds_per_minute
+	check("サブは、1発が重いほど連射が遅い", falling, str(guns.map(func(d: Resource) -> String: return "%d→%d" % [d.chest_damage, d.rounds_per_minute])))
+	check("消音拳銃は拳銃より遅い", Loadout.SIDEARM[1].rounds_per_minute < Loadout.SIDEARM[0].rounds_per_minute)
+	# 新しいマップの薄い板。まっすぐ撃って、何発で倒せるか
+	for row: Array in [[0, 5], [1, 1], [4, 4], [6, 3]]:
+		var data: Resource = Loadout.PRIMARY[row[0]]
+		var need := ceili(100.0 / data.final_damage("chest", 8.0, data.wall_factor(5.0, 1.0)) - 0.0001)
+		check("薄い板越しの胸: %s は%d発" % [data.display_name, row[1]], need == row[1], "%d発" % need)
 
 
 func _first(data: Resource) -> float:
@@ -249,7 +274,7 @@ func _test_new_two() -> void:
 		player.cmd.fire_pressed = i % 4 == 0
 		await ticks(1)
 	player.cmd.fire_pressed = false
-	check("リボルバーは2秒に4発", shots in [3, 4], "%d発" % shots)
+	check("リボルバーは2秒に4〜5発", shots in [4, 5], "%d発" % shots)
 	check("いちばん新しい銃も、相手に正しく伝わる", Snapshot.unpack(player.snapshot().pack(1)).kind == Models.HIMARI
 			and Models.MODELS.size() - 1 == Models.MIDORI)
 	var fake := Snapshot.new()

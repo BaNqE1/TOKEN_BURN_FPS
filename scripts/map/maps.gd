@@ -14,6 +14,9 @@ const LIST := {
 	"town": ["ニュータウン", "res://scripts/map/arena_town.gd", "48×30m  2階建ての家が向かい合う通りに、戦車が2台", LARGE],
 	"heli": ["ヘリポート", "res://scripts/map/arena_heli.gd", "54×34m  一段高い発着台と、ヘリが2機", LARGE],
 	"depot": ["補給基地", "res://scripts/map/arena_depot.gd", "50×34m  屋根に上がれる倉庫と、広場の戦車", LARGE],
+	"planks": ["長屋", "res://scripts/map/arena_planks.gd", "48×32m  薄い板の家が並ぶ。壁抜きが主役", LARGE],
+	"station": ["駅", "res://scripts/map/arena_station.gd", "56×34m  一段高いホームと、通り抜けられる木造の電車", LARGE],
+	"site": ["工事現場", "res://scripts/map/arena_site.gd", "52×34m  上から撃てる足場と、ベニヤの仕切り", LARGE],
 	"range": ["射撃場", "res://scenes/maps/test_room.tscn", "練習用"],
 }
 

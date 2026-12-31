@@ -6,7 +6,8 @@ const Maps := preload("res://scripts/map/maps.gd")
 const CELL := 0.25
 ## 歩いて上がれるはずの高い所
 const HIGH := {"town": [Vector3(-12.5, 2.7, 0), Vector3(-10.2, 2.7, 0)], "heli": [Vector3(0, 1.2, 0), Vector3(-15.8, 2.7, 0)],
-	"depot": [Vector3(-10, 2.8, 2.5), Vector3(-17, 2.8, 8)]}
+	"depot": [Vector3(-10, 2.8, 2.5), Vector3(-17, 2.8, 8)],
+	"station": [Vector3(0, 1, 3), Vector3(-7.6, 1, 4)], "site": [Vector3(-10.5, 2.6, 1)]}
 const CLIMB := 0.13  # 1マス進む間に上がれる高さ(坂)
 
 var arena: Node3D
@@ -91,6 +92,8 @@ func _check(which: String) -> void:
 							lines.append("%.1f→%.1f" % [a.z, b.z])
 					if h > 1.5 and h < 2.0 and Ballistics.trace(space, [], a, (b - a).normalized(), sniper).end.x > -x - 1.0:
 						pierced += 1
+						if open:
+							lines.append("抜%.1f→%.1f" % [a.z, b.z])
 		check("%s: 開始位置から相手の陣地が見えない(ドア%s)" % [which, "開" if open else "閉"], seen == 0 and pierced == 0,
 				"見える%d 狙撃銃で抜ける%d %s" % [seen, pierced, " ".join(lines.slice(0, 40))])
 

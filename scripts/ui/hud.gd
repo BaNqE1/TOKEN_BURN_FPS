@@ -9,6 +9,11 @@ const Rules := preload("res://scripts/match/rules.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const Look := preload("res://scripts/ui/look.gd")
 const MapPicker := preload("res://scripts/ui/map_picker.gd")
+const Synth := preload("res://scripts/audio/synth.gd")
+const GOLD := Color(1.0, 0.78, 0.25)  # 頭に当たった印
+const MARK_TIME := 0.22
+const KILL_TIME := 0.9
+const STREAK_TIME := 10.0  # この間に続けて倒すと、連続撃破に数える
 const ZONE_BAR := 210.0   # エリアの棒の長さ
 const FEED_TIME := 5.0
 
@@ -20,7 +25,12 @@ var _cross := Control.new()
 var _board := Control.new()  # 得点、エリア、体力、弾、撃破の知らせ
 var _hit := Label.new()
 var _mark := 0.0
-var _killed := false
+var _mark_head := false
+var _mark_wall := false
+var _kill := 0.0           # 撃破の印の残り秒数
+var _kill_text := ""
+var _streak := 0
+var _streak_left := 0.0
 var _hit_time := 0.0
 var _show_hitboxes := false
 var _headline := Label.new()    # 大きい知らせ
@@ -156,18 +166,27 @@ func _build_menu() -> void:
 	box = _tab(_tabs, "設定")
 	_add_number(box, "マウス感度(CSと同じ値)", 0.05, 10.0, 0.01, Settings.sensitivity,
 			func(v: float) -> void: Settings.sensitivity = v)
-	_add_number(box, "音量", 0, 100, 5, Settings.volume,
+	_add_number(box, "全体の音量", 0, 100, 5, Settings.volume,
 			func(v: float) -> void:
 				Settings.volume = v
 				Sfx.apply_volume())
-	var choice := OptionButton.new()
-	for title in ["乾いた", "重い", "室内で響く"]:
-		choice.add_item(title)
-	choice.selected = Settings.gun_sound
-	choice.item_selected.connect(func(index: int) -> void:
+	_add_choice(box, "銃声(選ぶと鳴ります)", Synth.STYLES, Settings.gun_sound, func(index: int) -> void:
 		Settings.gun_sound = index
 		Sfx.change_gun_sound())
-	box.add_child(Look.choice("銃声(選ぶと鳴ります)", choice, 260))
+	_add_number(box, "銃声の音量", 0, 100, 5, Settings.gun_volume,
+			func(v: float) -> void:
+				Settings.gun_volume = v
+				Sfx.own("gun", -4.0))
+	_add_choice(box, "撃破音(選ぶと鳴ります)", Synth.KILLS + ["なし"], Settings.kill_sound, func(index: int) -> void:
+		Settings.kill_sound = index
+		Sfx.change_kill_sound())
+	_add_choice(box, "背景音", Sfx.MUSIC, Settings.music, func(index: int) -> void:
+		Settings.music = index
+		Sfx.play_music())
+	_add_number(box, "背景音の音量", 0, 100, 5, Settings.music_volume,
+			func(v: float) -> void:
+				Settings.music_volume = v
+				Sfx.apply_volume())
 	_add_number(box, "視野角(水平)", 70, 110, 1, Settings.fov,
 			func(v: float) -> void: Settings.fov = v)
 	_add_switch(box, "リーンは1回押すと傾いたまま(オフ: 長押し)", Settings.lean_toggle,
@@ -271,6 +290,15 @@ func _add_number(box: Control, title: String, low: float, high: float, step: flo
 	box.add_child(Look.choice(title, spin, 260))
 
 
+func _add_choice(box: Control, title: String, names: Array, value: int, changed: Callable) -> void:
+	var choice := OptionButton.new()
+	for each: String in names:
+		choice.add_item(each)
+	choice.selected = value
+	choice.item_selected.connect(changed)
+	box.add_child(Look.choice(title, choice, 260))
+
+
 func _in_lobby() -> bool:
 	return get_parent().lobby.visible and get_parent().lobby.is_inside_tree()
 
@@ -312,9 +340,13 @@ func _on_fired(shot: Dictionary) -> void:
 
 ## 当たったときの印と説明。グレネードもここへ来る
 func show_hit(shot: Dictionary) -> void:
-	_mark = 0.18
+	_mark = MARK_TIME
 	_hit_time = 2.5
-	_killed = shot.killed
+	_mark_head = shot.part == "head"
+	_mark_wall = shot.walls > 0
+	var downs: int = shot.hits.filter(func(each: Dictionary) -> bool: return each.killed).size() if shot.has("hits") else int(shot.killed)
+	if downs > 0:
+		_show_down(shot, downs)
 	if shot.part == "shield":
 		_mark = 0.0
 		_hit.text = "盾に防がれた  脚か、横と後ろを狙う"
@@ -328,6 +360,19 @@ func show_hit(shot: Dictionary) -> void:
 	if shot.walls > 0:
 		text += "  壁抜き(威力%.0f%%)" % (shot.wall * 100.0)
 	_hit.text = text + ("  撃破" if shot.killed else "  残り %.0f" % shot.target.health)
+
+
+## 倒した: 大きい印と、音。続けて倒すと数が出て、音も高くなる
+func _show_down(shot: Dictionary, count: int) -> void:
+	_streak = count if _streak_left <= 0.0 else _streak + count
+	_streak_left = STREAK_TIME
+	_kill = KILL_TIME
+	_kill_text = "ヘッドショット" if _mark_head else {"grenade": "グレネード", "melee": "ロールケーキ"}.get(shot.part, "撃破")
+	if _mark_wall:
+		_kill_text = "壁抜き " + _kill_text
+	if _streak > 1:
+		_kill_text += "  ×%d" % _streak
+	Sfx.kill(_mark_head, _streak)
 
 
 func _notification(what: int) -> void:
@@ -356,6 +401,8 @@ func _process(delta: float) -> void:
 	_use_hint.text = "%s   %s" % [Settings.key_name("use"), main.map.use_name(use)] if use >= 0 else ""
 	_use_hint.visible = use >= 0
 	_mark = maxf(0.0, _mark - delta)
+	_kill = maxf(0.0, _kill - delta)
+	_streak_left = maxf(0.0, _streak_left - delta)
 	_hit_time = maxf(0.0, _hit_time - delta)
 	_hit.visible = _hit_time > 0.0
 	for each in _feed:
@@ -549,12 +596,9 @@ func _draw_cross() -> void:
 		_draw_scope(c)
 	if _pain > 0.0:
 		_draw_pain(c)
+	_draw_marks(c)  # 相打ちでも見えるように、倒れていても出す
 	if player.dead:
 		return
-	if _mark > 0.0:
-		var tint := Color(1, 0.2, 0.15) if _killed else Color.WHITE
-		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			_cross.draw_line(c + d * 7, c + d * 14, tint, 2.5)
 	if (player.ads > 0.6 or player.weapon.data.shield) and not player.third_person:
 		return  # 銃のサイトで狙う。盾は撃てない
 	var gap := maxf(4.0, tan(deg_to_rad(player.weapon.spread(player) + player.weapon.data.pellet_spread)) * scale)
@@ -562,6 +606,42 @@ func _draw_cross() -> void:
 	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		_cross.draw_line(c + d * gap, c + d * (gap + 8), Color(0, 0, 0, 0.7), 4)
 		_cross.draw_line(c + d * gap, c + d * (gap + 8), color, 2)
+
+
+## 当たった印は白、頭は金。倒すと赤く大きくはじけて、輪が広がる
+func _draw_marks(c: Vector2) -> void:
+	if _kill > 0.0:
+		var t := 1.0 - _kill / KILL_TIME
+		var pop := 1.0 + 0.9 * exp(-t * 22.0)  # 出た瞬間だけ大きい
+		var alpha := clampf(_kill / 0.3, 0.0, 1.0)
+		var tint := Color(GOLD if _mark_head else Color(1, 0.2, 0.15), alpha)
+		_draw_x(c, 10.0 * pop, 24.0 * pop, 4.5, Color(1, 0.2, 0.15, alpha))
+		var spread := 1.0 - pow(1.0 - minf(1.0, t * 2.6), 3.0)
+		if spread < 1.0:
+			_cross.draw_arc(c, 20.0 + 46.0 * spread, 0, TAU, 48, Color(tint, 1.0 - spread), 5.0 * (1.0 - spread) + 1.0, true)
+			for i in 8:
+				var d := Vector2.from_angle(TAU * (i + 0.5) / 8.0)
+				_cross.draw_line(c + d * (30 + 40 * spread), c + d * (38 + 56 * spread), Color(tint, 1.0 - spread), 3.0, true)
+		var font := _board.get_theme_default_font()
+		var size := int(26 * (1.0 + 0.35 * exp(-t * 20.0)))
+		var at := c + Vector2(-font.get_string_size(_kill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2, 92)
+		_cross.draw_string_outline(font, at, _kill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 7, Color(0, 0, 0, 0.8 * alpha))
+		_cross.draw_string(font, at, _kill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, tint if _mark_head else Color(1, 1, 1, alpha))
+	elif _mark > 0.0:
+		var t := 1.0 - _mark / MARK_TIME
+		var push := 1.0 + 0.45 * exp(-t * 9.0)
+		var tint := Color(GOLD if _mark_head else Color.WHITE, clampf(_mark / 0.08, 0.0, 1.0))
+		_draw_x(c, 7.0 * push, (17.0 if _mark_head else 14.0) * push, 3.0 if _mark_head else 2.5, tint)
+		if _mark_wall:  # 壁越しに当たったことが分かるように、両脇に縦の線を添える
+			for side: int in [-1, 1]:
+				_cross.draw_line(c + Vector2(24 * side, -10), c + Vector2(24 * side, 10), Color(0, 0, 0, tint.a * 0.7), 5.0)
+				_cross.draw_line(c + Vector2(24 * side, -9), c + Vector2(24 * side, 9), tint, 2.5)
+
+
+func _draw_x(c: Vector2, from: float, to: float, width: float, tint: Color) -> void:
+	for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		_cross.draw_line(c + d * (from - 1), c + d * (to + 1), Color(0, 0, 0, tint.a * 0.7), width + 2.5)
+		_cross.draw_line(c + d * from, c + d * to, tint, width, true)
 
 
 ## 狙撃銃のスコープ: 丸い視界の外を黒くし、細い十字と中心の点を出す

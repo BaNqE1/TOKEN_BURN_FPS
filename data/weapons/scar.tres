@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 display_name = "SCAR"
+falloff_min = 0.77
 model = 8
 chest_damage = 44.0
 belly_damage = 44.0

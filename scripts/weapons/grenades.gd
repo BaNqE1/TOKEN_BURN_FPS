@@ -59,7 +59,7 @@ func _explode(at: Vector3) -> void:
 					"distance": at.distance_to(target.global_position + Vector3.UP * 0.9)}
 			shot.killed = target.take_hit(shot)
 			hit.emit(shot)
-			Sfx.own("kill" if shot.killed else "hit", -3.0)
+			Sfx.own("hit", -3.0)
 	var player: Node = _main.player
 	if not player.dead:
 		var own := blast(space, at, player.parts_in_world(), player.shield_plate(), data) * data.self_scale

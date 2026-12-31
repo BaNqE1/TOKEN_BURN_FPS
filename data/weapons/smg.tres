@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 display_name = "SMG"
+move_scale = 1.05
 model = 10
 chest_damage = 24.0
 belly_damage = 24.0

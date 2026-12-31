@@ -29,7 +29,11 @@ var sensitivity := 1.0
 var vault_along_movement := true  # false なら遮蔽に対してまっすぐ越える
 var lean_toggle := false  # true なら1回押すと傾いたままになる
 var volume := 70.0  # 0..100
-var gun_sound := 0   # 0=乾いた 1=重い 2=室内で響く
+var gun_sound := 0   # 銃声の種類。synth.gd の STYLES の番号
+var gun_volume := 70.0  # 0..100
+var kill_sound := 0  # 撃破音の種類。synth.gd の KILLS の番号。最後の次は「なし」
+var music := 1       # 背景音の種類。sfx.gd の MUSIC の番号。0 は「なし」
+var music_volume := 35.0  # 0..100
 var fov := 90.0  # 水平視野角(16:9基準)
 var primary := 0     # loadout.gd の番号
 var sidearm := 0
@@ -63,7 +67,11 @@ func _enter_tree() -> void:
 		pool = file.get_value("play", "pool", pool) if file.get_value("play", "pool", pool) is Array else []
 		tough = file.get_value("play", "tough", tough) == true
 		handicap = clampi(file.get_value("play", "handicap", handicap), 0, 3)
-		gun_sound = clampi(file.get_value("audio", "gun_sound", gun_sound), 0, 2)
+		gun_sound = clampi(file.get_value("audio", "gun_sound", gun_sound), 0, 4)
+		gun_volume = clampf(file.get_value("audio", "gun_volume", gun_volume), 0.0, 100.0)
+		kill_sound = clampi(file.get_value("audio", "kill_sound", kill_sound), 0, 5)
+		music = clampi(file.get_value("audio", "music", music), 0, 3)
+		music_volume = clampf(file.get_value("audio", "music_volume", music_volume), 0.0, 100.0)
 		volume = file.get_value("audio", "volume", volume)
 		details = file.get_value("video", "details", details) == true
 		fov = file.get_value("video", "fov", fov)
@@ -94,6 +102,10 @@ func save() -> void:
 	file.set_value("play", "handicap", handicap)
 	file.set_value("audio", "volume", volume)
 	file.set_value("audio", "gun_sound", gun_sound)
+	file.set_value("audio", "gun_volume", gun_volume)
+	file.set_value("audio", "kill_sound", kill_sound)
+	file.set_value("audio", "music", music)
+	file.set_value("audio", "music_volume", music_volume)
 	for action: String in binds:
 		file.set_value("keys", action, binds[action])
 	file.save(PATH)

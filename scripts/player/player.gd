@@ -232,9 +232,9 @@ func _on_fired(shot: Dictionary) -> void:
 	elif shot.has("target"):
 		Sfx.own("head" if shot.part == "head" else "hit", -1.0)
 		shot.target.flash_part(shot.part)
-		if shot.killed and shot.part != "head":
-			Sfx.own("kill", -5.0)
-	elif not shot.marks.is_empty():
+	if shot.walls > 0:
+		Sfx.at("pierce", shot.marks[0][0] + shot.marks[0][1] * 0.05, 25.0, -3.0)
+	elif not shot.has("target") and not shot.marks.is_empty():
 		Sfx.at("impact", shot.marks[-1][0] + shot.marks[-1][1] * 0.05, 14.0, -8.0)
 
 
@@ -297,8 +297,6 @@ func _update_melee(delta: float) -> void:
 			return
 		shot.killed = shot.target.take_hit(shot)
 		Sfx.own("clang" if shot.part == Melee.BLOCKED else "cake", -1.0)
-		if shot.killed:
-			Sfx.own("kill", -5.0)
 		struck.emit(shot)
 
 

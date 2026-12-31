@@ -17,9 +17,12 @@ const RISER := Color(0.75, 0.62, 0.25)   # スイッチでせり上がる壁
 const HELICOPTER := preload("res://models/helicopter.scn")  # 長さ11m、高さ4m
 const TANK := preload("res://models/tank.scn")              # 長さ6.4m、高さ2.6m
 const BIKE := preload("res://models/bike.scn")              # 長さ1.8m、高さ1.3m
+const PLANK := 0.05  # 新しいマップの板の厚さ(m)。薄いほど弾の威力が残る
 const USE_REACH := 2.0
 const LOW_HEIGHT := 1.25
 const STEP_HEIGHT := 0.4  # ジャンプ(0.5m)だけで登れる
+
+static var _planks: ImageTexture  # 板の模様。撃ち抜ける壁だけに付ける
 
 var title := ""
 var size := Vector2(40, 28)          # 床の広さ
@@ -64,6 +67,8 @@ func _box(at: Vector3, size: Vector3, color: Color, solid := true, density := 0.
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 1.0
+	if density > 0.0:
+		_plank_look(material)
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	mesh.material = material
@@ -83,6 +88,37 @@ func _box(at: Vector3, size: Vector3, color: Color, solid := true, density := 0.
 			body.set_meta("size", size)
 		body.add_child(collider)
 		add_child(body)
+
+
+## 撃ち抜ける壁の見た目。縦の板を並べた模様で、撃ち抜けない壁と一目で区別できるようにする
+static func _plank_look(material: StandardMaterial3D) -> void:
+	if _planks == null:
+		var image := Image.create_empty(64, 64, true, Image.FORMAT_RGB8)
+		for x in 64:
+			for y in 64:
+				var board := x / 16
+				var shade: float = [1.0, 0.86, 1.1, 0.93][board] + 0.05 * sin(y * 0.35 + board * 2.0 + sin(x * 1.3) * 1.5)
+				if x % 16 == 0:
+					shade = 0.45
+				image.set_pixel(x, y, Color.WHITE * clampf(shade / 1.15, 0.0, 1.0))
+		image.generate_mipmaps()
+		_planks = ImageTexture.create_from_image(image)
+	material.albedo_color = material.albedo_color.lightened(0.18)
+	material.albedo_texture = _planks
+	material.uv1_triplanar = true
+	material.uv1_scale = Vector3.ONE * 1.2
+
+
+## 薄い板の壁。撃ち抜ける
+func _plank(x0: float, x1: float, z0: float, z1: float, height: float, base := 0.0) -> void:
+	_pair(x0, x1, z0, z1, height, WOOD, 1.0, base)
+
+
+## 窓のある板の壁。sill から top までが開いている
+func _plank_window(x0: float, x1: float, z0: float, z1: float, sill: float, top: float, height: float, base := 0.0) -> void:
+	if sill > 0.0:
+		_plank(x0, x1, z0, z1, sill, base)
+	_plank(x0, x1, z0, z1, height - top, base + top)
 
 
 ## x0..x1, z0..z1 の範囲に、base から上へ height の箱を置き、180度回した反対側にも同じものを置く
@@ -218,6 +254,8 @@ func _make_door(at: Vector3, size: Vector3, slide: Vector3, color: Color, densit
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 0.8
+	if density > 0.0:
+		_plank_look(material)
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	mesh.material = material
