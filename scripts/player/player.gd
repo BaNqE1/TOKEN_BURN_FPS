@@ -109,6 +109,8 @@ var _vault_to := Vector3.ZERO
 var _vault_top := 0.0
 var _vault_time := 0.4
 var _phase := 0.0
+var _sprint_latch := false  # トグル式のとき、走り続けているか
+var _sprint_grace := 0.0    # 走れない向きになっても、これだけは待つ(左右の切り返しで止まらない)
 var _lean_latch := 0.0  # トグル式のとき、傾いたままの向き
 
 # 描画用に、直前と現在の物理フレームの値を持つ
@@ -218,6 +220,7 @@ func respawn() -> void:
 	_fire_block = 0.0
 	_crouch_was_held = false
 	_lean_latch = 0.0
+	_sprint_latch = false
 	_set_height(STAND_HEIGHT)
 	_store_previous()
 
@@ -397,11 +400,11 @@ func _read_input() -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		cmd = Command.new()
 		_want_slot = -1
+		_sprint_latch = false
 		return
 	cmd.move = Input.get_vector("left", "right", "back", "forward")
 	cmd.jump = Input.is_action_just_pressed("jump")
 	cmd.jump_held = Input.is_action_pressed("jump")
-	cmd.sprint = Input.is_action_pressed("sprint")
 	cmd.crouch = Input.is_action_pressed("crouch")
 	cmd.ads = Input.is_action_pressed("ads")
 	cmd.fire = Input.is_action_pressed("fire")
@@ -409,10 +412,35 @@ func _read_input() -> void:
 	cmd.reload = Input.is_action_just_pressed("reload")
 	cmd.grenade = Input.is_action_just_pressed("grenade")
 	cmd.melee = Input.is_action_just_pressed("melee")
+	cmd.sprint = _sprint_command(Input.is_action_just_pressed("sprint"), Input.is_action_pressed("sprint"), get_physics_process_delta_time())
 	cmd.slot = _want_slot
 	_want_slot = -1
 	cmd.lean = _lean_command(Input.is_action_just_pressed("lean_left"),
 			Input.is_action_just_pressed("lean_right"), Input.get_axis("lean_left", "lean_right"))
+
+
+## 走れる向きか。ふつうは前だけ。走りながら撃てる銃では、横と斜め前も
+func _can_run() -> bool:
+	return cmd.move.y > 0.5 or weapon.data.run_gun and cmd.move.y > -0.1 and cmd.move.length() > 0.5
+
+
+## 長押し式なら押している間。トグル式なら、もう1回押すか、止まるか、狙う・しゃがむ・撃つまで
+func _sprint_command(pressed: bool, held: bool, delta: float) -> bool:
+	if not Settings.sprint_toggle:
+		_sprint_latch = false
+		return held
+	if pressed:
+		_sprint_latch = not _sprint_latch
+		_sprint_grace = 0.3  # 走るキーを、移動キーより少し先に押してもよい
+	if cmd.ads or cmd.crouch or cmd.fire and not weapon.data.run_gun:
+		_sprint_latch = false
+	elif _can_run():
+		_sprint_grace = maxf(_sprint_grace, 0.15)
+	else:
+		_sprint_grace -= delta
+		if _sprint_grace <= 0.0:
+			_sprint_latch = false
+	return _sprint_latch
 
 
 ## 長押し式なら押している向き。トグル式なら、同じキーで戻り、逆のキーで反対へ移る
@@ -507,9 +535,9 @@ func _update_move(delta: float, crouch_pressed: bool) -> void:
 
 	_update_stance()
 
-	sprinting = state == State.GROUND and cmd.sprint and not cmd.ads and not cmd.fire and not crouched \
-			and cmd.move.y > 0.5 and _land_slow <= 0.0
-	if sprinting:
+	sprinting = state == State.GROUND and cmd.sprint and not cmd.ads and (not cmd.fire or weapon.data.run_gun) and not crouched \
+			and _can_run() and _land_slow <= 0.0
+	if sprinting and not weapon.data.run_gun:
 		_fire_block = maxf(_fire_block, config.sprint_to_fire)
 
 	var flat := Vector3(velocity.x, 0, velocity.z)
@@ -558,7 +586,7 @@ func _ground_velocity(flat: Vector3, wish: Vector3, delta: float) -> Vector3:
 	var time := config.stop_time
 	if wish.length() > 0.01:
 		time = config.sprint_accel_time if sprinting else config.accel_time
-	top *= minf(weapon.data.move_scale, 0.92 if guard >= 0.0 else 1.0)
+	top *= weapon.data.move_scale if guard < 0.0 else minf(weapon.data.move_scale, 0.92)
 	if _knock_left > 0.0:
 		top *= melee.stagger_move_scale
 	return flat.move_toward(wish * top, maxf(top, flat.length()) / time * delta)

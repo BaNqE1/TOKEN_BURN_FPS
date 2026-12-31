@@ -189,6 +189,8 @@ func _build_menu() -> void:
 			func(v: float) -> void: Settings.sensitivity = v)
 	_add_number(box, "視野角(水平)", 70, 110, 1, Settings.fov,
 			func(v: float) -> void: Settings.fov = v)
+	_add_switch(box, "ダッシュは1回押すと走り続ける(オフ: 長押し)", Settings.sprint_toggle,
+			func(on: bool) -> void: Settings.sprint_toggle = on)
 	_add_switch(box, "リーンは1回押すと傾いたまま(オフ: 長押し)", Settings.lean_toggle,
 			func(on: bool) -> void: Settings.lean_toggle = on)
 	_add_switch(box, "斜めの乗り越えは進行方向へ(オフ: まっすぐ)", Settings.vault_along_movement,

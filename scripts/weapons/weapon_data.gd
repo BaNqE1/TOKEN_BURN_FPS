@@ -41,6 +41,8 @@ const Rules := preload("res://scripts/match/rules.gd")
 @export var draw_time := 0.45            ## 持ち替えて撃てるまで
 @export var max_range := 200.0
 
+@export var run_gun := false             ## 走りながら撃てる。前だけでなく、横や斜め前へも走れる
+
 @export_group("ADS")
 @export var ads_time := 0.22
 @export var ads_zoom := 1.25

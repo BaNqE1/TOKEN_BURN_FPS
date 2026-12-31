@@ -36,6 +36,7 @@ const MOUSE_NAMES := {
 var sensitivity := 1.0
 var vault_along_movement := true  # false なら遮蔽に対してまっすぐ越える
 var lean_toggle := false  # true なら1回押すと傾いたままになる
+var sprint_toggle := false  # true なら1回押すと、止まるまで走り続ける
 var volume := 70.0  # 0..100
 var gun_sound := 0   # 銃声の種類。synth.gd の STYLES の番号
 var kill_sound := 0  # 撃破音の種類。synth.gd の KILLS の番号。最後の次は「なし」
@@ -73,6 +74,7 @@ func _enter_tree() -> void:
 		sensitivity = file.get_value("mouse", "sensitivity", sensitivity)
 		vault_along_movement = file.get_value("play", "vault_along_movement", vault_along_movement)
 		lean_toggle = file.get_value("play", "lean_toggle", lean_toggle)
+		sprint_toggle = file.get_value("play", "sprint_toggle", sprint_toggle) == true
 		primary = clampi(file.get_value("play", "primary", primary), 0, 7)
 		sidearm = clampi(file.get_value("play", "sidearm", sidearm), 0, 5)
 		map = str(file.get_value("play", "map", map))
@@ -138,6 +140,7 @@ func save() -> void:
 	file.set_value("video", "details", details)
 	file.set_value("play", "vault_along_movement", vault_along_movement)
 	file.set_value("play", "lean_toggle", lean_toggle)
+	file.set_value("play", "sprint_toggle", sprint_toggle)
 	file.set_value("play", "primary", primary)
 	file.set_value("play", "sidearm", sidearm)
 	file.set_value("play", "map", map)

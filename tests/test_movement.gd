@@ -183,6 +183,30 @@ func _run() -> void:
 	check("長押し: 離すと戻る", player._lean_command(false, true, 1.0) == 1.0
 			and player._lean_command(false, false, 0.0) == 0.0)
 
+	# トグル式のダッシュ
+	player.cmd = player.Command.new()
+	var go := func(pressed: bool, move: Vector2, ticks_on := 1) -> bool:
+		player.cmd.move = move
+		var on := false
+		for i in ticks_on:
+			on = player._sprint_command(pressed and i == 0, pressed, TICK)
+		return on
+	check("長押し式ダッシュ: 押している間だけ", go.call(true, Vector2(0, 1)) and not go.call(false, Vector2(0, 1)))
+	Settings.sprint_toggle = true
+	check("トグル式ダッシュ: 離しても走り続ける", go.call(true, Vector2(0, 1)) and go.call(false, Vector2(0, 1), 240))
+	check("トグル式ダッシュ: もう1回押すと止まる", not go.call(true, Vector2(0, 1)) and not go.call(false, Vector2(0, 1)))
+	check("トグル式ダッシュ: 移動キーより少し先に押してもよい", go.call(true, Vector2.ZERO) and go.call(false, Vector2.ZERO, 20) and go.call(false, Vector2(0, 1)))
+	check("トグル式ダッシュ: 一瞬離すだけなら続く", go.call(false, Vector2.ZERO, 10) and go.call(false, Vector2(0, 1)))
+	check("トグル式ダッシュ: 止まると解ける", not go.call(false, Vector2.ZERO, 60) and not go.call(false, Vector2(0, 1)))
+	for key: String in ["ads", "crouch", "fire"]:
+		go.call(true, Vector2(0, 1))
+		player.cmd.set(key, true)
+		var off: bool = not go.call(false, Vector2(0, 1))
+		player.cmd.set(key, false)
+		check("トグル式ダッシュ: %s で解ける" % key, off and not go.call(false, Vector2(0, 1)))
+	Settings.sprint_toggle = false
+	player.cmd = player.Command.new()
+
 	# 乗り越え
 	for item in [["薄い遮蔽", 0.0, 3.0, 0.3], ["中くらいの遮蔽", 5.0, 3.0, 0.7]]:
 		await reset(Vector3(item[1], 0, item[2] + item[3] / 2 + 0.6))

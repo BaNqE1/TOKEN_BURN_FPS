@@ -70,7 +70,7 @@ func update(delta: float, player: Node) -> void:
 	_cycle = maxf(0.0, _cycle - delta / CYCLE_TIME)
 	model.left_hand.visible = player.guard < 0.0 or player.weapon.reloading()  # 盾を持つ間、左手は盾の裏
 	var reload: float = player.weapon.reload_progress()
-	var lowered: bool = (player.sprinting and reload < 0.0) or player.state == player.State.VAULT \
+	var lowered: bool = (player.sprinting and reload < 0.0 and not player.weapon.data.run_gun) or player.state == player.State.VAULT \
 			or player.throw_progress() >= 0.0 or player.swing_progress() >= 0.0
 	_low = move_toward(_low, 1.0 if lowered else 0.0, delta / 0.16)
 	_bob += delta * player.horizontal_speed() * 1.9
