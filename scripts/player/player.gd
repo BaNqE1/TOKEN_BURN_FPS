@@ -170,6 +170,13 @@ func spawn_at(at: Transform3D) -> void:
 	respawn()
 
 
+## 観戦に回る。体は出さず、誰かの肩越しに見るだけ
+func sit_out() -> void:
+	dead = true
+	frozen = true
+	health = 0.0
+
+
 ## 相手に送る、いまの体の状態
 func snapshot() -> Snapshot:
 	var out := Snapshot.new()
@@ -200,7 +207,7 @@ func respawn() -> void:
 	_swing = 0.0
 	_knock_left = 0.0
 	_bolt = 0.0
-	health = Rules.max_health(Net.my_team())
+	health = Rules.max_health(Net.side())
 	dead = false
 	_fall = 0.0
 	yaw = _spawn.basis.get_euler().y

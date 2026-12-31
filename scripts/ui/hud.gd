@@ -485,8 +485,10 @@ func _process(delta: float) -> void:
 	var watching: bool = game.running() and player.dead and is_instance_valid(player.watching)
 	_watch.visible = watching
 	if watching:
-		_watch.text = "観戦中  %s     %s で切り替え" % [Net.name_of(player.watching.id), Settings.key_name("fire")]
-	var words: String = _slayer if game.phase == game.Phase.LIVE and player.dead and not watching else game.headline()
+		var seen: Node = player.watching
+		_watch.text = "観戦中  %s   体力 %d   %s     %s で切り替え" % [Net.name_of(seen.id), ceili(seen.health),
+				KillInfo.weapon_name(seen.gun_kind, ""), Settings.key_name("fire")]
+	var words: String = _slayer if game.phase == game.Phase.LIVE and player.dead and not watching and not Net.spectating() else game.headline()
 	_banner.visible = words != ""
 	_headline.text = words.get_slice("\n", 0)
 	_subline.text = words.substr(_headline.text.length() + 1)
@@ -561,7 +563,7 @@ func show_kill(who: int, victim: int, part: String, info: int) -> void:
 
 
 func _tint_of(id: int) -> Color:
-	return Look.BLUE.lightened(0.35) if Net.team_of(id) == Net.my_team() else Look.RED.lightened(0.3)
+	return Look.BLUE.lightened(0.35) if Net.team_of(id) == Net.side() else Look.RED.lightened(0.3)
 
 
 ## killer と victim は [名前, 色]。自爆なら killer は空。mine: 1=自分が倒した -1=自分が倒れた
@@ -614,6 +616,8 @@ func _draw_score(main: Node, game: Node, middle: float) -> void:
 		_box(Rect2(middle + (66 if side > 0 else -130), 12, 64, 50), Color(tint, 0.9))
 		_text(Vector2(middle + 98 * side, 50), str(game.score[team]), 34, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 		var title: String = ["自分", "相手"][int(side > 0)] if main.duel() else ["味方", "敵"][int(side > 0)]
+		if Net.spectating():
+			title = game.side_name(team)
 		_text(Vector2(middle + 142 * side, 34), title, 17, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT if side > 0 else HORIZONTAL_ALIGNMENT_RIGHT)
 		# 1人1つの丸。倒れた人は輪だけになる
 		var count: int = Net.active_members(team).size()
@@ -647,7 +651,7 @@ func _draw_zone(zone: Node3D, middle: float) -> void:
 
 func _draw_health() -> void:
 	var y := _board.size.y - 34
-	var part := clampf(player.health / Rules.max_health(Net.my_team()), 0.0, 1.0)
+	var part := clampf(player.health / Rules.max_health(Net.side()), 0.0, 1.0)
 	var low := part <= 0.35
 	var wide := _text(Vector2(30, y - 12), str(ceili(player.health)), 42, Color(1, 0.4, 0.35) if low else Color.WHITE)
 	_text(Vector2(38 + wide, y - 12), "体力", 17, Color(1, 1, 1, 0.8))

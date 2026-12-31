@@ -38,7 +38,7 @@ func setup(main: Node) -> void:
 
 
 func me() -> int:
-	return Net.my_team()
+	return Net.side()
 
 
 func running() -> bool:
@@ -50,9 +50,9 @@ func hittable() -> bool:
 	return phase == Phase.LIVE
 
 
-## 味方には当たらない
+## 味方と、観戦している人には当たらない
 func hittable_enemy(id: int) -> bool:
-	return hittable() and Net.team_of(id) != Net.my_team()
+	return hittable() and not Net.spectating() and Net.team_of(id) == 1 - Net.my_team()
 
 
 func begin() -> void:
@@ -60,6 +60,8 @@ func begin() -> void:
 	score = [0, 0]
 	_set_phase(Phase.FREEZE)
 	_main.player.frozen = true
+	if Net.spectating():
+		_main.player.sit_out()
 	time_left = config.round_time
 	# 参加側はホストの合図を待つ。ホストは、同時に動き出せるよう ping を測ってから始める
 	_wait = 1.2 if Net.is_host else INF
@@ -75,7 +77,7 @@ func stop() -> void:
 
 ## 試合が終わった後の「もう一度」。どちらが押してもよい
 func rematch() -> void:
-	if phase != Phase.DONE:
+	if phase != Phase.DONE or Net.spectating():
 		return
 	if Net.is_host:
 		begin()
@@ -144,7 +146,7 @@ func _physics_process(delta: float) -> void:
 		if _wait <= 0.0 and round_id == 0:
 			_start_round(config.first_freeze_time)
 		elif _wait <= 0.0:
-			_main.player.frozen = false
+			_main.player.frozen = Net.spectating()
 			_set_phase(Phase.LIVE)
 	elif phase == Phase.LIVE:
 		time_left = maxf(0.0, time_left - delta)
@@ -175,8 +177,10 @@ func _apply_start(id: int, freeze: float, which: String, rule: int, handicap := 
 	_main.player.spawn_at(_main.map.spawn_spot(side, order))
 	_main.map.paint_sides(side)
 	_main.player.frozen = true
+	if Net.spectating():
+		_main.player.sit_out()
 	for each: Node in _main.remotes.values():
-		if not Net.roster[each.id].away:
+		if not Net.roster[each.id].away and Net.team_of(each.id) != Net.WATCH:
 			each.revive()
 	_main.grenades.clear()
 	_main.player.clear_marks()
@@ -195,7 +199,7 @@ func _apply_end(winner: int, reason: String) -> void:
 	var finished: bool = maxi(score[0], score[1]) >= config.win_score
 	_set_phase(Phase.DONE if finished else Phase.OVER)
 	round_ended.emit(winner, reason)
-	if reason != "zone" and winner == me():
+	if reason != "zone" and (winner == me() or Net.spectating()):
 		Sfx.own("zone_done", -8.0)
 
 
@@ -224,7 +228,7 @@ func _on_event(title: String, d: Array, who: int) -> void:
 					or not phase in [Phase.FREEZE, Phase.LIVE] or not is_finite(d[3]):
 				return
 			var victim: int = d[1]
-			if victim != who and Net.team_of(victim) == Net.team_of(who):
+			if victim != who and Net.team_of(victim) == Net.team_of(who) or Net.WATCH in [Net.team_of(victim), Net.team_of(who)]:
 				return
 			var damage := clampf(d[3], 0.0, Rules.max_health(Net.team_of(victim)))
 			if victim == Net.my_id():
@@ -261,7 +265,7 @@ func _on_event(title: String, d: Array, who: int) -> void:
 				return
 			_main.map.zone.follow(d[1], [d[2], d[3]], [d[4], d[5]])
 		"again":
-			if Net.is_host and phase == Phase.DONE:
+			if Net.is_host and phase == Phase.DONE and Net.team_of(who) != Net.WATCH:
 				begin()
 
 
@@ -276,6 +280,12 @@ static func _fits(data: Array, types: Array) -> bool:
 
 # ---- 画面に出す文 ----
 
+## 観戦する人に出す、チームの呼び名。1対1なら人の名前
+func side_name(team: int) -> String:
+	var who: Array = Net.members(team)
+	return Net.name_of(who[0]) if _main.duel() and not who.is_empty() else ["青チーム", "赤チーム"][team]
+
+
 func headline() -> String:
 	match phase:
 		Phase.FREEZE:
@@ -284,11 +294,17 @@ func headline() -> String:
 			var need: int = config.win_score - 1
 			var point: String = "\nマッチポイント" if maxi(score[0], score[1]) == need else ""
 			var help: String = Rules.describe(me(), config.zone_hold_time)
+			if Net.spectating():
+				help = help.replace("味方は", side_name(0) + "は").replace("敵は", side_name(1) + "は")
 			return "ラウンド %d   %s%s%s" % [round_id, Maps.LIST[_main.map_name][0], point, "\n" + help if help != "" else ""]
 		Phase.OVER:
 			var result: String = "引き分け" if last_winner < 0 else ("ラウンド獲得" if last_winner == me() else "ラウンド失点")
+			if Net.spectating() and last_winner >= 0:
+				result = side_name(last_winner) + " がラウンド獲得"
 			var why := "全滅" if last_reason == REASONS.kill and not _main.duel() else last_reason
 			return "%s\n%s" % [result, why]
 		Phase.DONE:
+			if Net.spectating():
+				return "%s の勝利   %d - %d\n待機画面に戻ると交代できます(部屋はそのまま)" % [side_name(last_winner), score[0], score[1]]
 			return "%s   %d - %d\n%s でもう一度   Esc からメニューを開くと待機画面へ戻れます(部屋はそのまま)" % ["勝利!" if last_winner == me() else "敗北", score[me()], score[1 - me()], Settings.key_name("respawn")]
 	return ""

@@ -21,6 +21,7 @@ var progress := [0.0, 0.0]  # チームごと。1人の練習では0が自分
 var where := [0, 0]         # チームごとに、いま踏んでいるエリア。i番目を踏んでいれば 1 << i の桁が立つ
 var mine := 0               # 自分のチーム。表示だけに使う
 var duel := true            # 1対1か。表示だけに使う
+var watched := false        # 観戦している人の画面か。表示だけに使う
 var winner := -1
 
 var _plates: Array[Node3D] = []
@@ -189,7 +190,7 @@ func follow(now_time: float, now_progress: Array, now_where: Array) -> void:
 ## 画面に出す文。貯まった時間は hud.gd が棒で出す
 func describe() -> String:
 	if winner >= 0:
-		return "制圧!" if winner == mine else "制圧された"
+		return "制圧!" if watched or winner == mine else "制圧された"
 	if not open():
 		return "%sまで %d秒" % ["エリア開放" if sites.size() > 1 else "中央エリア", ceili(config.zone_appear_time - time)]
 	var title := "中央エリア" if sites.size() == 1 else "エリア%dか所" % sites.size()

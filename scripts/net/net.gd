@@ -13,9 +13,11 @@ signal event_received(title: String, data: Array, who: int)
 signal shot_received(who: int, ends: PackedVector3Array, kind: int)
 
 const APP_ID := 480          # Valve のテスト用ID
-const PROTOCOL := 25         # 通信の形を変えたら増やす。違う版同士はつながない
+const PROTOCOL := 26         # 通信の形を変えたら増やす。違う版同士はつながない
 const PORT := 24567
 const MAX_PLAYERS := 8
+const Snapshot := preload("res://scripts/net/snapshot.gd")
+const WATCH := 2             # team がこれなら観戦。試合には出ず、両チームを見る
 const TEAM_SIZE := 5         # 片方のチームの上限。5対3なども可
 const RELAYED := ["hit", "grenade", "burst"]  # 参加者が送ったとき、ホストがほかの全員へも配る出来事
 const JOIN_TIMEOUT := 20.0
@@ -23,7 +25,7 @@ const DIGITS := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 var status := ""
 var is_host := false
-var roster := {}             # 番号 -> {name, team(0か1), ready, away}。自分も入る。away: 試合を抜けて待機画面にいる
+var roster := {}             # 番号 -> {name, team(0か1。2は観戦), ready, away}。自分も入る。away: 試合を抜けて待機画面にいる
 var ping_ms := 0.0           # ホストでは、いちばん遅い人
 var loss := 0.0              # 届かなかった割合
 var route := ""              # Steam のときだけ: 直接 / 中継
@@ -83,6 +85,16 @@ func team_of(id: int) -> int:
 
 func my_team() -> int:
 	return team_of(my_id())
+
+
+## 観戦に回っているか
+func spectating() -> bool:
+	return my_team() == WATCH
+
+
+## 画面で「味方」の側(青)に出すチーム。観戦では、いつもチーム0を青にする
+func side() -> int:
+	return 0 if spectating() else my_team()
 
 
 func members(team: int) -> Array:
@@ -335,7 +347,9 @@ func _hello(version: int, title: String) -> void:
 		_refuse.rpc_id(id, problem)
 		return
 	var next := roster.duplicate(true)
-	var team := 1 if members(1).size() < members(0).size() else 0  # 少ないほうへ
+	var team := smaller_team()
+	if not members(WATCH).is_empty() and not members(team).is_empty():
+		team = WATCH  # 観戦を使っている部屋では、途中から来ても人数を崩さない
 	next[id] = {"name": _short(title, "プレイヤー%d" % (roster.size() + 1)), "team": team, "ready": false, "away": false}
 	_say("接続しました")
 	_publish(next)
@@ -352,6 +366,29 @@ func set_member(id: int, key: String, value: Variant) -> void:
 		var next := roster.duplicate(true)
 		next[id][key] = value
 		_publish(next)
+
+
+## 人数の少ないチーム
+func smaller_team() -> int:
+	return 1 if members(1).size() < members(0).size() else 0
+
+
+## ホスト: 何人かのチームをまとめて替える。{番号: チーム}。替わった人は、準備をやり直す。
+## 観戦へ移る人は名簿の最後へ回し、待っている順に交代できるようにする
+func move_members(changes: Dictionary) -> void:
+	if not is_host:
+		return
+	var next := roster.duplicate(true)
+	for id: int in changes:
+		if not next.has(id):
+			return
+		var each: Dictionary = next[id]
+		each.team = changes[id]
+		each.ready = false
+		if each.team == WATCH:
+			next.erase(id)
+			next[id] = each
+	_publish(next)
 
 
 ## ホスト: 全員の準備と、待機画面にいる印を取り消す
@@ -378,7 +415,7 @@ func _roster(rows: Array) -> void:
 	_receive(func() -> void:
 		var next := {}
 		for row: Array in rows:
-			next[row[0]] = {"name": _short(row[1], "?"), "team": clampi(row[2], 0, 1), "ready": row[3] == true, "away": row[4] == true}
+			next[row[0]] = {"name": _short(row[1], "?"), "team": clampi(row[2], 0, WATCH), "ready": row[3] == true, "away": row[4] == true}
 		if next.has(my_id()) and next.has(1):
 			if _waiting > 0.0:
 				_waiting = 0.0
@@ -451,7 +488,7 @@ func _shot(who: int, ends: PackedVector3Array, kind: int) -> void:
 			if is_host:
 				for id: int in _others(from):
 					_shot.rpc_id(id, from, ends, kind)
-			shot_received.emit(from, ends, clampi(kind, 0, 12)), true)
+			shot_received.emit(from, ends, clampi(kind, 0, Snapshot.LAST_KIND)), true)
 
 
 ## ホストまでの片道の時間(秒)。処理の引っかかりを除くため、いちばん速かった往復の半分とみなす

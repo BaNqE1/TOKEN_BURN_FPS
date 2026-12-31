@@ -2,6 +2,7 @@ extends RefCounted
 ## ある瞬間の体の状態。通信ではこの形だけを送る(45バイト)。
 
 const SIZE := 45
+const LAST_KIND := 13  # 武器の番号の最後。gun_models.gd に足したら増やす
 
 var time := 0.0
 var position := Vector3.ZERO
@@ -54,7 +55,7 @@ static func unpack(data: PackedByteArray) -> RefCounted:
 	out.lean = clampf(data.decode_half(36), -1.0, 1.0)
 	out.phase = data.decode_half(38)
 	out.state = clampi(data.decode_u8(40), 0, 3)
-	out.kind = clampi(data.decode_u8(41), 0, 13)
+	out.kind = clampi(data.decode_u8(41), 0, LAST_KIND)
 	out.guard = -1.0 if data.decode_u8(42) > 200 else data.decode_u8(42) / 200.0
 	out.swing = -1.0 if data.decode_u8(43) > 200 else data.decode_u8(43) / 200.0
 	out.knock = minf(data.decode_u8(44) / 200.0, 1.0)

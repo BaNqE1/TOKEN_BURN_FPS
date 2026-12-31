@@ -7,6 +7,7 @@ signal settings_pressed
 signal ready_pressed(on: bool)
 signal rejoin_pressed
 signal team_pressed
+signal seat_pressed(partner: int)  # 観戦と試合を行き来する。partner は交代する相手、0 なら自分だけ
 signal loadout_changed
 signal pool_chosen(pool: Array)
 signal character_chosen(title: String)
@@ -40,6 +41,9 @@ var _ready_button: Button
 var _practice: Button
 var _teams: Array[Label] = [Label.new(), Label.new()]
 var _team_button: Button
+var _watchers := Label.new()  # 観戦する人の一覧
+var _seats := HBoxContainer.new()  # 観戦に回る、試合に出る、交代する
+var _seat_key := []
 var _share: Button
 var _note := Label.new()
 var away := false          # 試合を抜けて、部屋に残ったまま待機画面にいる
@@ -202,6 +206,10 @@ func _build_panel() -> void:
 		label.clip_text = true
 		label.add_theme_color_override("font_color", Look.BLUE if label == _teams[0] else Look.RED)
 	_together.add_child(lists)
+	_watchers.add_theme_font_size_override("font_size", 17)
+	_watchers.add_theme_color_override("font_color", Look.SOFT)
+	_watchers.clip_text = true
+	_together.add_child(_watchers)
 	_note.add_theme_font_size_override("font_size", 15)
 	_together.add_child(_note)
 	_ready_button = Look.button("準備OK", func() -> void:
@@ -210,6 +218,8 @@ func _build_panel() -> void:
 		else:
 			ready_pressed.emit(not _is_ready()), true)
 	_together.add_child(_ready_button)
+	_seats.add_theme_constant_override("separation", 8)
+	_together.add_child(_seats)
 	_team_button = Look.button("チームを替える", func() -> void: team_pressed.emit())
 	_share = Look.button("コードをコピー", func() -> void:
 		DisplayServer.clipboard_set(_code.text)
@@ -251,6 +261,32 @@ func _team_text(team: int, title: String) -> String:
 	return "\n".join(lines)
 
 
+## 観戦のボタン。出ている人には「観戦に回る」、観戦している人には「試合に出る」。
+## 両方に人がいれば、1回押すだけで入れ替われるボタンも並べる
+func _show_seats() -> void:
+	var watching := Net.spectating()
+	var others: Array = (Net.members(0) + Net.members(1)) if watching else Net.members(Net.WATCH)
+	var off := waiting_next or away
+	var key := [watching, off, others.map(func(id: int) -> Array: return [id, Net.name_of(id)])]
+	if key == _seat_key:  # 押している途中で作り直さない
+		return
+	_seat_key = key
+	for old in _seats.get_children():
+		_seats.remove_child(old)
+		old.queue_free()
+	var rows := [["試合に出る" if watching else "観戦に回る", 0]]
+	for id: int in others.slice(0, 2):
+		rows.append(["%sと交代" % Net.name_of(id), id])
+	for row: Array in rows:
+		var button := Look.button(row[0], func() -> void: seat_pressed.emit(row[1]))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.clip_text = true
+		button.tooltip_text = row[0]
+		button.add_theme_font_size_override("font_size", 17)
+		button.disabled = off
+		_seats.add_child(button)
+
+
 func refresh() -> void:
 	if not is_node_ready():
 		return
@@ -268,8 +304,14 @@ func refresh() -> void:
 	_code_box.visible = _code.text != ""
 	if _start.visible:
 		_copy.text = "コードをコピー"
-	_teams[0].text = _team_text(me.team, "味方")
-	_teams[1].text = _team_text(1 - me.team, "敵")
+	var watching := paired and Net.spectating()
+	var mine := Net.side()
+	_teams[0].text = _team_text(mine, "青チーム" if watching else "味方")
+	_teams[1].text = _team_text(1 - mine, "赤チーム" if watching else "敵")
+	var seated: Array = Net.members(Net.WATCH)
+	_watchers.visible = not seated.is_empty()
+	_watchers.text = "観戦  " + "、".join(seated.map(func(id: int) -> String: return Net.name_of(id) + ("(自分)" if id == Net.my_id() else "")))
+	_show_seats()
 	_gear[0].selected = Settings.primary
 	var sidearm := Loadout.sidearm_for(Settings.primary, Settings.sidearm)
 	_gear[1].selected = sidearm
@@ -290,15 +332,17 @@ func refresh() -> void:
 		picker.hide()
 	_map_note.text = (Maps.LIST[pool[0]][2] if pool.size() == 1 else "、".join(pool.map(func(k: String) -> String: return Maps.LIST[k][0])) if pool.size() <= 3 else "ラウンドごとに変わります。同じマップは続きません") + ("\nキャラ、マップ、ルールは部屋を作った人が選び、全員共通です" if _map.disabled else "")
 	stage.show_loadout(Loadout.PRIMARY[Settings.primary], Loadout.SIDEARM[sidearm])
-	var enemies: Array = Net.members(1 - me.team) if paired else []
-	_ready_button.disabled = waiting_next
-	_ready_button.text = "次のラウンドから入ります" if waiting_next else "試合に戻る" if away else "準備を取り消す" if ready else "準備OK"
-	_team_button.disabled = waiting_next or away or Net.members(1 - me.team).size() >= Net.TEAM_SIZE
+	var enemies: Array = Net.members(1 - mine) if paired else []
+	_ready_button.disabled = waiting_next or watching and not away
+	_ready_button.text = "次のラウンドから入ります" if waiting_next else "観戦に戻る" if away and watching else "試合に戻る" if away else "観戦します" if watching else "準備を取り消す" if ready else "準備OK"
+	_team_button.visible = not watching
+	_team_button.disabled = waiting_next or away or Net.members(1 - mine).size() >= Net.TEAM_SIZE
 	_share.visible = _code.text != ""
-	_note.text = "試合が進行中です。部屋にはつながったままです" if waiting_next or away else "両方のチームに1人以上必要です" if enemies.is_empty() else "ほかの人の準備を待っています" if ready else "全員が準備OKを押すと始まります"
+	_note.text = "試合が進行中です。部屋にはつながったままです" if waiting_next or away else "両方のチームに1人以上必要です" if enemies.is_empty() or Net.members(mine).is_empty() else "出る人の準備がそろうと始まります。押さなくても観戦できます" if watching else "ほかの人の準備を待っています" if ready else "全員が準備OKを押すと始まります"
 	_status.text = "" if paired else Net.status
 	_status.visible = _status.text != ""
-	_names[0].text = (Net.name_of(Net.my_id()) if paired else "自分" if Net.my_name() == "" else Net.my_name()) + ("\n準備OK" if ready else "")
+	var front: Array = Net.members(mine) if watching else [Net.my_id()]
+	_names[0].text = "" if front.is_empty() else (Net.name_of(front[0]) if paired else "自分" if Net.my_name() == "" else Net.my_name()) + ("\n準備OK" if paired and Net.roster[front[0]].ready else "")
 	_names[1].text = "" if not busy else "相手を待っています" if enemies.is_empty() else Net.name_of(enemies[0]) + (" ほか%d人" % (enemies.size() - 1) if enemies.size() > 1 else "") \
 			+ ("\n準備OK" if enemies.all(func(id: int) -> bool: return Net.roster[id].ready) else "")
 	stage.show_opponent(not enemies.is_empty())

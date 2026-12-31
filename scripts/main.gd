@@ -22,7 +22,7 @@ var remotes := {}         # Net.roster の番号 -> 人形。自分は入らな�
 var remote: RemotePlayer: # 最初の敵。1対1なら相手
 	get:
 		for id: int in remotes:
-			if Net.team_of(id) != Net.my_team():
+			if Net.team_of(id) == 1 - Net.side():
 				return remotes[id]
 		return null
 var _watch_wait := 0.0    # 倒れてから観戦へ移るまで
@@ -77,6 +77,7 @@ func _ready() -> void:
 	lobby.practice_pressed.connect(close_lobby)
 	lobby.ready_pressed.connect(_say_ready)
 	lobby.team_pressed.connect(_ask_team)
+	lobby.seat_pressed.connect(_ask_seat)
 	lobby.rejoin_pressed.connect(rejoin)
 	lobby.settings_pressed.connect(func() -> void: $HUD.set_menu(true))
 	_fps_limit = Engine.max_fps
@@ -330,9 +331,30 @@ func _ask_team() -> void:
 ## ホスト: チームを移す。移った人は、準備をやり直す
 func _change_team(id: int) -> void:
 	var to := 1 - Net.team_of(id)
-	if not game.running() and Net.members(to).size() < Net.TEAM_SIZE:
-		Net.set_member(id, "ready", false)
-		Net.set_member(id, "team", to)
+	if not game.running() and to >= 0 and Net.members(to).size() < Net.TEAM_SIZE:
+		Net.move_members({id: to})
+
+
+## 観戦に回る、試合に出る、誰かと交代する。partner は交代する相手。0 なら自分だけ動く
+func _ask_seat(partner: int) -> void:
+	if Net.is_host:
+		_change_seat(1, partner)
+	else:
+		Net.send_event("seat", [partner])
+
+
+## ホスト: 交代は、片方が観戦、もう片方が試合に出ているときだけ
+func _change_seat(id: int, partner: int) -> void:
+	if game.running() or not Net.roster.has(id):
+		return
+	var from := Net.team_of(id)
+	if partner != 0:
+		if Net.roster.has(partner) and (from == Net.WATCH) != (Net.team_of(partner) == Net.WATCH):
+			Net.move_members({id: Net.team_of(partner), partner: from})
+	elif from != Net.WATCH:
+		Net.move_members({id: Net.WATCH})
+	elif Net.members(Net.smaller_team()).size() < Net.TEAM_SIZE:
+		Net.move_members({id: Net.smaller_team()})
 
 
 func _on_event(title: String, d: Array, who: int) -> void:
@@ -359,6 +381,9 @@ func _on_event(title: String, d: Array, who: int) -> void:
 			Net.set_member(who, "away", d[0])
 	elif title == "team" and Net.is_host:
 		_change_team(who)
+	elif title == "seat" and Net.is_host:
+		if d.size() == 1 and d[0] is int:
+			_change_seat(who, d[0])
 	elif title == "begin" and not Net.is_host:
 		enter_match()
 	elif title == "stop" and not Net.is_host:
@@ -368,11 +393,11 @@ func _on_event(title: String, d: Array, who: int) -> void:
 		lobby.refresh()
 
 
-## 全員の準備ができ、両チームに人がいれば始める。決めるのはホスト
+## 観戦する人のほかの全員の準備ができ、両チームに人がいれば始める。決めるのはホスト
 func _check_ready() -> void:
 	if not Net.is_host or not online() or game.running() or not play_matches \
 			or Net.members(0).is_empty() or Net.members(1).is_empty() \
-			or not Net.roster.values().all(func(each: Dictionary) -> bool: return each.ready):
+			or not Net.roster.values().all(func(each: Dictionary) -> bool: return each.ready or each.team == Net.WATCH):
 		return
 	Net.send_event("begin", [])
 	enter_match()
@@ -399,19 +424,21 @@ func show_map(which: String) -> void:
 		map.add_practice_targets()
 	if map.zone:
 		map.zone.captured.connect(_on_captured)
-		map.zone.mine = Net.my_team()
+		map.zone.mine = Net.side()
+		map.zone.watched = Net.spectating()
 		map.zone.duel = duel()
-	map.paint_sides(Net.my_team())
-	player.spawn_at(map.spawn_spot(Net.my_team(), maxi(0, Net.members(Net.my_team()).find(Net.my_id()))))
+	map.paint_sides(Net.side())
+	player.spawn_at(map.spawn_spot(Net.side(), maxi(0, Net.members(Net.side()).find(Net.my_id()))))
 
 
-## 自分以外に誰かいるか
+## 部屋に自分以外の誰かがいるか
 func online() -> bool:
 	return not remotes.is_empty()
 
 
+## 試合に出るのが2人までか
 func duel() -> bool:
-	return remotes.size() < 2
+	return Net.members(0).size() + Net.members(1).size() <= 2
 
 
 ## チームの、まだ倒れていない人の足元の位置
@@ -450,12 +477,14 @@ func _on_roster() -> void:
 				remotes[id] = each
 				add_child(each)
 			remotes[id].tag.text = Net.name_of(id) + "\n▼"
-			remotes[id].tag.visible = Net.team_of(id) == Net.my_team()
-			remotes[id].paint(Net.team_of(id) != Net.my_team())
-			if Net.roster[id].away:
+			remotes[id].tag.visible = Net.spectating() or Net.team_of(id) == Net.my_team()
+			remotes[id].tag.modulate = Color(0.45, 0.8, 1.0) if Net.team_of(id) == Net.side() else Color(1.0, 0.55, 0.5)
+			remotes[id].paint(Net.team_of(id) != Net.side())
+			if Net.roster[id].away or Net.team_of(id) == Net.WATCH:
 				remotes[id].sit_out()
 	if map and map.zone:
-		map.zone.mine = Net.my_team()
+		map.zone.mine = Net.side()
+		map.zone.watched = Net.spectating()
 		map.zone.duel = duel()
 	lobby.refresh()
 	if Net.is_host and online():
@@ -502,12 +531,12 @@ func _on_left() -> void:
 	open_lobby()
 
 
-# ---- 倒れた後の観戦 ----
+# ---- 観戦。倒れた後は味方を、観戦に回った人は両チームを見る ----
 
 func _update_watch(delta: float) -> void:
 	if not player.dead or not game.running():
 		player.watching = null
-		_watch_wait = 1.2  # 倒れる様子を見せてから
+		_watch_wait = 0.0 if Net.spectating() else 1.2  # 倒れる様子を見せてから
 		return
 	_watch_wait -= delta
 	if _watch_wait <= 0.0 and (not is_instance_valid(player.watching) or player.watching.dead or not player.watching.playing):
@@ -518,7 +547,7 @@ func _watch_next() -> void:
 	if _watch_wait > 0.0:
 		return
 	var friends := remotes.values().filter(func(each: RemotePlayer) -> bool:
-		return Net.team_of(each.id) == Net.my_team() and each.playing and each.visible and not each.dead)
+		return (Net.spectating() or Net.team_of(each.id) == Net.my_team()) and each.playing and each.visible and not each.dead)
 	if friends.is_empty():
 		return  # 全滅。最後に見ていた所のまま
 	player.watching = friends[(friends.find(player.watching) + 1) % friends.size()]
@@ -543,7 +572,7 @@ func _physics_process(delta: float) -> void:
 	_tick += 1
 	_update_watch(delta)
 	if online():
-		if _tick % SEND_EVERY == 0 and not lobby.visible:
+		if _tick % SEND_EVERY == 0 and not lobby.visible and not Net.spectating():
 			_seq += 1
 			Net.send_state(player.snapshot().pack(_seq))
 	elif map.zone and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
