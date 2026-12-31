@@ -67,6 +67,7 @@ func _leave_check() -> void:
 	await get_tree().create_timer(0.8).timeout
 	line(["back", main.lobby.visible, game.running(), main.remote == null, Net.active()])
 	log_file.close()
+	await get_tree().create_timer(1.0).timeout  # 先に終わると、相手の記録に「切れた」と写る
 	get_tree().quit()
 
 
