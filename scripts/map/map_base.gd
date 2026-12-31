@@ -130,10 +130,38 @@ func _pair(x0: float, x1: float, z0: float, z1: float, height: float, color: Col
 	_box(at * Vector3(-1, 1, -1), size, color, true, density)
 
 
-## 乗り物。当たり判定は見た目に沿った形で、撃ち抜けない。turn(度)=0 で前が -Z。反対側にも、180度回した同じものを置く
+## 物の当たり判定の層。壁や床は 1 だけ。乗り物は、人がぶつかる大まかな形と、弾が当たる見た目どおりの形を分ける
+const ROUGH := 4
+const EXACT := 8
+static var _exact := {}  # 乗り物 -> 見た目どおりの形。作るのは1回だけ
+
+
+## 乗り物を1つ作る。弾、グレネード、爆風、殴りは、見えている面だけに当たる
+static func make_vehicle(scene: PackedScene) -> Node3D:
+	var out: Node3D = scene.instantiate()
+	out.get_node("solid").collision_layer = ROUGH
+	if not _exact.has(scene):
+		var faces := PackedVector3Array()
+		for each: MeshInstance3D in out.find_children("*", "MeshInstance3D", true, false):
+			faces.append_array(each.transform * each.mesh.get_faces())
+		var shape := ConcavePolygonShape3D.new()
+		shape.set_faces(faces)
+		shape.backface_collision = true
+		_exact[scene] = shape
+	var collider := CollisionShape3D.new()
+	collider.shape = _exact[scene]
+	var body := StaticBody3D.new()
+	body.name = "exact"
+	body.collision_layer = EXACT
+	body.add_child(collider)
+	out.add_child(body)
+	return out
+
+
+## 乗り物。撃ち抜けない。turn(度)=0 で前が -Z。反対側にも、180度回した同じものを置く
 func _vehicle(scene: PackedScene, at: Vector3, turn: float) -> void:
 	for side: int in [0, 1]:
-		var each: Node3D = scene.instantiate()
+		var each := make_vehicle(scene)
 		each.position = at if side == 0 else at * Vector3(-1, 1, -1)
 		each.rotation.y = deg_to_rad(turn) + PI * side
 		add_child(each)

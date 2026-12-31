@@ -178,6 +178,7 @@ func _apply_start(id: int, freeze: float, which: String, rule: int, handicap := 
 		if not Net.roster[each.id].away:
 			each.revive()
 	_main.grenades.clear()
+	_main.player.clear_marks()
 	_main.map.reset_doors()
 	if _main.map.zone:
 		_main.map.zone.restart()

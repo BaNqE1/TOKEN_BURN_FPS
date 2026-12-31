@@ -2,6 +2,7 @@ extends "res://tests/test_movement.gd"
 ## 全マップ共通の検査: 公平さ、開始直後の射線、通れるか、エリアまでの道のり、エリア内の撃ち合い。
 
 const Ballistics := preload("res://scripts/weapons/ballistics.gd")
+const MapBase := preload("res://scripts/map/map_base.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const CELL := 0.25
 ## 歩いて上がれるはずの高い所
@@ -38,7 +39,7 @@ func _vehicles() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
 	for each: Array in [["ヘリ", preload("res://models/helicopter.scn"), 2.9], ["バイク", preload("res://models/bike.scn"), 1.3], ["戦車", preload("res://models/tank.scn"), 2.6]]:
-		var it: Node3D = each[1].instantiate()
+		var it: Node3D = MapBase.make_vehicle(each[1])
 		add_child(it)
 		await ticks(2)
 		space = it.get_world_3d().direct_space_state
@@ -52,10 +53,10 @@ func _vehicles() -> void:
 			var from := Vector3(0, rng.randf_range(0.3, 2.5), 0) + Vector3(12, 0, 0).rotated(Vector3.UP, rng.randf() * TAU)
 			var far := to + (to - from).normalized() * 14.0
 			var seen: Dictionary = tri.intersect_segment(from, far)
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, far, 1))
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, far, Ballistics.WORLD_MASK))
 			through += int(not seen.is_empty() and hit.is_empty())
 			ghost += int(seen.is_empty() and not hit.is_empty())
-		check("%s: 見た目と当たる形が合っている" % each[0], through < 60 and ghost < 180, "3000本中 すり抜け%d 見えない壁%d" % [through, ghost])
+		check("%s: 見た目と当たる形が合っている" % each[0], through <= 3 and ghost <= 3, "3000本中 すり抜け%d 見えない壁%d" % [through, ghost])
 		it.free()
 
 
@@ -159,18 +160,18 @@ func _doors(open: bool) -> void:
 
 
 func _floor(x: float, y: float, z: float) -> float:
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, y, z), Vector3(x, -1, z), 1))
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, y, z), Vector3(x, -1, z), 1 | 4))
 	return hit.position.y if hit else -1.0
 
 
 func _clear(a: Vector3, b: Vector3) -> bool:
-	return space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1)).is_empty()
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, Ballistics.WORLD_MASK)).is_empty()
 
 
 func _solid(at: Vector3) -> bool:
 	var query := PhysicsPointQueryParameters3D.new()
 	query.position = at
-	query.collision_mask = 1
+	query.collision_mask = 1 | 4
 	return not space.intersect_point(query, 1).is_empty()
 
 

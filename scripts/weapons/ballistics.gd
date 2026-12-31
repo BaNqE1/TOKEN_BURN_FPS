@@ -2,7 +2,7 @@ extends RefCounted
 ## 弾1発の計算。壁は物理エンジン、人は人形の形そのもの(dummy.gd の raycast)で調べる。
 
 const WeaponData := preload("res://scripts/weapons/weapon_data.gd")
-const WORLD_MASK := 1
+const WORLD_MASK := 1 | 8  # 壁と、乗り物の見た目どおりの形(map_base.gd の EXACT)
 
 
 ## 戻り値: from, dir, end, marks(壁の弾痕), wall(壁で残った割合), walls(抜いた枚数)

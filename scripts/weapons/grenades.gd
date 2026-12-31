@@ -76,7 +76,7 @@ static func blast(space: PhysicsDirectSpaceState3D, at: Vector3, parts: Array, p
 	for spot: Vector3 in parts:
 		if from.distance_to(spot) > data.radius:
 			continue
-		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, spot, 1)).is_empty():
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, spot, Grenade.WORLD_MASK)).is_empty():
 			continue
 		if not plate.is_empty():
 			var reach := Dummy.ray_plate(plate[0], plate[1], from, (spot - from).normalized())

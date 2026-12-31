@@ -367,6 +367,7 @@ func show_map(which: String) -> void:
 	map_name = which
 	map = Maps.make(which)
 	grenades.clear()
+	player.clear_marks()
 	add_child(map)
 	if not online():
 		map.add_practice_targets()

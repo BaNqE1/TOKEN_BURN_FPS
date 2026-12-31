@@ -3,7 +3,7 @@ extends RefCounted
 ## 銃と同じく、命中は殴った側の画面で決める。
 
 const MeleeData := preload("res://scripts/weapons/melee_data.gd")
-const WORLD_MASK := 1
+const WORLD_MASK := 1 | 8  # 壁と、map_base.gd の EXACT
 const BLOCKED := "shield_break"  # 盾に当たったときの部位の名前。盾がのけぞる
 
 ## 振る動き: [進み具合, 手の位置, ケーキの向き]。目が原点、前が -Z

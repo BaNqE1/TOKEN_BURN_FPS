@@ -3,6 +3,7 @@ extends Node3D
 
 signal burst(at: Vector3)
 
+const WORLD_MASK := 1 | 8  # 壁と、map_base.gd の EXACT
 const GrenadeData := preload("res://scripts/weapons/grenade_data.gd")
 const Model := preload("res://scripts/weapons/grenade_model.gd")
 const SIZE := 0.07
@@ -35,7 +36,7 @@ func _physics_process(delta: float) -> void:
 		if step.length() < 0.00001:
 			break
 		var way := step.normalized()
-		var query := PhysicsRayQueryParameters3D.create(global_position, global_position + step + way * SIZE, 1)
+		var query := PhysicsRayQueryParameters3D.create(global_position, global_position + step + way * SIZE, WORLD_MASK)
 		var hit := space.intersect_ray(query)
 		if hit.is_empty() or hit.normal == Vector3.ZERO:
 			global_position += step
@@ -54,7 +55,7 @@ func _physics_process(delta: float) -> void:
 			break
 	# 転がっているときに、床へ沈まない
 	var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
-			global_position + Vector3.UP * SIZE, global_position + Vector3.DOWN * SIZE, 1))
+			global_position + Vector3.UP * SIZE, global_position + Vector3.DOWN * SIZE, WORLD_MASK))
 	if not floor_hit.is_empty() and floor_hit.normal.y > 0.5:
 		global_position.y = floor_hit.position.y + SIZE
 		velocity.y = maxf(velocity.y, 0.0)

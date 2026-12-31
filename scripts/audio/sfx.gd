@@ -231,5 +231,5 @@ func behind_wall(where: Vector3) -> bool:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return false
-	var query := PhysicsRayQueryParameters3D.create(camera.global_position, where, 1)
+	var query := PhysicsRayQueryParameters3D.create(camera.global_position, where, 1 | 8)
 	return not camera.get_world_3d().direct_space_state.intersect_ray(query).is_empty()

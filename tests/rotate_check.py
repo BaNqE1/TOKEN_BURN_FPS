@@ -40,6 +40,7 @@ check("試合中に選び直した2枚だけになる", len(maps) == 18 and set(
 check("開始位置が点対称", all(abs(float(a[2]) + float(b[2])) < 0.11 and abs(float(a[3]) + float(b[3])) < 0.11 for a, b in zip(h, j)))
 check("陣地が毎回入れ替わる", all((float(a[2]) > 0) != (float(b[2]) > 0) for a, b in zip(h, h[1:])))
 check("開始の画面にマップ名が出る", all(r[4] == "true" for r in h + j))
+check("弾痕はラウンドごとに消える", all(r[7] == "0" for r in h + j) and all(r == ["1"] for s in (0, 1) for r in get(s, "marks")) and len(get(0, "marks")) == 18)
 gaps = [abs(float(a[1]) - float(b[1])) * 1000 for a, b in zip(get(0, "live"), get(1, "live"))]
 check("同時に動き出す", gaps and max(gaps) < 60, "ずれms " + " ".join(f"{g:.0f}" for g in gaps))
 check("抜けると、それぞれ自分の選んだマップに戻る", get(0, "back") and get(1, "back") == [["open", "true"]] and get(0, "back")[0] in (["town", "true"], ["heli", "true"]),

@@ -57,6 +57,13 @@ func _splinters(at: Vector3, out: Vector3) -> void:
 	get_tree().create_timer(0.5).timeout.connect(burst.queue_free)
 
 
+## 弾痕を全部消す。ラウンドの初めと、マップが変わるときに呼ぶ
+func clear() -> void:
+	for each in _marks:
+		each.queue_free()
+	_marks.clear()
+
+
 func _spawn(mesh: Mesh, color: Color) -> MeshInstance3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

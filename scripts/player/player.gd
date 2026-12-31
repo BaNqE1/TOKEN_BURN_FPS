@@ -30,7 +30,7 @@ enum State { GROUND, AIR, SLIDE, VAULT }
 const RADIUS := 0.32
 const STAND_HEIGHT := 1.8
 const CROUCH_HEIGHT := 1.2
-const WORLD_MASK := 1
+const WORLD_MASK := 1 | 4  # 壁と、乗り物の大まかな形(map_base.gd の ROUGH)
 
 
 class Command:
@@ -236,6 +236,10 @@ func _on_fired(shot: Dictionary) -> void:
 		Sfx.at("pierce", shot.marks[0][0] + shot.marks[0][1] * 0.05, 25.0, -3.0)
 	elif not shot.has("target") and not shot.marks.is_empty():
 		Sfx.at("impact", shot.marks[-1][0] + shot.marks[-1][1] * 0.05, 14.0, -8.0)
+
+
+func clear_marks() -> void:
+	_effects.clear()
 
 
 ## 相手の弾が当たった。倒れたかどうかは、撃った側の判定に従う
