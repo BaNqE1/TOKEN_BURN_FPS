@@ -46,6 +46,10 @@ func _ready() -> void:
 		check(hits.get("chest", 0) * 4 >= 150, title + ": 正面から胸を狙える")
 	var ar: Resource = load("res://data/weapons/ar.tres")
 	check(ar.part_damage("skirt") == ar.belly_damage and ar.part_damage("foot_l") == ar.chest_damage * ar.limb_scale, "腰は腹、足は手足と同じダメージ")
+	for pose: Array in [["立ち", 1.65, 0.0, 0.0], ["しゃがみ", 1.05, 0.0, 0.0], ["右リーン", 1.65, 1.0, 0.0], ["左リーン", 1.65, -1.0, 0.0],
+			["しゃがみリーン", 1.05, 1.0, 0.0], ["見上げ", 1.65, 0.0, 0.6], ["見下ろし", 1.65, 0.0, -0.6]]:
+		var out := _ribbon_out(pose[1], pose[2], pose[3])
+		check(out[0] < 0.02 and out[1] < 0.02 and out[2] < 0.02, "%s: リボンが髪の輪郭から出ない(正面%.3f 横%.3f 上%.3f m)" % [pose[0], out[0], out[1], out[2]])
 	print("失敗: %d件" % failed)
 	get_tree().quit(failed)
 
@@ -84,4 +88,59 @@ func _gaps(dummy: Dummy) -> Array:
 				var on := Geometry3D.get_closest_point_to_segment(at, dummy._segments[part][0], dummy._segments[part][1])
 				gap = minf(gap, at.distance_to(on) - dummy._radius[part])
 			out.append(maxf(gap, 0.0))
+	return out
+
+
+## リボンが髪の輪郭からどれだけ外へ出ているか(m)。[正面から見て, 横から見て, 頭のてっぺんより上へ]
+func _ribbon_out(eye: float, lean: float, pitch: float) -> Array:
+	const RIBBON := ["Bone079", "Bone080", "Bone081", "Bone083", "Bone084", "Bone085"]
+	const STEPS := 48
+	var who := Dummy.new()
+	who.body = Dummy.Body.ARONA
+	add_child(who)
+	who.pose.set_stance(eye, load("res://data/movement.tres"))
+	who.pose.lean = lean
+	who.pose.pitch = pitch
+	who.apply_pose()
+	var skeleton: Skeleton3D = who._arona._skeleton
+	var head := who.pose.head()
+	var points := {true: [], false: []}  # リボンか -> 頭の中心から見た位置
+	for mesh_name: String in ["Object_7", "Object_15"]:  # 体とリボン、髪
+		var mesh: MeshInstance3D = skeleton.get_node(mesh_name)
+		var arrays := mesh.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var each := bones.size() / verts.size()
+		for v in verts.size():
+			var at := Vector3.ZERO
+			var ribbon := false
+			for q in each:
+				var weight := weights[v * each + q]
+				if weight <= 0.0:
+					continue
+				var bind := bones[v * each + q]
+				var bone := mesh.skin.get_bind_bone(bind)
+				if bone < 0:
+					bone = skeleton.find_bone(mesh.skin.get_bind_name(bind))
+				ribbon = ribbon or skeleton.get_bone_name(bone).left(7) in RIBBON
+				at += skeleton.get_bone_global_pose(bone) * (mesh.skin.get_bind_pose(bind) * verts[v]) * weight
+			if ribbon or mesh_name == "Object_15":
+				points[ribbon].append(who._arona._to_body * at - head)
+	who.free()
+	var out := []
+	for side: int in [0, 2]:
+		var edge := PackedFloat32Array()
+		edge.resize(STEPS)
+		var step := func(p: Vector3) -> int: return int((atan2(p.y, p[side]) + PI) / TAU * STEPS) % STEPS
+		for p: Vector3 in points[false]:
+			edge[step.call(p)] = maxf(edge[step.call(p)], Vector2(p[side], p.y).length())
+		var most := -1.0
+		for p: Vector3 in points[true]:
+			var k: int = step.call(p)
+			var around := maxf(edge[k], minf(edge[(k + 1) % STEPS], edge[(k + STEPS - 1) % STEPS]))
+			most = maxf(most, Vector2(p[side], p.y).length() - around)
+		out.append(most)
+	var top := func(list: Array) -> float: return list.map(func(p: Vector3) -> float: return p.y).max()
+	out.append(top.call(points[true]) - top.call(points[false]))
 	return out

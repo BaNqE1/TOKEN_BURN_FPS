@@ -17,6 +17,8 @@ const RADIUS := {
 }
 
 const SKIRT := ["SkirtF00", "SkirtF_L_00", "SkirtF_R_00", "SkirtL00", "SkirtR00", "SkirtB00", "SkirtB_L_00", "SkirtB_R_00"]
+## リボンの両端を寝かせる角度 [左右(rad), 前後(rad)]。髪の輪郭からはみ出さず、遮蔽から頭より先に見えない
+const RIBBON := {"Bone079": [1.2, 0.4], "Bone083": [-1.7, -0.5]}
 const SHORTS := Color(0.13, 0.2, 0.36)
 
 var halo: Node3D
@@ -102,9 +104,10 @@ func apply(pose: BodyPose) -> Dictionary:
 	for title: String in SKIRT:
 		var lift := minf(raise, 1.0) * (0.45 if title.begins_with("SkirtF") else 0.0)
 		_place(title, Basis(Vector3.RIGHT, -lift) * _rest[_index[title]].basis, _global(_index[title]).origin)
-	# しゃがむとリボンが寝る。遮蔽の上に飛び出さない
-	var ribbon := _global(_index["Bone083"])
-	_place("Bone083", Basis(Vector3.BACK, 1.1 * pose.crouch) * ribbon.basis, ribbon.origin)
+	for title: String in RIBBON:
+		var fold := TURN * Basis(Vector3.RIGHT, RIBBON[title][1]) * Basis(Vector3.BACK, RIBBON[title][0]) * TURN
+		var ribbon := _global(_index[title])
+		_place(title, view * fold * view.inverse() * ribbon.basis, ribbon.origin)
 	halo.visible = pose.crouch < 0.3  # しゃがんで隠れているとき、輪で居場所がばれないように
 	return out
 
