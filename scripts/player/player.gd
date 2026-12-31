@@ -9,10 +9,17 @@ const Weapon := preload("res://scripts/weapons/weapon.gd")
 const ViewModel := preload("res://scripts/weapons/view_model.gd")
 const GunModels := preload("res://scripts/weapons/gun_models.gd")
 const BodySounds := preload("res://scripts/audio/body_sounds.gd")
+const Loadout := preload("res://scripts/weapons/loadout.gd")
+const GrenadeData := preload("res://scripts/weapons/grenade_data.gd")
 const Effects := preload("res://scripts/weapons/effects.gd")
 
 signal respawn_pressed
+signal used
+signal threw(from: Vector3, velocity: Vector3)
 signal was_hurt(damage: float, from: Vector3)
+
+const THROW_TIME := 0.6       # 投げ始めてから銃を構え直すまで
+const THROW_AT := 0.5         # そのうち、手を離れる割合
 
 enum State { GROUND, AIR, SLIDE, VAULT }
 
@@ -34,6 +41,7 @@ class Command:
 	var reload := false
 	var slot := -1            # 持ち替える先。-1 はそのまま
 	var lean := 0.0
+	var grenade := false
 
 
 @export var config: MovementConfig
@@ -51,6 +59,16 @@ var lean := 0.0
 var ads := 0.0
 var eye_height := 1.65
 var third_person := false
+var can_third_person := true:  # 試合中は false。壁の向こうをのぞけてしまうため
+	set(value):
+		can_third_person = value
+		third_person = third_person and value
+var guard := -1.0             # 盾の構え。1=構える 0=下げて頭を出す。負なら盾なし
+var grenade: GrenadeData = preload("res://data/weapons/grenade.tres")
+var grenades := 1
+var _throw := 0.0             # 投げている間の残り秒数
+var _bolt := 0.0              # 狙撃銃のボルトの音まで
+var _own_shield: Node3D       # 自分の画面の、透けて見える盾
 var health := 100.0
 var dead := false
 var frozen := false  # ラウンド開始前と、倒れている間。視点だけ動かせる
@@ -123,6 +141,12 @@ func _ready() -> void:
 	respawn()
 
 
+## 装備を選ぶ。実際に替わるのは、次に位置へ戻ったとき
+func choose(primary: int, sidearm: int) -> void:
+	weapon_data = Loadout.PRIMARY[primary]
+	sidearm_data = Loadout.SIDEARM[sidearm]
+
+
 func spawn_at(at: Transform3D) -> void:
 	_spawn = at
 	respawn()
@@ -141,14 +165,19 @@ func snapshot() -> Snapshot:
 	out.lean = lean
 	out.phase = _phase
 	out.state = state
-	out.slot = weapon.slot
+	out.kind = weapon.data.model
+	out.guard = guard
 	return out
 
 
 func respawn() -> void:
 	global_position = _spawn.origin
 	_ground_y = _spawn.origin.y
-	weapon.reset()
+	weapon.setup(weapon_data, sidearm_data)
+	guard = 1.0 if weapon_data.shield else -1.0
+	grenades = grenade.per_round
+	_throw = 0.0
+	_bolt = 0.0
 	health = 100.0
 	dead = false
 	_fall = 0.0
@@ -175,8 +204,11 @@ func respawn() -> void:
 
 func _on_fired(shot: Dictionary) -> void:
 	_effects.show_shot(shot, _view_model.muzzle())
-	Sfx.own(GunModels.SOUNDS[weapon.slot], -4.0)
-	if shot.has("target"):
+	Sfx.own(GunModels.SOUNDS[weapon.data.model], -4.0)
+	_bolt = 0.35 if weapon.data.bolt_action else 0.0
+	if shot.has("target") and shot.part == "shield":
+		Sfx.own("clang", -3.0)
+	elif shot.has("target"):
 		Sfx.own("head" if shot.part == "head" else "hit", -1.0)
 		shot.target.flash_part(shot.part)
 		if shot.killed and shot.part != "head":
@@ -189,6 +221,9 @@ func _on_fired(shot: Dictionary) -> void:
 func hurt(damage: float, killed: bool, from: Vector3) -> void:
 	if dead:
 		return
+	if damage <= 0.0 and not killed:  # 盾で止めた
+		Sfx.own("clang", -1.0)
+		return
 	health = 0.0 if killed else maxf(1.0, health - damage)
 	was_hurt.emit(damage, from)
 	Sfx.own("hit", -3.0)
@@ -199,7 +234,48 @@ func hurt(damage: float, killed: bool, from: Vector3) -> void:
 
 
 func can_fire() -> bool:
-	return not frozen and state != State.VAULT and _fire_block <= 0.0 and not weapon.reloading() and not weapon.switching()
+	return not frozen and state != State.VAULT and _fire_block <= 0.0 and not weapon.reloading() and not weapon.switching() \
+			and _throw <= 0.0
+
+
+## 0..1。投げていなければ -1
+func throw_progress() -> float:
+	return 1.0 - _throw / THROW_TIME if _throw > 0.0 else -1.0
+
+
+func parts_in_world() -> Array:
+	var body := Transform3D(Basis(Vector3.UP, yaw), global_position)
+	return _make_pose(eye_height, lean).segments().values().map(
+			func(s: Array) -> Vector3: return body * ((s[0] + s[1]) * 0.5))
+
+
+func shield_plate() -> Array:
+	if guard < 0.0:
+		return []
+	var body := Transform3D(Basis(Vector3.UP, yaw), global_position)
+	return [body * _make_pose(eye_height, lean).shield(guard), BodyPose.SHIELD]
+
+
+func _update_throw(delta: float) -> void:
+	if cmd.grenade and grenades > 0 and _throw <= 0.0 and state != State.VAULT:
+		_throw = THROW_TIME
+		grenades -= 1
+		weapon.reload_left = 0.0
+		Sfx.own("pin", -6.0)
+	if _throw <= 0.0:
+		return
+	var before := throw_progress()
+	_throw = maxf(0.0, _throw - delta)
+	if before < THROW_AT and (_throw <= 0.0 or throw_progress() >= THROW_AT):
+		var eye := eye_position()
+		var look := aim_basis()
+		var from := eye + look * Vector3(-0.1, -0.02, -0.3)
+		var hit := _ray(eye, from)
+		if not hit.is_empty():  # 壁に密着しているとき、向こう側へ抜けない
+			from = eye + (hit.position - eye) * 0.5
+		var dir := look * Basis(Vector3.RIGHT, deg_to_rad(grenade.throw_lift_deg)) * Vector3.FORWARD
+		threw.emit(from, dir * grenade.throw_speed + velocity * 0.5)
+		Sfx.own("throw", -6.0)
 
 
 ## 弾の飛ぶ向き。反動込みの、画面の中心
@@ -234,7 +310,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_want_slot = 1
 	elif event.is_action_pressed("weapon_swap"):
 		_want_slot = 1 - weapon.slot
-	elif event.is_action_pressed("third_person"):
+	elif event.is_action_pressed("use"):
+		used.emit()
+	elif event.is_action_pressed("third_person") and can_third_person:
 		third_person = not third_person
 	elif event.is_action_pressed("respawn"):
 		respawn_pressed.emit()
@@ -254,6 +332,7 @@ func _read_input() -> void:
 	cmd.fire = Input.is_action_pressed("fire")
 	cmd.fire_pressed = Input.is_action_just_pressed("fire")
 	cmd.reload = Input.is_action_just_pressed("reload")
+	cmd.grenade = Input.is_action_just_pressed("grenade")
 	cmd.slot = _want_slot
 	_want_slot = -1
 	cmd.lean = _lean_command(Input.is_action_just_pressed("lean_left"),
@@ -304,10 +383,17 @@ func _physics_process(delta: float) -> void:
 	eye_height = move_toward(eye_height, target_eye, eye_rate * delta)
 
 	var want_ads := cmd.ads and not sprinting and state != State.VAULT and state != State.SLIDE \
-			and not weapon.reloading() and not weapon.switching()
+			and not weapon.reloading() and not weapon.switching() and _throw <= 0.0 and not weapon.data.shield
 	ads = move_toward(ads, 1.0 if want_ads else 0.0, delta / weapon.data.ads_time)
 	_update_lean(delta)
+	_update_throw(delta)
 	weapon.tick(delta, self)
+	if guard >= 0.0:
+		guard = move_toward(guard, 1.0 if weapon.data.shield else 0.0, delta / 0.25)
+	if _bolt > 0.0:
+		_bolt -= delta
+		if _bolt <= 0.0:
+			Sfx.own("bolt", -7.0)
 	for sound: Array in _sounds.update(delta, velocity, state, eye_height):
 		Sfx.own(sound[0], BodySounds.own_db(sound[1]))
 	_phase = wrapf(_phase + horizontal_speed() * delta * 3.2, 0.0, TAU)
@@ -394,6 +480,7 @@ func _ground_velocity(flat: Vector3, wish: Vector3, delta: float) -> Vector3:
 	var time := config.stop_time
 	if wish.length() > 0.01:
 		time = config.sprint_accel_time if sprinting else config.accel_time
+	top *= minf(weapon.data.move_scale, 0.92 if guard >= 0.0 else 1.0)
 	return flat.move_toward(wish * top, maxf(top, flat.length()) / time * delta)
 
 
@@ -564,6 +651,42 @@ func _make_pose(eye: float, lean_amount: float) -> BodyPose:
 	return pose
 
 
+## 自分の盾。相手から見た板と同じ場所に、透けた板と縁だけを出す
+func _show_own_shield(at: Transform3D) -> void:
+	var show := guard >= 0.0 and not third_person and not dead
+	if _own_shield == null:
+		if not show:
+			return
+		_own_shield = Node3D.new()
+		_own_shield.top_level = true
+		add_child(_own_shield)
+		var size := BodyPose.SHIELD
+		_shield_part(Vector3.ZERO, Vector3(size.x, size.y, 0.004), Color(0.6, 0.8, 1.0, 0.1))
+		for side: int in [-1, 1]:
+			_shield_part(Vector3(size.x * 0.5 * side, 0, 0), Vector3(0.022, size.y, 0.03), Color(0.22, 0.24, 0.3, 0.9))
+			_shield_part(Vector3(0, size.y * 0.5 * side, 0), Vector3(size.x, 0.022, 0.03), Color(0.22, 0.24, 0.3, 0.9))
+			_shield_part(Vector3(0, size.y * 0.47 * side, 0), Vector3(size.x * 0.9, 0.006, 0.02), Color(1.0, 0.45, 0.6, 0.9))
+	_own_shield.visible = show
+	_own_shield.global_transform = at
+
+
+func _shield_part(at: Vector3, size: Vector3, color: Color) -> void:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = color
+	material.use_z_clip_scale = true
+	material.z_clip_scale = 0.2
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = material
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = at
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_own_shield.add_child(part)
+
+
 func _process(delta: float) -> void:
 	weapon.update_recoil(delta)
 	var f := Engine.get_physics_interpolation_fraction()
@@ -574,7 +697,8 @@ func _process(delta: float) -> void:
 
 	_dummy.visible = third_person or not local_input
 	if _dummy.visible:
-		_dummy.hold(weapon.slot)
+		_dummy.hold(weapon.data.model)
+		_dummy.guard = guard if not dead else -1.0
 		pose.phase = _phase
 		pose.set_walk(velocity, yaw, state == State.GROUND)
 		_dummy.global_transform = Transform3D(turn, at)
@@ -590,6 +714,7 @@ func _process(delta: float) -> void:
 		roll += drop * 0.9
 	var look := aim_basis() * Basis(Vector3.BACK, roll)
 	_view_model.visible = not third_person and not dead
+	_show_own_shield(Transform3D(turn, at) * pose.shield(maxf(guard, 0.0)))
 	_view_model.update(delta, self)
 	if third_person:
 		var back := head + look * Vector3(0.5, 0.2, 2.6)

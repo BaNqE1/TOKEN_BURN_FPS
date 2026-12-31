@@ -1,14 +1,28 @@
 extends Node
-## 個人設定(感度・視野角)とキー割り当て。user://settings.cfg に保存する。
+## 個人設定(感度・視野角・装備)とキー割り当て。user://settings.cfg に保存する。
 
 const PATH := "user://settings.cfg"
 const DEG_PER_COUNT := 0.022  # CSと同じ換算。CSの感度をそのまま使える
+const SLOTS := 2              # 1つの操作に割り当てられる数
 
-const KEYS := {
-	"forward": [KEY_W], "back": [KEY_S], "left": [KEY_A], "right": [KEY_D],
-	"jump": [KEY_SPACE], "sprint": [KEY_SHIFT], "crouch": [KEY_CTRL, KEY_C],
-	"lean_left": [KEY_Q], "lean_right": [KEY_E],
-	"third_person": [KEY_V], "reload": [KEY_R], "weapon_1": [KEY_1], "weapon_2": [KEY_2], "respawn": [KEY_T], "hitboxes": [KEY_H], "menu": [KEY_ESCAPE],
+## 操作 -> [画面に出す名前, 初期の割り当て]。正の数はキー、負の数はマウスのボタン
+const ACTIONS := {
+	"forward": ["前へ", [KEY_W]], "back": ["後ろへ", [KEY_S]], "left": ["左へ", [KEY_A]], "right": ["右へ", [KEY_D]],
+	"jump": ["ジャンプ・乗り越え", [KEY_SPACE]], "sprint": ["ダッシュ", [KEY_SHIFT]],
+	"crouch": ["しゃがみ・スライディング", [KEY_CTRL, KEY_C]],
+	"lean_left": ["左リーン", [KEY_Q]], "lean_right": ["右リーン", [KEY_E]],
+	"fire": ["射撃", [-MOUSE_BUTTON_LEFT]], "ads": ["狙う", [-MOUSE_BUTTON_RIGHT]], "reload": ["リロード", [KEY_R]],
+	"weapon_1": ["主武器", [KEY_1]], "weapon_2": ["サブ", [KEY_2]],
+	"weapon_swap": ["持ち替え", [-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN]],
+	"grenade": ["グレネード", [KEY_G, -MOUSE_BUTTON_XBUTTON1]], "use": ["ドア・スイッチ", [KEY_F, -MOUSE_BUTTON_XBUTTON2]],
+	"respawn": ["やり直す・もう一度", [KEY_T]], "third_person": ["三人称(練習だけ)", [KEY_V]],
+	"hitboxes": ["当たり判定の表示(練習だけ)", [KEY_H]],
+}
+const MOUSE_NAMES := {
+	MOUSE_BUTTON_LEFT: "左クリック", MOUSE_BUTTON_RIGHT: "右クリック", MOUSE_BUTTON_MIDDLE: "ホイール押し",
+	MOUSE_BUTTON_WHEEL_UP: "ホイール上", MOUSE_BUTTON_WHEEL_DOWN: "ホイール下",
+	MOUSE_BUTTON_WHEEL_LEFT: "ホイール左", MOUSE_BUTTON_WHEEL_RIGHT: "ホイール右",
+	MOUSE_BUTTON_XBUTTON1: "サイドボタン(戻る)", MOUSE_BUTTON_XBUTTON2: "サイドボタン(進む)",
 }
 
 var sensitivity := 1.0
@@ -17,40 +31,119 @@ var lean_toggle := false  # true なら1回押すと傾いたままになる
 var volume := 70.0  # 0..100
 var gun_sound := 0   # 0=乾いた 1=重い 2=室内で響く
 var fov := 90.0  # 水平視野角(16:9基準)
+var primary := 0     # loadout.gd の番号
+var sidearm := 0
+var map := "arena"   # 部屋を作ったときのマップ
+var binds := {}      # 操作 -> [番号, 番号]。0 は空き
+var read_only := false  # テスト用。true なら保存しない
 
 
 func _enter_tree() -> void:
 	Input.use_accumulated_input = false
-	for action in KEYS:
+	InputMap.add_action("menu")  # Esc は固定。設定を開けなくなるのを防ぐ
+	InputMap.action_add_event("menu", _event(KEY_ESCAPE))
+	for action: String in ACTIONS:
 		InputMap.add_action(action)
-		for key in KEYS[action]:
-			var event := InputEventKey.new()
-			event.physical_keycode = key
-			InputMap.action_add_event(action, event)
-	for item in [["ads", MOUSE_BUTTON_RIGHT], ["fire", MOUSE_BUTTON_LEFT],
-			["weapon_swap", MOUSE_BUTTON_WHEEL_UP], ["weapon_swap", MOUSE_BUTTON_WHEEL_DOWN]]:
-		if not InputMap.has_action(item[0]):
-			InputMap.add_action(item[0])
-		var mouse := InputEventMouseButton.new()
-		mouse.button_index = item[1]
-		InputMap.action_add_event(item[0], mouse)
+	reset_binds()
 
 	var file := ConfigFile.new()
 	if file.load(PATH) == OK:
 		sensitivity = file.get_value("mouse", "sensitivity", sensitivity)
 		vault_along_movement = file.get_value("play", "vault_along_movement", vault_along_movement)
 		lean_toggle = file.get_value("play", "lean_toggle", lean_toggle)
+		primary = clampi(file.get_value("play", "primary", primary), 0, 2)
+		sidearm = clampi(file.get_value("play", "sidearm", sidearm), 0, 2)
+		map = str(file.get_value("play", "map", map))
 		gun_sound = clampi(file.get_value("audio", "gun_sound", gun_sound), 0, 2)
 		volume = file.get_value("audio", "volume", volume)
 		fov = file.get_value("video", "fov", fov)
+		for action: String in ACTIONS:
+			var saved: Variant = file.get_value("keys", action) if file.has_section_key("keys", action) else null
+			if saved is Array and saved.size() == SLOTS and saved.all(func(v: Variant) -> bool: return v is int):
+				binds[action] = saved
+				_apply(action)
 
 
 func save() -> void:
+	if read_only:
+		return
 	var file := ConfigFile.new()
 	file.set_value("mouse", "sensitivity", sensitivity)
 	file.set_value("video", "fov", fov)
 	file.set_value("play", "vault_along_movement", vault_along_movement)
 	file.set_value("play", "lean_toggle", lean_toggle)
+	file.set_value("play", "primary", primary)
+	file.set_value("play", "sidearm", sidearm)
+	file.set_value("play", "map", map)
 	file.set_value("audio", "volume", volume)
 	file.set_value("audio", "gun_sound", gun_sound)
+	for action: String in binds:
+		file.set_value("keys", action, binds[action])
 	file.save(PATH)
+
+
+# ---- キー割り当て ----
+
+func reset_binds() -> void:
+	for action: String in ACTIONS:
+		var codes: Array = ACTIONS[action][1].duplicate()
+		codes.resize(SLOTS)
+		binds[action] = codes.map(func(v: Variant) -> int: return v if v else 0)
+		_apply(action)
+
+
+## code を割り当てる。ほかの操作で使っていたら、そちらからは外す。0 なら空にする
+func bind(action: String, index: int, code: int) -> void:
+	if code != 0:
+		for other: String in binds:
+			for i in SLOTS:
+				if binds[other][i] == code:
+					binds[other][i] = 0
+					_apply(other)
+	binds[action][index] = code
+	_apply(action)
+
+
+## 押されたキーやボタンの番号。割り当てに使えないものは 0
+static func code_of(event: InputEvent) -> int:
+	if event is InputEventKey and event.pressed and not event.echo:
+		return event.physical_keycode if event.physical_keycode != 0 else event.keycode
+	if event is InputEventMouseButton and event.pressed:
+		return -event.button_index
+	return 0
+
+
+static func code_name(code: int) -> String:
+	if code == 0:
+		return "―"
+	if code < 0:
+		return MOUSE_NAMES.get(-code, "マウス%d" % -code)
+	var key := code
+	if DisplayServer.get_name() != "headless":
+		key = DisplayServer.keyboard_get_keycode_from_physical(code)
+	return OS.get_keycode_string(key if key != 0 else code)
+
+
+## 画面の案内に出す、いちばん目の割り当て
+func key_name(action: String) -> String:
+	for code: int in binds[action]:
+		if code != 0:
+			return code_name(code)
+	return "未設定"
+
+
+static func _event(code: int) -> InputEvent:
+	if code < 0:
+		var mouse := InputEventMouseButton.new()
+		mouse.button_index = -code as MouseButton
+		return mouse
+	var key := InputEventKey.new()
+	key.physical_keycode = code as Key
+	return key
+
+
+func _apply(action: String) -> void:
+	InputMap.action_erase_events(action)
+	for code: int in binds[action]:
+		if code != 0:
+			InputMap.action_add_event(action, _event(code))

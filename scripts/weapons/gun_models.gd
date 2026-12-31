@@ -1,11 +1,15 @@
 extends RefCounted
-## 銃の名前(WeaponData.model)と見た目の対応。番号は持ち替えの順(0=主武器 1=サイドアーム)。
+## 武器の番号(WeaponData.model)と、見た目・音の対応。通信でもこの番号を送る。
 
 const GunModel := preload("res://scripts/weapons/gun_model.gd")
-const MODELS := [preload("res://scripts/weapons/ar_model.gd"), preload("res://scripts/weapons/pistol_model.gd")]
-const SOUNDS := ["gun", "pistol"]
-const REACH := [80.0, 60.0]  # 発砲音が届く距離(m)
+enum { AR, PISTOL, SNIPER, SILENCED, SHIELD, HOSHINO }
+const MODELS := [preload("res://scripts/weapons/ar_model.gd"), preload("res://scripts/weapons/pistol_model.gd"),
+	preload("res://scripts/weapons/sniper_model.gd"), preload("res://scripts/weapons/silenced_model.gd"),
+	GunModel, preload("res://scripts/weapons/hoshino_model.gd")]  # 盾は体の側(dummy.gd / player.gd)で出す
+const SOUNDS := ["gun", "pistol", "sniper", "silenced", "draw", "pistol"]
+const REACH := [80.0, 60.0, 100.0, 11.0, 5.0, 60.0]  # 発砲音が届く距離(m)
+const LONG := [AR, SNIPER]  # 両手を前後に離して構える銃
 
 
-static func create(slot: int) -> GunModel:
-	return MODELS[slot].new()
+static func create(kind: int) -> GunModel:
+	return MODELS[kind].new()

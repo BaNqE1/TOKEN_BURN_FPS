@@ -27,6 +27,10 @@ func _ready() -> void:
 	c.round_end_time = 0.5
 	c.zone_appear_time = 0.6
 	c.zone_hold_time = 0.6
+	Settings.read_only = true  # 手元の設定に左右されず、書き換えもしない
+	Settings.primary = 0
+	Settings.sidearm = 0
+	Settings.map = "arena"
 	main = load("res://scenes/main.tscn").instantiate()
 	main.get_node("Player").local_input = false
 	main.auto_ready = not host

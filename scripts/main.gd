@@ -7,11 +7,8 @@ const MapBase := preload("res://scripts/map/map_base.gd")
 const Match := preload("res://scripts/match/match.gd")
 const Lobby := preload("res://scripts/ui/lobby.gd")
 const SEND_EVERY := 2  # 物理120Hzの2回に1回 = 60Hz
-const MAPS := {
-	"range": "res://scenes/maps/test_room.tscn",
-	"arena": "res://scenes/maps/arena_02.tscn",
-	"small": "res://scenes/maps/arena_01.tscn",
-}
+const Maps := preload("res://scripts/map/maps.gd")
+const Grenades := preload("res://scripts/weapons/grenades.gd")
 
 @onready var player: Player = $Player
 var map: MapBase
@@ -19,6 +16,7 @@ var map_name := ""
 var remote: RemotePlayer
 var game := Match.new()
 var lobby := Lobby.new()
+var grenades := Grenades.new()
 var auto_ready := false   # true なら、つながったらすぐ準備OKにする(テスト用)
 var play_matches := true  # false なら、つないでも試合を始めない(通信だけのテスト用)
 var _ready_flags := [false, false]  # 自分、相手
@@ -30,22 +28,91 @@ var _tick := 0
 func _ready() -> void:
 	add_child(game)
 	game.setup(self)
+	add_child(grenades)
+	grenades.setup(self)
+	grenades.hit.connect($HUD.show_hit)
+	grenades.child_exiting_tree.connect(_refill)
+	player.used.connect(_use)
 	Net.opponent_joined.connect(_on_joined)
 	Net.opponent_left.connect(_on_left)
-	player.weapon.fired.connect(func(shot: Dictionary) -> void: Net.send_shot(shot.end, player.weapon.slot))
+	player.weapon.fired.connect(func(shot: Dictionary) -> void: Net.send_shot(shot.end, player.weapon.data.model))
 	player.respawn_pressed.connect(func() -> void:
 		if remote:  # 対戦中に位置を戻せると不公平。試合後だけ「もう一度」になる
 			game.rematch()
 		else:
 			restart_practice())
 	Net.event_received.connect(_on_event)
-	show_map("arena")
+	apply_loadout()
+	show_map(_my_map())
 	add_child(lobby)
+	lobby.loadout_changed.connect(apply_loadout)
+	lobby.map_chosen.connect(choose_map)
 	lobby.practice_pressed.connect(close_lobby)
 	lobby.ready_pressed.connect(_say_ready)
 	lobby.settings_pressed.connect(func() -> void: $HUD.set_menu(true))
 	_fps_limit = Engine.max_fps
 	open_lobby()
+
+
+## 自分が選んでいるマップ。知らない名前なら本番マップ
+func _my_map() -> String:
+	return Settings.map if Settings.map in Maps.playable() else "arena"
+
+
+## 装備の変更。試合中なら次のラウンドから、それ以外はすぐに替わる
+func apply_loadout() -> void:
+	player.choose(Settings.primary, Settings.sidearm)
+	if not game.running():
+		player.respawn()
+
+
+## マップを選ぶ。対戦では部屋を作った側だけが選べて、相手にも伝わる
+func choose_map(which: String) -> void:
+	if not Maps.LIST.has(which) or (remote and (not Net.is_host or not can_choose_map() or which == "range")):
+		return
+	if which != "range":
+		Settings.map = which
+	show_map(which)
+	if remote:
+		Net.send_event("map", [which])
+
+
+func can_choose_map() -> bool:
+	return remote == null or (Net.is_host and game.phase in [game.Phase.IDLE, game.Phase.DONE])
+
+
+# ---- ドアとスイッチ。開け閉めはホストが決める ----
+
+func _use() -> void:
+	if player.dead or player.frozen:
+		return
+	var i := map.find_use(player.eye_position(), player.aim_basis() * Vector3.FORWARD)
+	if i < 0:
+		return
+	if remote and not Net.is_host:
+		Net.send_event("use", [game.round_id, i])
+	else:
+		_decide_use(i)
+
+
+func _decide_use(i: int) -> void:
+	var people := [player.global_position]
+	if remote:
+		people.append(remote.global_position)
+	var before: bool = map.doors[map.uses[i].doors[0]].is_open
+	var open := map.want_use(i, people)
+	if open == before:
+		Sfx.at("locked", map.uses[i].at[0], 6.0)
+		return
+	map.set_use(i, open)
+	if remote:
+		Net.send_event("door", [game.round_id, i, open])
+
+
+## 練習では、投げたグレネードが消えたら補充する
+func _refill(_node: Node) -> void:
+	if not remote and is_inside_tree():
+		player.grenades = player.grenade.per_round
 
 
 func open_lobby() -> void:
@@ -79,7 +146,17 @@ func _say_ready() -> void:
 	_check_ready()
 
 
-func _on_event(title: String, _data: Array) -> void:
+func _on_event(title: String, d: Array) -> void:
+	if title == "map" and remote and not Net.is_host and d.size() == 1 and d[0] is String and d[0] in Maps.playable() \
+			and game.phase in [game.Phase.IDLE, game.Phase.DONE]:
+		show_map(d[0])
+		lobby.refresh()
+	elif title == "use" and remote and Net.is_host and d.size() == 2 and d[0] is int and d[1] is int \
+			and d[0] == game.round_id and d[1] >= 0 and d[1] < map.uses.size():
+		_decide_use(d[1])
+	elif title == "door" and remote and not Net.is_host and d.size() == 3 and d[0] is int and d[1] is int and d[2] is bool \
+			and d[0] == game.round_id and d[1] >= 0 and d[1] < map.uses.size():
+		map.set_use(d[1], d[2])
 	if title == "ready" and remote and not game.running():
 		_ready_flags[1] = true
 		_check_ready()
@@ -97,7 +174,8 @@ func show_map(which: String) -> void:
 		remove_child(map)
 		map.queue_free()
 	map_name = which
-	map = load(MAPS[which]).instantiate()
+	map = Maps.make(which)
+	grenades.clear()
 	add_child(map)
 	if not remote:
 		map.add_practice_targets()
@@ -113,7 +191,10 @@ func _on_joined() -> void:
 	remote.can_hit = game.hittable
 	remote.on_hit = game.report_hit
 	add_child(remote)
-	show_map("arena")
+	player.can_third_person = false
+	show_map(_my_map() if Net.is_host else "arena")
+	if Net.is_host:
+		Net.send_event("map", [map_name])
 	_ready_flags = [false, false]
 	if not play_matches:
 		close_lobby()
@@ -129,6 +210,7 @@ func _on_left() -> void:
 	if remote:
 		remote.queue_free()
 		remote = null
+		player.can_third_person = true
 		show_map(map_name)
 		_ready_flags = [false, false]
 		open_lobby()
@@ -143,6 +225,8 @@ func _on_captured(_who: int) -> void:
 
 func restart_practice() -> void:
 	player.respawn()
+	grenades.clear()
+	map.reset_doors()
 	if map.zone:
 		map.zone.restart()
 

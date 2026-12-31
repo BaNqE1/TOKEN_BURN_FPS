@@ -13,8 +13,11 @@ one() {
   wait $pid 2>/dev/null
   echo "== $1 (${SECONDS}秒)  OK $(grep -c '^OK' "$out")"; grep -vE "^OK|^Godot|^$" "$out"; rm "$out"
 }
-for t in test_movement test_weapon test_arena test_arena_02 test_sidearm test_audio test_arona; do one $t & done; wait
+for t in test_movement test_weapon test_arena test_arena_02 test_sidearm test_audio test_arona test_maps test_gear; do one $t & done; wait
 echo "== 通信"  # 時間を測るので、他のテストと重ねない
 PYTHONIOENCODING=utf-8 python tests/net_check.py
-echo "== 試合"
-PYTHONIOENCODING=utf-8 python tests/match_check.py
+# 残りの2つは互いに影響しないので、同時に動かす
+export PYTHONIOENCODING=utf-8
+a=$(mktemp); b=$(mktemp)
+python tests/match_check.py >"$a" 2>&1 & python tests/gear_check.py >"$b" 2>&1 & wait
+echo "== 試合"; cat "$a"; echo "== 装備の通信"; cat "$b"; rm "$a" "$b"

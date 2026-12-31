@@ -19,6 +19,8 @@ var stride := 0.0        # 歩幅 (m)
 var phase := 0.0
 var reach := Vector3.ZERO                     # 銃を前へ突き出す量。武器で変わる
 var left_grip := Vector3(0, -0.14, -0.19)     # 銃から見た左手の位置。武器で変わる
+var left_at := Vector3.INF                    # 手の位置を直接決めるとき(盾を持つ手)。体の座標
+var right_at := Vector3.INF
 var move_dir := Vector2(0, -1)  # 体から見た進行方向 (x, z)
 var lean_angle := deg_to_rad(35.0)
 var hip_shift := 0.1
@@ -58,6 +60,17 @@ func look_basis() -> Basis:
 	return Basis(Vector3.BACK, -lean * lean_angle * 0.4) * Basis(Vector3.RIGHT, pitch)
 
 
+## 盾の板の大きさ。見た目(models/shield.scn)の板と同じ
+const SHIELD := Vector3(0.6765, 0.953, 0.0825)
+
+
+## 盾の位置。guard: 1=構える(頭から腰まで隠れ、脚は出る) 0=下げる(頭が出て、拳銃で撃てる)
+func shield(guard: float) -> Transform3D:
+	var at := head()
+	var top := at.y + lerpf(-0.2, 0.2, guard)
+	return Transform3D(Basis(Vector3.BACK, -lean * lean_angle * 0.4), Vector3(at.x, top - SHIELD.y / 2.0, at.z - 0.47))
+
+
 ## 部位名 -> [始点, 終点]
 func segments() -> Dictionary:
 	var basis := torso_basis()
@@ -74,7 +87,12 @@ func segments() -> Dictionary:
 		# 腕: 銃を構えた位置へ手を伸ばす。リーン中は肘を締め、角からはみ出さない
 		var shoulder := root + basis * Vector3(0.23 * side, 0.54, 0)
 		var grip := GUN + reach + (Vector3(0, -0.13, 0.07) if side > 0 else left_grip)
-		var arm := _two_bone(shoulder, top + look * grip, UPPER_ARM, FOREARM, Vector3(lerpf(0.5, -0.1, absf(lean)) * side, -1, 0.2))
+		var hand := top + look * grip
+		if side < 0 and left_at != Vector3.INF:
+			hand = left_at
+		elif side > 0 and right_at != Vector3.INF:
+			hand = right_at
+		var arm := _two_bone(shoulder, hand, UPPER_ARM, FOREARM, Vector3(lerpf(0.5, -0.1, absf(lean)) * side, -1, 0.2))
 		out["upper_arm_" + suffix] = [shoulder, arm[0]]
 		out["forearm_" + suffix] = [arm[0], arm[1]]
 		# 脚

@@ -1,7 +1,8 @@
 extends "res://scripts/player/dummy.gd"
 ## 射撃場の的。倒すと1.5秒で復活し、2秒当てなければ体力が戻る。
 
-const PART_NAMES := {"head": "頭", "chest": "胸", "belly": "腹", "skirt": "腰"}
+const PART_NAMES := {"head": "頭", "chest": "胸", "belly": "腹", "skirt": "腰",
+	"shield": "盾", "grenade": "グレネード"}
 
 var health := 100.0
 var strafe := 0.0  # 左右に動く幅(m)
@@ -31,7 +32,7 @@ static func part_name(part: String) -> String:
 func take_hit(shot: Dictionary) -> bool:
 	health -= shot.damage
 	_timer = 2.0
-	_label.text = "%s %s" % [part_name(shot.part), "即死" if shot.part == "head" else "-%.0f" % shot.damage]
+	_label.text = "%s %s" % [part_name(shot.part), "即死" if shot.part == "head" else "防がれた" if shot.part == "shield" else "-%.0f" % shot.damage]
 	if health > 0.001:
 		return false
 	visible = false

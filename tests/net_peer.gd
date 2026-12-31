@@ -18,6 +18,10 @@ func _ready() -> void:
 	Net.sim_delay = float(a[3]) / 1000.0
 	Net.sim_jitter = float(a[4]) / 1000.0
 	Net.sim_loss = float(a[5])
+	Settings.read_only = true
+	Settings.primary = 0
+	Settings.sidearm = 0
+	Settings.map = "arena"
 	main = load("res://scenes/main.tscn").instantiate()
 	main.get_node("Player").local_input = false
 	main.play_matches = false

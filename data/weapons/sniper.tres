@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "スナイパー"
+model = 2
+scope = true
+bolt_action = true
+move_scale = 0.92
+chest_damage = 100.0
+belly_damage = 80.0
+falloff_min = 1.0
+max_walls = 2
+max_thickness_cm = 35.0
+wall_entry_loss = 0.15
+wall_loss_per_cm = 0.012
+automatic = false
+rounds_per_minute = 46.0
+magazine = 5
+reload_time = 2.6
+draw_time = 0.6
+ads_time = 0.36
+ads_zoom = 3.6
+hip_spread = 5.0
+hip_spread_moving = 2.5
+air_spread = 5.0
+recoil_pattern = PackedVector2Array(0.3, 4.5)
+kick_time = 0.05
+recover_delay = 0.2
+recover_rate = 7.0

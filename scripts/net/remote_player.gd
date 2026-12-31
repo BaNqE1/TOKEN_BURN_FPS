@@ -52,8 +52,12 @@ func take_hit(shot: Dictionary) -> bool:
 	return dead
 
 
+func reachable() -> bool:
+	return visible and not dead and can_hit.call()
+
+
 func raycast(from: Vector3, dir: Vector3) -> Dictionary:
-	return super(from, dir) if visible and not dead and can_hit.call() else {}
+	return super(from, dir) if reachable() else {}
 
 
 func _on_state(data: PackedByteArray, at: float) -> void:
@@ -96,14 +100,15 @@ func _process(delta: float) -> void:
 	gun.flash.visible = _flash > 0.0
 
 
-## 相手が撃った。命中の判定は段階4で足す
-func _on_shot(end: Vector3, slot: int) -> void:
+## 相手が撃った。命中の判定は、撃った側の画面で済んでいる
+func _on_shot(end: Vector3, kind: int) -> void:
 	if not visible:
 		return
 	var muzzle := gun.to_global(gun.muzzle)
-	_flash = 0.03
-	_effects.show_shot({"marks": [], "end": end, "dir": (end - muzzle).normalized()}, muzzle)
-	Sfx.at(GunModels.SOUNDS[slot], muzzle, GunModels.REACH[slot], 2.0)
+	if not gun.quiet:  # 消音拳銃は、光も弾の線も出ない
+		_flash = 0.03
+		_effects.show_shot({"marks": [], "end": end, "dir": (end - muzzle).normalized()}, muzzle)
+	Sfx.at(GunModels.SOUNDS[kind], muzzle, GunModels.REACH[kind], 2.0)
 
 
 func _sample(want: float) -> Snapshot:
@@ -130,7 +135,8 @@ func _show(state: Snapshot) -> void:
 	pose.pitch = state.pitch
 	pose.phase = state.phase
 	pose.set_walk(state.velocity, state.yaw, state.state == BodySounds.GROUND)
-	hold(state.slot)
+	hold(state.kind)
+	guard = state.guard if not dead else -1.0
 	apply_pose()
 	if dead:
 		_arona.halo.visible = false

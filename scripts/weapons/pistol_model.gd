@@ -1,5 +1,13 @@
 extends "res://scripts/weapons/gun_model.gd"
 ## サイドアームの見た目: 食蜂操祈の武器。原点は照星と照門を結ぶ線の上。
+## ほかの拳銃は、これを継いで寸法だけを変える。
+
+var _scene: PackedScene = preload("res://models/misaki.scn")
+var _dot := Vector3(0, 0, -0.146)            # 照星の光る点
+var _dot_color := Color(0.3, 1.0, 0.4)
+var _dot_size := 0.0019
+var _mag_at := Vector3(0, -0.09, 0.008)      # 握りの中に隠れている弾倉
+var _grip := Vector3(0.008, -0.092, 0.024)   # 右手
 
 
 func _init() -> void:
@@ -12,15 +20,15 @@ func _init() -> void:
 
 
 func _build() -> void:
-	_use(preload("res://models/misaki.scn"))
+	_use(_scene)
 	# 握りの中に隠れている弾倉の胴。元のモデルにはないので足す
-	_box(Vector3(0, -0.09, 0.008), Vector3(0.017, 0.08, 0.03), METAL, -20, mag)
+	_box(_mag_at, Vector3(0.017, 0.08, 0.03), METAL, -20, mag)
 	var dot := SphereMesh.new()
-	dot.radius = 0.0019
-	dot.height = 0.0038
-	var glow := _material(Color(0.3, 1.0, 0.4))
+	dot.radius = _dot_size
+	dot.height = _dot_size * 2.0
+	var glow := _material(_dot_color)
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_add(dot, Vector3(0, 0, -0.146), glow, slide)
+	_add(dot, _dot, glow, slide)
 	if first_person:
-		_arm(left_hand, Vector3(-0.016, -0.1, 0.0), Vector3(-0.17, -0.36, 0.22))
-		_arm(self, Vector3(0.008, -0.092, 0.024), Vector3(0.14, -0.34, 0.3))
+		_arm(left_hand, _grip + Vector3(-0.024, -0.008, -0.024), _grip + Vector3(-0.178, -0.268, 0.196))
+		_arm(self, _grip, _grip + Vector3(0.132, -0.248, 0.276))

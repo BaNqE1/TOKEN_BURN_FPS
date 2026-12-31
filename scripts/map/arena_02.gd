@@ -12,8 +12,6 @@ const DECK := 1.1      # 高台。スロープで歩いて上がるか、どこ�
 const COVER := 1.1     # 高台の上の低い壁。立てば撃てて、しゃがめば隠れる
 const ZONE := 3.2      # 制圧エリアの中心から端まで。6.4m四方
 const PEEK := 1.3     # エリア内の壁。立つと頭と肩が出て、しゃがむと隠れる
-const METAL := Color(0.36, 0.44, 0.55)   # コンテナ。撃ち抜けない
-const DECK_COLOR := Color(0.44, 0.45, 0.47)
 
 
 func _ready() -> void:
@@ -49,7 +47,7 @@ func _half() -> void:
 	_pair(-1.75, -1.45, -1.9, 0.5, PEEK, LOW)
 
 	# ---- 北西: 高台と路地 (x -16..0, z -14..-4.5)
-	_ramp(-15.0, -12.2, -12.6, -10.4, DECK)
+	_ramp(-15.0, -12.2, -12.6, -10.4, DECK, Vector2(1, 0))
 	_pair(-12.2, -3.0, -14.0, -9.4, DECK, DECK_COLOR)
 	_pair(-10.8, -8.6, -9.8, -9.5, COVER, LOW, 0.0, DECK)      # 路地と広場を見下ろす壁
 	_pair(-6.4, -4.4, -9.8, -9.5, COVER, LOW, 0.0, DECK)
@@ -72,37 +70,6 @@ func _half() -> void:
 	_pair(-9.4, -7.8, 7.6, 8.0, LOW_HEIGHT, LOW)
 	_pair(-5.0, -4.0, 8.4, 9.4, WALL, HARD)
 	_pair(-7.6, -6.0, 11.6, 12.0, LOW_HEIGHT, LOW)
-
-
-## 西側では x0 から x1 へ上る坂。反対側にも同じものを置く
-func _ramp(x0: float, x1: float, z0: float, z1: float, height: float) -> void:
-	for side: int in [1, -1]:
-		var size := Vector3(x1 - x0, height, z1 - z0)
-		var at := Vector3((x0 + x1) / 2 * side, height / 2, (z0 + z1) / 2 * side)
-		var material := StandardMaterial3D.new()
-		material.albedo_color = STEP
-		material.roughness = 1.0
-		var mesh := PrismMesh.new()
-		mesh.size = size
-		mesh.left_to_right = 1.0 if side > 0 else 0.0
-		mesh.material = material
-		var visual := MeshInstance3D.new()
-		visual.mesh = mesh
-		visual.position = at
-		add_child(visual)
-		var points := PackedVector3Array()
-		for z: float in [-size.z / 2, size.z / 2]:
-			points.append(Vector3(-size.x / 2, -height / 2, z))
-			points.append(Vector3(size.x / 2, -height / 2, z))
-			points.append(Vector3(size.x / 2 * side, height / 2, z))
-		var shape := ConvexPolygonShape3D.new()
-		shape.points = points
-		var collider := CollisionShape3D.new()
-		collider.shape = shape
-		var body := StaticBody3D.new()
-		body.position = at
-		body.add_child(collider)
-		add_child(body)
 
 
 func add_practice_targets() -> void:

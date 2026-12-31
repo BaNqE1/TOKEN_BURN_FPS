@@ -1,0 +1,156 @@
+extends Node3D
+## グレネードの管理。投げる、飛ばす、爆発の範囲を計算する。
+## 銃と同じく、相手への命中は投げた側の画面で決める。
+
+const Grenade := preload("res://scripts/weapons/grenade.gd")
+const GrenadeData := preload("res://scripts/weapons/grenade_data.gd")
+const Dummy := preload("res://scripts/player/dummy.gd")
+
+signal hit(shot: Dictionary)
+
+var data: GrenadeData = preload("res://data/weapons/grenade.tres")
+var _main: Node
+var _theirs: Array[Grenade] = []
+
+
+func setup(main: Node) -> void:
+	_main = main
+	main.player.threw.connect(_on_threw)
+	Net.event_received.connect(_on_event)
+
+
+func clear() -> void:
+	for each in get_children():
+		each.queue_free()
+	_theirs.clear()
+
+
+func _on_threw(from: Vector3, velocity: Vector3) -> void:
+	_launch(from, velocity, true).burst.connect(_explode)
+	Net.send_event("grenade", [_main.game.round_id, from, velocity])
+
+
+func _launch(from: Vector3, velocity: Vector3, mine: bool) -> Grenade:
+	var each := Grenade.new()
+	each.data = data
+	each.velocity = velocity
+	each.mine = mine
+	each.fuse = data.fuse
+	add_child(each)
+	each.global_position = from
+	return each
+
+
+func _explode(at: Vector3) -> void:
+	for each: Grenade in get_children().filter(func(n: Node) -> bool: return n is Grenade and n.mine):
+		if each.fuse <= 0.0:
+			each.queue_free()
+	show_burst(at)
+	Net.send_event("burst", [_main.game.round_id, at])
+	if _main.remote and not _main.game.hittable():
+		return
+	var space := get_world_3d().direct_space_state
+	for target: Dummy in get_tree().get_nodes_in_group("targets"):
+		if not target.reachable():
+			continue
+		var damage := blast(space, at, target.parts_in_world(), target.shield_plate(), data)
+		if damage > 0.0:
+			var shot := {"target": target, "part": "grenade", "damage": damage, "walls": 0, "wall": 1.0,
+					"distance": at.distance_to(target.global_position + Vector3.UP * 0.9)}
+			shot.killed = target.take_hit(shot)
+			hit.emit(shot)
+			Sfx.own("kill" if shot.killed else "hit", -3.0)
+	var player: Node = _main.player
+	if not player.dead:
+		var own := blast(space, at, player.parts_in_world(), player.shield_plate(), data) * data.self_scale
+		if own > 0.0:
+			_main.game.report_self(own, player.health - own <= 0.001, at)
+
+
+## 体の各部から爆発が見えるかを調べ、受けるダメージを出す。壁と盾は爆風を止める。
+## parts: 世界の座標での各部の位置。plate: 盾の [位置と向き, 大きさ]。なければ空
+static func blast(space: PhysicsDirectSpaceState3D, at: Vector3, parts: Array, plate: Array, data: GrenadeData) -> float:
+	var open := 0
+	var nearest := INF
+	var from := at + Vector3.UP * 0.08
+	for spot: Vector3 in parts:
+		if from.distance_to(spot) > data.radius:
+			continue
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, spot, 1)).is_empty():
+			continue
+		if not plate.is_empty():
+			var reach := Dummy.ray_plate(plate[0], plate[1], from, (spot - from).normalized())
+			if reach >= 0.0 and reach < from.distance_to(spot):
+				continue
+		open += 1
+		nearest = minf(nearest, from.distance_to(spot))
+	if open == 0:
+		return 0.0
+	var fade := 1.0 - clampf(inverse_lerp(data.full_radius, data.radius, nearest), 0.0, 1.0)
+	return minf(100.0, data.damage * fade * lerpf(0.3, 1.0, open / float(parts.size())))
+
+
+func _on_event(title: String, d: Array) -> void:
+	if not _main.remote:
+		return
+	if title == "grenade" and d.size() == 3 and d[0] is int and d[1] is Vector3 and d[2] is Vector3 \
+			and d[0] == _main.game.round_id and d[1].is_finite() and d[2].is_finite() and _theirs.size() < 8:
+		_theirs.append(_launch(d[1], d[2], false))
+		Sfx.at("throw", d[1], 12.0)
+	elif title == "burst" and d.size() == 2 and d[0] is int and d[1] is Vector3 and d[1].is_finite() \
+			and d[0] == _main.game.round_id:
+		if not _theirs.is_empty():
+			var first: Variant = _theirs.pop_front()
+			if is_instance_valid(first):
+				first.queue_free()
+		show_burst(d[1])
+
+
+## 白い毛が飛び散る爆発。見た目だけ
+func show_burst(at: Vector3) -> void:
+	Sfx.at("burst", at, 90.0, 4.0)
+	var root := Node3D.new()
+	add_child(root)
+	root.global_position = at
+	for layer: Array in [[1.5, Color(1, 0.96, 0.9, 0.75), 0.22], [2.3, Color(1, 0.75, 0.82, 0.35), 0.4]]:
+		var ball := SphereMesh.new()
+		ball.radius = 1.0
+		ball.height = 2.0
+		var material := _glow(layer[1])
+		var node := _part(root, ball, material)
+		node.scale = Vector3.ONE * 0.2
+		var grow := root.create_tween().set_parallel()
+		grow.tween_property(node, "scale", Vector3.ONE * layer[0], layer[2]).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		grow.tween_property(material, "albedo_color:a", 0.0, layer[2])
+	for i in 26:
+		var puff := SphereMesh.new()
+		puff.radius = randf_range(0.03, 0.08)
+		puff.height = puff.radius * 2.0
+		puff.radial_segments = 8
+		puff.rings = 4
+		var material := _glow(Color(1, 1, 1, 0.95))
+		var node := _part(root, puff, material)
+		var away := Vector3(randf_range(-1, 1), randf_range(-0.1, 1), randf_range(-1, 1)).normalized() * randf_range(1.2, 3.2)
+		var fly := root.create_tween().set_parallel()
+		fly.tween_property(node, "position", away, 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		fly.tween_property(material, "albedo_color:a", 0.0, 0.7).set_ease(Tween.EASE_IN)
+	var life := root.create_tween()
+	life.tween_interval(0.8)
+	life.tween_callback(root.queue_free)
+
+
+func _glow(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = color
+	return material
+
+
+func _part(root: Node3D, mesh: Mesh, material: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(node)
+	return node

@@ -5,8 +5,12 @@ extends CanvasLayer
 signal practice_pressed
 signal settings_pressed
 signal ready_pressed
+signal loadout_changed
+signal map_chosen(which: String)
 
 const Stage := preload("res://scripts/ui/lobby_stage.gd")
+const Loadout := preload("res://scripts/weapons/loadout.gd")
+const Maps := preload("res://scripts/map/maps.gd")
 const MatchConfig := preload("res://scripts/match/match_config.gd")
 const INK := Color(0.16, 0.24, 0.36)
 const BLUE := Color(0.1, 0.55, 0.92)
@@ -29,6 +33,9 @@ var _practice: Button
 var _versus := Label.new()
 var _ready_state := Label.new()
 var _names: Array[Label] = [Label.new(), Label.new()]
+var _gear: Array[OptionButton] = []
+var _map := OptionButton.new()
+var _map_note := Label.new()
 var _mine := false
 var _theirs := false
 
@@ -60,16 +67,38 @@ func _build_panel() -> void:
 	var panel := PanelContainer.new()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 	panel.offset_left = 60
-	panel.offset_top = 50
-	panel.offset_bottom = -50
+	panel.offset_top = 30
+	panel.offset_bottom = -30
 	panel.custom_minimum_size.x = PANEL_WIDTH
 	_root.add_child(panel)
-	var box := _column(panel, 14)
+	var box := _column(panel, 10)
 
-	var title := _label("CQB 1v1", 62, BLUE)
+	var title := _label("CQB 1v1", 48, BLUE)
 	box.add_child(title)
-	box.add_child(_label("%d本先取\n%d秒で中央エリア開放。累計%d秒踏むとラウンド獲得\n2人とも中にいる間はカウント停止" % [
+	box.add_child(_label("%d本先取。相手を倒すか、%d秒後に開くエリアを\n累計%d秒踏むとラウンド獲得(2人とも中にいる間は停止)" % [
 			_config.win_score, _config.zone_appear_time, _config.zone_hold_time], 17))
+	box.add_child(HSeparator.new())
+
+	# ---- マップと装備
+	for each: String in Maps.playable():
+		_map.add_item(Maps.LIST[each][0])
+	_map.item_selected.connect(func(index: int) -> void:
+		map_chosen.emit(Maps.playable()[index])
+		refresh())
+	_map_note.add_theme_font_size_override("font_size", 15)
+	for item: Array in [["主武器", Loadout.PRIMARY_NAMES, "primary"], ["サブ", Loadout.SIDEARM_NAMES, "sidearm"]]:
+		var list := OptionButton.new()
+		for each: String in item[1]:
+			list.add_item(each)
+		list.item_selected.connect(func(index: int) -> void:
+			Settings.set(item[2], index)
+			Settings.save()
+			loadout_changed.emit()
+			refresh())
+		_gear.append(list)
+		box.add_child(_choice(item[0], list))
+	box.add_child(_choice("マップ", _map))
+	box.add_child(_map_note)
 	box.add_child(HSeparator.new())
 
 	# ---- まだつないでいない
@@ -150,6 +179,13 @@ func refresh() -> void:
 	if _start.visible:
 		_copy.text = "コードをコピー"
 	_versus.text = "%s  vs  %s" % [Net.my_name(), Net.opponent_name()]
+	_gear[0].selected = Settings.primary
+	_gear[1].selected = Settings.sidearm
+	var which: String = get_parent().map_name if get_parent() else "arena"
+	_map.selected = Maps.playable().find(which)  # 射撃場にいるときは -1
+	_map.disabled = paired and not Net.is_host
+	_map_note.text = (Maps.LIST[which][2] if Maps.LIST.has(which) else "") + ("\nマップは部屋を作った人が選びます" if _map.disabled else "")
+	stage.show_loadout(Loadout.PRIMARY[Settings.primary], Loadout.SIDEARM[Settings.sidearm])
 	_ready_state.text = "自分: %s\n相手: %s" % ["準備OK" if _mine else "まだ", "準備OK" if _theirs else "まだ"]
 	_ready_button.disabled = _mine
 	_ready_button.text = "相手の準備を待っています" if _mine else "準備OK"
@@ -178,14 +214,18 @@ func _make_theme() -> Theme:
 	theme.set_color("font_color", "Label", INK)
 	for state: Array in [["normal", Color(0.87, 0.93, 0.98)], ["hover", Color(0.77, 0.89, 0.99)],
 			["pressed", Color(0.66, 0.82, 0.96)], ["disabled", Color(0.9, 0.91, 0.93)]]:
-		theme.set_stylebox(state[0], "Button", _flat(state[1], 10, 12))
+		for kind in ["Button", "OptionButton"]:
+			theme.set_stylebox(state[0], kind, _flat(state[1], 10, 9))
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		theme.set_color(state, "Button", INK)
+		theme.set_color(state, "OptionButton", INK)
 	theme.set_color("font_disabled_color", "Button", Color(INK, 0.5))
+	theme.set_color("font_disabled_color", "OptionButton", INK)
 	var focus := _flat(Color.TRANSPARENT, 10, 12)
 	focus.set_border_width_all(2)
 	focus.border_color = BLUE
 	theme.set_stylebox("focus", "Button", focus)
+	theme.set_stylebox("focus", "OptionButton", focus)
 	var field := _flat(Color.WHITE, 10, 12)
 	field.set_border_width_all(2)
 	field.border_color = Color(0.7, 0.8, 0.9)
@@ -218,6 +258,16 @@ func _label(text: String, font_size: int, color := INK) -> Label:
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	return label
+
+
+func _choice(title: String, list: OptionButton) -> HBoxContainer:
+	var name_label := _label(title, 18)
+	name_label.custom_minimum_size.x = 80
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := HBoxContainer.new()
+	row.add_child(name_label)
+	row.add_child(list)
+	return row
 
 
 func _button(text: String, pressed: Callable, main := false) -> Button:

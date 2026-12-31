@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 display_name = "拳銃"
+model = 1
 chest_damage = 26.0
 belly_damage = 22.0
 falloff_start = 8.0

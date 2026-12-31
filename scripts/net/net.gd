@@ -7,10 +7,10 @@ signal opponent_joined
 signal opponent_left
 signal state_received(data: PackedByteArray, at: float)
 signal event_received(title: String, data: Array)
-signal shot_received(end: Vector3, slot: int)
+signal shot_received(end: Vector3, kind: int)
 
 const APP_ID := 480          # Valve のテスト用ID
-const PROTOCOL := 10         # 通信の形を変えたら増やす。違う版同士はつながない
+const PROTOCOL := 11         # 通信の形を変えたら増やす。違う版同士はつながない
 const PORT := 24567
 const JOIN_TIMEOUT := 20.0
 const DIGITS := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -301,15 +301,15 @@ func _state(data: PackedByteArray) -> void:
 		_receive(_deliver_state.bind(data))
 
 
-func send_shot(end: Vector3, slot: int) -> void:
+func send_shot(end: Vector3, kind: int) -> void:
 	if opponent != 0:
-		_shot.rpc_id(opponent, end, slot)
+		_shot.rpc_id(opponent, end, kind)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _shot(end: Vector3, slot: int) -> void:
+func _shot(end: Vector3, kind: int) -> void:
 	if multiplayer.get_remote_sender_id() == opponent and end.is_finite():
-		_receive(func() -> void: shot_received.emit(end, clampi(slot, 0, 1)), true)
+		_receive(func() -> void: shot_received.emit(end, clampi(kind, 0, 5)), true)
 
 
 ## 片道の時間(秒)。処理の引っかかりを除くため、いちばん速かった往復の半分とみなす

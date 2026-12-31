@@ -7,6 +7,7 @@ const GLOVE := Color(0.16, 0.17, 0.19)
 const SLEEVE := Color(0.2, 0.45, 0.75)
 
 var first_person := false
+var quiet := false               # 発射の光を出さない
 var muzzle := Vector3.ZERO
 var hip := Vector3.ZERO          # 腰だめで構える位置(カメラから)
 var aim := Vector3.ZERO          # ADSの位置

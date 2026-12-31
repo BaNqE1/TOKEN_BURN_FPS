@@ -10,7 +10,7 @@ enum Phase { IDLE, FREEZE, LIVE, OVER, DONE }
 signal phase_changed(phase: Phase)
 signal round_ended(winner: int, reason: String)  # winner: 0 / 1、引き分けは -1
 
-const REASONS := {"kill": "撃破", "zone": "中央を制圧", "time": "時間切れ", "both": "相打ち"}
+const REASONS := {"kill": "撃破", "zone": "エリアを制圧", "time": "時間切れ", "both": "相打ち"}
 const ZONE_EVERY := 6  # 制圧の状態は毎秒20回送る
 
 var config: MatchConfig = preload("res://data/match.tres")
@@ -118,7 +118,7 @@ func _host_tick(delta: float) -> void:
 			return
 		if zone.open() and _tick % ZONE_EVERY == 0:
 			Net.send_event("zone", [round_id, zone.time, zone.progress[0], zone.progress[1],
-					zone.inside[0], zone.inside[1]], false)
+					zone.where[0], zone.where[1]], false)
 	if time_left <= 0.0:
 		_end_round(-1, "time")
 
@@ -157,6 +157,8 @@ func _apply_start(id: int, freeze: float) -> void:
 	_main.player.spawn_at(_main.map.spawns[side])
 	_main.player.frozen = true
 	_main.remote.revive()
+	_main.grenades.clear()
+	_main.map.reset_doors()
 	if _main.map.zone:
 		_main.map.zone.restart()
 	_set_phase(Phase.FREEZE)
@@ -182,6 +184,18 @@ func report_hit(part: String, damage: float, killed: bool) -> void:
 		_record_kill(0)
 
 
+## 自分のグレネードを自分で受けた。倒れたら、相手が倒したのと同じ扱いになる
+func report_self(damage: float, killed: bool, from: Vector3) -> void:
+	_main.player.hurt(damage, killed, from)
+	if not running():
+		if killed:  # 練習中
+			_main.get_tree().create_timer(1.5).timeout.connect(_main.restart_practice)
+		return
+	Net.send_event("self", [round_id, damage, killed])
+	if killed and Net.is_host:
+		_record_kill(1)
+
+
 func _on_event(title: String, d: Array) -> void:
 	if phase == Phase.IDLE:
 		return
@@ -193,6 +207,15 @@ func _on_event(title: String, d: Array) -> void:
 			_main.player.hurt(clampf(d[2], 0.0, 100.0), d[3], _main.remote.global_position)
 			if d[3] and Net.is_host:
 				_record_kill(1)
+		"self":  # 相手が自分のグレネードでダメージを受けた
+			if not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]) or d[0] != round_id or not is_finite(d[1]) \
+					or not phase in [Phase.FREEZE, Phase.LIVE]:
+				return
+			_main.remote.health = maxf(0.0, _main.remote.health - clampf(d[1], 0.0, 100.0))
+			if d[2]:
+				_main.remote.dead = true
+				if Net.is_host:
+					_record_kill(0)
 		"start":  # [ラウンド, 動けるまでの秒, 得点, 得点]
 			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_INT]) or not is_finite(d[1]):
 				return
@@ -204,8 +227,8 @@ func _on_event(title: String, d: Array) -> void:
 				return
 			score = [d[3], d[4]]
 			_apply_end(d[1], d[2])
-		"zone":  # [ラウンド, 時計, 進み0, 進み1, 中にいるか0, 中にいるか1]
-			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT, TYPE_BOOL, TYPE_BOOL]) \
+		"zone":  # [ラウンド, 時計, 進み0, 進み1, 踏んでいるエリア0, 踏んでいるエリア1]
+			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT, TYPE_INT]) \
 					or d[0] != round_id or phase != Phase.LIVE or not _main.map.zone:
 				return
 			_main.map.zone.follow(d[1], [d[3], d[2]], [d[5], d[4]])  # 自分、相手の順に入れ替える
@@ -241,5 +264,5 @@ func headline() -> String:
 			var result: String = "引き分け" if last_winner < 0 else ("ラウンド獲得" if last_winner == me() else "ラウンド失点")
 			return "%s\n%s" % [result, last_reason]
 		Phase.DONE:
-			return "%s\n%d - %d\nT でもう一度   Esc から待機画面へ" % ["勝利!" if last_winner == me() else "敗北", score[me()], score[1 - me()]]
+			return "%s\n%d - %d\n%s でもう一度   Esc から待機画面へ" % ["勝利!" if last_winner == me() else "敗北", score[me()], score[1 - me()], Settings.key_name("respawn")]
 	return ""

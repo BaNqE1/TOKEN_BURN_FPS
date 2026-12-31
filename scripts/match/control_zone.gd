@@ -1,6 +1,10 @@
 extends Node3D
-## 中央の制圧エリア。踏んだ時間は人ごとに貯まり、離れても消えない。
-## 2人とも中にいる間は、どちらも進まない。
+## 制圧エリア。踏んだ時間は人ごとに貯まり、離れても消えない。
+## 2人が同じエリアの中にいる間は、どちらも進まない。
+##
+## エリアは1つのマップに複数置ける。
+##   rotate_every = 0 : すべて同時に開く。別々のエリアを踏めば、2人とも進む
+##   rotate_every > 0 : 1か所だけが開き、この秒数ごとに順番に移る(CODのハードポイント)
 
 signal captured(who: int)
 
@@ -8,29 +12,54 @@ const MatchConfig := preload("res://scripts/match/match_config.gd")
 
 var config: MatchConfig = preload("res://data/match.tres")
 var half_size := config.zone_half_size  ## 中心から端まで(m)。マップが上書きできる
+var sites: Array[Vector3] = [Vector3.ZERO]  ## 各エリアの中心(床の高さ)
+var names: Array[String] = ["中央"]
+var rotate_every := 0.0
 var time := 0.0
 var progress := [0.0, 0.0]  # 0=自分 1=相手
-var inside := [false, false]
+var where := [-1, -1]       # いま踏んでいるエリアの番号。外なら -1
 var winner := -1
 
-var _materials: Array[StandardMaterial3D] = []
+var _plates: Array[Node3D] = []
+var _marks: Array[Label3D] = []
+var _materials: Array = []  # エリアごとの材質
+var _last_active := -1
 
 
 func _ready() -> void:
 	var s := half_size
-	_plate(Vector3(s * 2, 0.004, s * 2), Vector3(0, 0.006, 0), 0.22)
-	for side: int in [-1, 1]:
-		_plate(Vector3(s * 2 + 0.08, 0.012, 0.08), Vector3(0, 0.008, s * side), 0.9)
-		_plate(Vector3(0.08, 0.012, s * 2 + 0.08), Vector3(s * side, 0.008, 0), 0.9)
+	for at in sites:
+		var root := Node3D.new()
+		root.position = at
+		add_child(root)
+		_plates.append(root)
+		var paint: Array[StandardMaterial3D] = []
+		_materials.append(paint)
+		_plate(root, paint, Vector3(s * 2, 0.004, s * 2), Vector3(0, 0.006, 0), 0.22)
+		for side: int in [-1, 1]:
+			_plate(root, paint, Vector3(s * 2 + 0.08, 0.012, 0.08), Vector3(0, 0.008, s * side), 0.9)
+			_plate(root, paint, Vector3(0.08, 0.012, s * 2 + 0.08), Vector3(s * side, 0.008, 0), 0.9)
+		if sites.size() > 1:  # どこが開いているか、壁越しにも分かる目印
+			var mark := Label3D.new()
+			mark.text = "◆"
+			mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			mark.no_depth_test = true
+			mark.fixed_size = true
+			mark.pixel_size = 0.0011
+			mark.font_size = 30
+			mark.outline_size = 8
+			mark.position.y = 2.9
+			root.add_child(mark)
+			_marks.append(mark)
 	restart()
 
 
-func _plate(size: Vector3, at: Vector3, alpha: float) -> void:
+func _plate(root: Node3D, paint: Array[StandardMaterial3D], size: Vector3, at: Vector3, alpha: float) -> void:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.albedo_color.a = alpha
-	_materials.append(material)
+	paint.append(material)
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	mesh.material = material
@@ -38,24 +67,45 @@ func _plate(size: Vector3, at: Vector3, alpha: float) -> void:
 	node.mesh = mesh
 	node.position = at
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
+	root.add_child(node)
 
 
 func restart() -> void:
 	time = 0.0
 	progress = [0.0, 0.0]
-	inside = [false, false]
+	where = [-1, -1]
 	winner = -1
 	visible = false
+	_last_active = -1
 
 
 func open() -> bool:
 	return time >= config.zone_appear_time
 
 
+## 開いているエリアの番号。順番に移る形でないときは -1(すべて)
+func active() -> int:
+	if rotate_every <= 0.0 or not open():
+		return -1
+	return int((time - config.zone_appear_time) / rotate_every) % sites.size()
+
+
+func site_at(at: Vector3) -> int:
+	for i in sites.size():
+		if active() >= 0 and i != active():
+			continue
+		var local := at - global_position - sites[i]
+		if absf(local.x) <= half_size and absf(local.z) <= half_size and local.y > -0.5 and local.y < 1.0:
+			return i
+	return -1
+
+
 func contains(at: Vector3) -> bool:
-	var local := at - global_position
-	return absf(local.x) <= half_size and absf(local.z) <= half_size and local.y < 1.0
+	return site_at(at) >= 0
+
+
+func contested() -> bool:
+	return where[0] >= 0 and where[0] == where[1]
 
 
 ## spots: 自分、相手の順の足元の位置。1人なら1つだけ
@@ -63,49 +113,62 @@ func tick(delta: float, spots: Array) -> void:
 	if winner >= 0:
 		return
 	time += delta
-	if open() and not visible:
-		Sfx.own("zone_open", -4.0)
-	visible = open()
+	_announce()
 	if not open():
 		return
 	for i in 2:
-		inside[i] = i < spots.size() and contains(spots[i])
-	if inside[0] != inside[1]:
-		var who := 0 if inside[0] else 1
-		var before: float = progress[who]
-		progress[who] += delta
-		if floorf(before) != floorf(progress[who]) and progress[who] < config.zone_hold_time:
-			Sfx.own("zone_tick", -8.0)  # 1秒ごと。相手が踏んでいるときも鳴る
-		if progress[who] >= config.zone_hold_time:
-			winner = who
+		where[i] = site_at(spots[i]) if i < spots.size() else -1
+	if not contested():
+		for who in 2:
+			if where[who] < 0:
+				continue
+			var before: float = progress[who]
+			progress[who] += delta
+			if floorf(before) != floorf(progress[who]) and progress[who] < config.zone_hold_time:
+				Sfx.own("zone_tick", -8.0)  # 1秒ごと。相手が踏んでいるときも鳴る
+		# 別々のエリアで同時に貯まりきったら、多いほう。まったく同じなら差がつくまで続ける
+		if maxf(progress[0], progress[1]) >= config.zone_hold_time and progress[0] != progress[1]:
+			winner = 0 if progress[0] > progress[1] else 1
 			Sfx.own("zone_done", -4.0)
-			captured.emit(who)
+			captured.emit(winner)
 	_paint()
 
 
+## 開いた瞬間と、場所が移った瞬間
+func _announce() -> void:
+	if open() and (not visible or active() != _last_active):
+		Sfx.own("zone_open", -4.0)
+		_last_active = active()
+	visible = open()
+	if visible:
+		for i in _plates.size():
+			_plates[i].visible = active() < 0 or active() == i
+
+
 func _paint() -> void:
-	var color := Color.WHITE
-	if inside[0] and inside[1]:
-		color = Color(1, 0.85, 0.2)
-	elif inside[0]:
-		color = Color(0.3, 0.65, 1)
-	elif inside[1]:
-		color = Color(1, 0.3, 0.25)
-	for material in _materials:
-		material.albedo_color = Color(color, material.albedo_color.a)
+	for i in sites.size():
+		var color := Color.WHITE
+		if where[0] == i and where[1] == i:
+			color = Color(1, 0.85, 0.2)
+		elif where[0] == i:
+			color = Color(0.3, 0.65, 1)
+		elif where[1] == i:
+			color = Color(1, 0.3, 0.25)
+		for material: StandardMaterial3D in _materials[i]:
+			material.albedo_color = Color(color, material.albedo_color.a)
+		if not _marks.is_empty():
+			_marks[i].modulate = color
 
 
 ## 対戦の参加側: ホストが決めた状態をそのまま映す
-func follow(now_time: float, now_progress: Array, now_inside: Array) -> void:
+func follow(now_time: float, now_progress: Array, now_where: Array) -> void:
 	time = now_time
-	if open() and not visible:
-		Sfx.own("zone_open", -4.0)
-	visible = open()
+	_announce()
 	for i in 2:
 		if floorf(progress[i]) != floorf(now_progress[i]):
 			Sfx.own("zone_tick", -8.0)
 	progress = now_progress
-	inside = now_inside
+	where = now_where
 	_paint()
 
 
@@ -113,10 +176,14 @@ func describe() -> String:
 	if winner >= 0:
 		return "制圧!" if winner == 0 else "制圧された"
 	if not open():
-		return "中央エリアまで %d秒" % ceili(config.zone_appear_time - time)
-	var text := "中央エリア  自分 %.1f / %.0f" % [progress[0], config.zone_hold_time]
+		return "%sまで %d秒" % ["エリア開放" if sites.size() > 1 else "中央エリア", ceili(config.zone_appear_time - time)]
+	var title := "中央エリア" if sites.size() == 1 else "エリア%dか所" % sites.size()
+	if active() >= 0:
+		var left := rotate_every - fmod(time - config.zone_appear_time, rotate_every)
+		title = "エリア: %s(%d秒後に%sへ)" % [names[active()], ceili(left), names[(active() + 1) % sites.size()]]
+	var text := "%s  自分 %.1f / %.0f" % [title, progress[0], config.zone_hold_time]
 	if progress[1] > 0.0:
 		text += "   相手 %.1f" % progress[1]
-	if inside[0] and inside[1]:
+	if contested():
 		text += "   2人とも中にいるので停止中"
 	return text

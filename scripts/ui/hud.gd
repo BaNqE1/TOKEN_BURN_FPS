@@ -4,7 +4,8 @@ extends CanvasLayer
 const Target := preload("res://scripts/map/target.gd")
 const Player := preload("res://scripts/player/player.gd")
 const STATE_NAMES := ["地上", "空中", "スライディング", "乗り越え"]
-const HELP := "WASD 移動   Shift ダッシュ   Ctrl/C しゃがみ(ダッシュ中はスライディング)   Space ジャンプ・乗り越え\n左クリック 射撃   右クリック ADS   R リロード   1/2・ホイール 持ち替え   Q/E リーン\nV 三人称   H 当たり判定の表示   T 最初の位置へ   Esc 設定"
+const Loadout := preload("res://scripts/weapons/loadout.gd")
+const Maps := preload("res://scripts/map/maps.gd")
 
 @export var player: Player
 
@@ -23,10 +24,13 @@ var _headline := Label.new()
 var _health := Label.new()
 var _pain := 0.0           # 撃たれた直後の赤み
 var _pain_from := Vector3.ZERO
-const MAP_NAMES := {"arena": "本番マップ(40×28m)", "small": "小さいマップ(24×16m)", "range": "射撃場"}
 var _map_choice := OptionButton.new()
 var _back: Button
 var _menu := PanelContainer.new()
+var _use_hint := Label.new()
+var _keys := {}              # 操作 -> 割り当てボタン2つ
+var _capture := []           # 入力を待っている [操作, 何番目]
+var _gear: Array[OptionButton] = []
 
 
 func _ready() -> void:
@@ -38,7 +42,7 @@ func _ready() -> void:
 	_cross.draw.connect(_draw_cross)
 	_play.add_child(_cross)
 	for item in [[_status, 20], [_ammo, 36], [_hit, 20], [_zone, 24], [_score, 28],
-			[_headline, 44], [_health, 36]]:
+			[_headline, 44], [_health, 36], [_use_hint, 22]]:
 		var label: Label = item[0]
 		label.add_theme_font_size_override("font_size", item[1])
 		label.add_theme_constant_override("outline_size", 6)
@@ -57,6 +61,8 @@ func _ready() -> void:
 	_headline.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 120)
 	_headline.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_headline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_use_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 250)
+	_use_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_health.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 30)
 	_health.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	player.was_hurt.connect(func(_damage: float, from: Vector3) -> void:
@@ -77,10 +83,18 @@ func _build_menu() -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 24)
 	_menu.add_child(margin)
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.1, 0.12, 0.16, 0.96)
+	back.set_corner_radius_all(12)
+	_menu.add_theme_stylebox_override("panel", back)
 	var box := VBoxContainer.new()
-	box.custom_minimum_size.x = 420
+	box.custom_minimum_size.x = 560
 	box.add_theme_constant_override("separation", 12)
 	margin.add_child(box)
+	var outer := box
+	var tabs := TabContainer.new()
+	outer.add_child(tabs)
+	box = _tab(tabs, "設定")
 	_add_number(box, "マウス感度(CSと同じ値)", 0.05, 10.0, 0.01, Settings.sensitivity,
 			func(v: float) -> void: Settings.sensitivity = v)
 	_add_number(box, "音量", 0, 100, 5, Settings.volume,
@@ -107,12 +121,27 @@ func _build_menu() -> void:
 			func(on: bool) -> void: Settings.lean_toggle = on)
 	_add_switch(box, "斜めの乗り越えは進行方向へ(オフ: まっすぐ)", Settings.vault_along_movement,
 			func(on: bool) -> void: Settings.vault_along_movement = on)
-	var help := Label.new()
-	help.text = HELP
-	box.add_child(help)
-	for each in MAP_NAMES:
-		_map_choice.add_item(MAP_NAMES[each])
-	_map_choice.item_selected.connect(func(index: int) -> void: get_parent().show_map(MAP_NAMES.keys()[index]))
+	_build_keys(tabs)
+	box = outer
+	for item: Array in [["主武器", Loadout.PRIMARY_NAMES, "primary"], ["サブ", Loadout.SIDEARM_NAMES, "sidearm"]]:
+		var row := HBoxContainer.new()
+		var title := Label.new()
+		title.text = item[0] + "(試合中は次のラウンドから)"
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(title)
+		var list := OptionButton.new()
+		for each: String in item[1]:
+			list.add_item(each)
+		list.item_selected.connect(func(index: int) -> void:
+			Settings.set(item[2], index)
+			get_parent().apply_loadout()
+			get_parent().lobby.refresh())
+		_gear.append(list)
+		row.add_child(list)
+		box.add_child(row)
+	for each: String in Maps.LIST:
+		_map_choice.add_item("マップ: " + Maps.LIST[each][0])
+	_map_choice.item_selected.connect(func(index: int) -> void: get_parent().choose_map(Maps.LIST.keys()[index]))
 	box.add_child(_map_choice)
 	for item in [["閉じる", func() -> void: set_menu(false)], ["待機画面に戻る", func() -> void: get_parent().back_to_lobby()], ["終了", func() -> void: get_tree().quit()]]:
 		var button := Button.new()
@@ -121,6 +150,72 @@ func _build_menu() -> void:
 		box.add_child(button)
 		if item[0] == "待機画面に戻る":
 			_back = button
+
+
+func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = title
+	scroll.custom_minimum_size.y = 400
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 10)
+	scroll.add_child(box)
+	return box
+
+
+# ---- キー設定 ----
+
+func _build_keys(tabs: TabContainer) -> void:
+	var box := _tab(tabs, "キー")
+	var note := Label.new()
+	note.text = "変えたい欄を押してから、キーかマウスのボタンを押します\nサイドボタンとホイールも使えます。Esc で取り消し、Delete で空にします"
+	box.add_child(note)
+	for action: String in Settings.ACTIONS:
+		var row := HBoxContainer.new()
+		var title := Label.new()
+		title.text = Settings.ACTIONS[action][0]
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(title)
+		_keys[action] = []
+		for i in Settings.SLOTS:
+			var button := Button.new()
+			button.custom_minimum_size.x = 170
+			button.focus_mode = Control.FOCUS_NONE  # 決定キーを割り当てても、押し直しにならない
+			button.pressed.connect(func() -> void:
+				_capture = [action, i]
+				_show_keys())
+			row.add_child(button)
+			_keys[action].append(button)
+		box.add_child(row)
+	var reset := Button.new()
+	reset.text = "キーを初期設定に戻す"
+	reset.pressed.connect(func() -> void:
+		Settings.reset_binds()
+		_show_keys())
+	box.add_child(reset)
+	_show_keys()
+
+
+func _show_keys() -> void:
+	for action: String in _keys:
+		for i in Settings.SLOTS:
+			_keys[action][i].text = "キーを押す…" if _capture == [action, i] else Settings.code_name(Settings.binds[action][i])
+
+
+## 割り当て待ちの間の入力。使ったら true
+func _take_key(event: InputEvent) -> bool:
+	if _capture.is_empty() or not (event is InputEventKey or event is InputEventMouseButton):
+		return false
+	var code := Settings.code_of(event)
+	if code == 0:
+		return true
+	if code != KEY_ESCAPE:
+		Settings.bind(_capture[0], _capture[1], 0 if code == KEY_DELETE else code)
+	_capture = []
+	_show_keys()
+	return true
 
 
 func _add_switch(box: Control, title: String, value: bool, changed: Callable) -> void:
@@ -154,6 +249,8 @@ func _in_lobby() -> bool:
 
 func set_menu(open: bool) -> void:
 	_menu.visible = open
+	_capture = []
+	_show_keys()
 	if not open:
 		Settings.save()
 	if DisplayServer.get_name() != "headless":
@@ -161,6 +258,9 @@ func set_menu(open: bool) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _take_key(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("menu"):
 		set_menu(not _menu.visible)
 		get_viewport().set_input_as_handled()
@@ -169,11 +269,19 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_fired(shot: Dictionary) -> void:
-	if not shot.has("target"):
-		return
+	if shot.has("target"):
+		show_hit(shot)
+
+
+## 当たったときの印と説明。グレネードもここへ来る
+func show_hit(shot: Dictionary) -> void:
 	_mark = 0.18
 	_hit_time = 2.5
 	_killed = shot.killed
+	if shot.part == "shield":
+		_mark = 0.0
+		_hit.text = "盾に防がれた  脚か、横と後ろを狙う"
+		return
 	var text := "%s  %s  %.1fm" % [Target.part_name(shot.part),
 			"即死" if shot.part == "head" else "%.1f ダメージ" % shot.damage, shot.distance]
 	if shot.walls > 0:
@@ -208,13 +316,20 @@ func _process(delta: float) -> void:
 	_health.text = "体力 %d" % ceili(player.health) if game.running() else ""
 	_health.modulate = Color(1, 0.35, 0.3) if player.health <= 35.0 else Color.WHITE
 	_pain = maxf(0.0, _pain - delta / 0.7)
-	_map_choice.visible = main.remote == null and _play.visible
-	_map_choice.selected = MAP_NAMES.keys().find(main.map_name)
+	_map_choice.visible = main.can_choose_map() and _play.visible
+	_map_choice.set_item_disabled(Maps.LIST.keys().find("range"), main.remote != null)
+	_map_choice.selected = Maps.LIST.keys().find(main.map_name)
+	_gear[0].selected = Settings.primary
+	_gear[1].selected = Settings.sidearm
+	var use: int = main.map.find_use(player.eye_position(), player.aim_basis() * Vector3.FORWARD) if main.map and not player.dead else -1
+	_use_hint.text = "%s  %s" % [Settings.key_name("use"), main.map.use_name(use)] if use >= 0 else ""
 	_mark = maxf(0.0, _mark - delta)
 	_hit_time = maxf(0.0, _hit_time - delta)
 	_hit.visible = _hit_time > 0.0
-	_ammo.text = player.weapon.data.display_name + "   " + ("リロード中" if player.weapon.reloading()
-			else "%d / %d" % [player.weapon.ammo, player.weapon.data.magazine])
+	var data: Resource = player.weapon.data
+	_ammo.text = "しっぽ %d\n%s" % [player.grenades, data.display_name]
+	if not data.shield:
+		_ammo.text += "   " + ("リロード中" if player.weapon.reloading() else "%d / %d" % [player.weapon.ammo, data.magazine])
 	_cross.queue_redraw()
 
 
@@ -225,6 +340,8 @@ func _draw_cross() -> void:
 	var scale := c.y / tan(deg_to_rad(camera.fov) * 0.5)
 	if _show_hitboxes and get_parent().remote == null:  # 対戦中は使えない
 		_draw_hitboxes(c, camera)
+	if player.weapon.data.scope and player.ads > 0.9 and not player.third_person and not player.dead:
+		_draw_scope(c)
 	if _pain > 0.0:
 		_draw_pain(c)
 	if player.dead:
@@ -233,13 +350,25 @@ func _draw_cross() -> void:
 		var tint := Color(1, 0.2, 0.15) if _killed else Color.WHITE
 		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			_cross.draw_line(c + d * 7, c + d * 14, tint, 2.5)
-	if player.ads > 0.6 and not player.third_person:
-		return  # 銃のサイトで狙う
+	if (player.ads > 0.6 or player.weapon.data.shield) and not player.third_person:
+		return  # 銃のサイトで狙う。盾は撃てない
 	var gap := maxf(4.0, tan(deg_to_rad(player.weapon.spread(player))) * scale)
 	var color := Color(0.2, 1, 0.4) if player.can_fire() else Color(1, 0.35, 0.3, 0.6)
 	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		_cross.draw_line(c + d * gap, c + d * (gap + 8), Color(0, 0, 0, 0.7), 4)
 		_cross.draw_line(c + d * gap, c + d * (gap + 8), color, 2)
+
+
+## 狙撃銃のスコープ: 丸い視界の外を黒くし、細い十字と中心の点を出す
+func _draw_scope(c: Vector2) -> void:
+	var r := c.y * 0.94
+	var wide := c.length() * 1.2
+	_cross.draw_arc(c, r + wide / 2, 0, TAU, 128, Color.BLACK, wide)
+	_cross.draw_arc(c, r, 0, TAU, 128, Color(0.35, 0.12, 0.2), 3.0, true)
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		_cross.draw_line(c + d * 9, c + d * r, Color(0, 0, 0, 0.85), 1.5)
+		_cross.draw_line(c + d * r * 0.45, c + d * r, Color(0, 0, 0, 0.9), 4.0)
+	_cross.draw_circle(c, 2.0, Color(1, 0.2, 0.3))
 
 
 ## 撃たれたとき: 画面の縁を赤くし、撃ってきた方向に弧を出す

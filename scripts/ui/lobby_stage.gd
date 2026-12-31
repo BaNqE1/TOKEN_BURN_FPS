@@ -28,7 +28,7 @@ func _ready() -> void:
 		each.position = SPOTS[i]
 		each.rotation.y = PI + (0.35 if i == 0 else -0.3)
 		_view.add_child(each)
-		each.hold(i)  # 自分はライフル、相手は拳銃
+		each.hold(i)  # 相手の装備は、試合が始まるまで分からない
 		_people.append(each)
 	show_opponent(false)
 
@@ -92,6 +92,14 @@ func _put(mesh: PrimitiveMesh, at: Vector3, color: Color) -> MeshInstance3D:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_view.add_child(node)
 	return node
+
+
+## 左のアロナに、選んだ装備を持たせる。盾なら拳銃も構える
+func show_loadout(primary: Resource, sidearm: Resource) -> void:
+	if _people.is_empty():
+		return
+	_people[0].hold(sidearm.model if primary.shield else primary.model)
+	_people[0].guard = 0.0 if primary.shield else -1.0
 
 
 ## 相手がいない間は、右のアロナを影にする

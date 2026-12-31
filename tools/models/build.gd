@@ -24,6 +24,12 @@ func _gun(data: Dictionary, work: String) -> Node3D:
 		material.albedo_texture = ImageTexture.create_from_image(image)
 		material.roughness = 0.7
 		materials[title] = material
+	for title: String in data.get("tints", {}):
+		var tint: Array = data.tints[title]
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(tint[0], tint[1], tint[2]).linear_to_srgb()
+		material.roughness = 0.6
+		materials[title] = material
 	var root := Node3D.new()
 	var meshes := {}
 	for each: Dictionary in data.parts:

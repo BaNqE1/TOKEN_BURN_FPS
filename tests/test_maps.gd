@@ -1,0 +1,164 @@
+extends "res://tests/test_movement.gd"
+## 全マップ共通の検査: 公平さ、開始直後の射線、通れるか、エリアまでの道のり、エリア内の撃ち合い。
+
+const Ballistics := preload("res://scripts/weapons/ballistics.gd")
+const Maps := preload("res://scripts/map/maps.gd")
+const CELL := 0.25
+const CLIMB := 0.13  # 1マス進む間に上がれる高さ(坂)
+
+var arena: Node3D
+var space: PhysicsDirectSpaceState3D
+var half := Vector2.ZERO
+
+
+func _run() -> void:
+	get_child(0).free()
+	var only := OS.get_cmdline_user_args()
+	for which: String in Maps.playable():
+		if which in ["arena", "small"] or (not only.is_empty() and not which in only):
+			continue  # この2枚には専用のテストがある
+		arena = Maps.make(which)
+		add_child(arena)
+		await ticks(2)
+		space = arena.get_world_3d().direct_space_state
+		half = Vector2(absf(arena.spawns[0].origin.x) + 1.0, 14.5)
+		await _check(which)
+		arena.free()
+		await ticks(1)
+
+
+func _check(which: String) -> void:
+	var wrong := 0
+	for y: float in [6.0, 2.4, 1.0]:  # 屋根の上、2階の床の下、低い窓の下から、それぞれ下を見る
+		for ix in range(-120, 121):
+			for iz in range(-98, 99):
+				if absf(_floor(ix * 0.147, y, iz * 0.147) - _floor(-ix * 0.147, y, -iz * 0.147)) > 0.01:
+					wrong += 1
+	check(which + ": 180度回しても同じ地形", wrong == 0, "不一致 %d" % wrong)
+
+	# ドアが閉まっていても開いていても、陣地どうしは見えず、撃ち抜けない
+	var sniper: Resource = load("res://data/weapons/sniper.tres")
+	for open: bool in [false, true]:
+		await _doors(open)
+		var seen := 0
+		var pierced := 0
+		var x: float = arena.spawns[0].origin.x
+		for az in range(-13, 14):
+			for bz in range(-13, 14):
+				for h: float in [1.05, 1.65, 2.1]:
+					var a := Vector3(x + 0.4, h, az * 0.95)
+					var b := Vector3(-x - 0.4, 1.6, bz * 0.95)
+					if _solid(a) or _solid(b) or _floor(a.x, 2.4, a.z) < 0.0 or _floor(b.x, 2.4, b.z) < 0.0:
+						continue
+					if _clear(a, b):
+						seen += 1
+						if h == 1.65 and open:
+							print("  見える z=%.1f → z=%.1f" % [a.z, b.z])
+					if h > 1.5 and h < 2.0 and Ballistics.trace(space, [], a, (b - a).normalized(), sniper).end.x > -x - 1.0:
+						pierced += 1
+		check("%s: 開始位置から相手の陣地が見えない(ドア%s)" % [which, "開" if open else "閉"], seen == 0 and pierced == 0,
+				"見える%d 狙撃銃で抜ける%d" % [seen, pierced])
+
+	# 歩き(坂あり)と乗り越えだけで行ける場所。ドアは開けた状態
+	var reach := _flood(arena.spawns[0].origin)
+	var other := _flood(arena.spawns[1].origin)
+	check(which + ": 相手の陣地まで歩ける", _cost(reach, arena.spawns[1].origin) > 0.0)
+	var text := ""
+	var far := 0.0
+	var fair := true
+	for i in arena.zone.sites.size():
+		var a := _to_site(reach, i)
+		var b := _to_site(other, i)
+		text += "%s %.0fm/%.0fm  " % [arena.zone.names[i], a, b]
+		far = maxf(far, maxf(a, b))
+		if arena.zone.sites[i] == Vector3.ZERO:
+			fair = fair and absf(a - b) < 0.6
+		else:  # 北と南は、互いに入れ替えた形になっていること
+			fair = fair and absf(a - _to_site(other, arena.zone.sites.find(-arena.zone.sites[i]))) < 0.6 and absf(a - b) < 6.0
+	check(which + ": エリアまでの道のりが公平", fair and far > 0.0 and far < 32.0, text)
+
+	# エリアの中: 立てば撃ち合え、しゃがめば隠れられる壁がある
+	for i in arena.zone.sites.size():
+		var spots: Array[Vector3] = []
+		for ix in range(-12, 13):
+			for iz in range(-12, 13):
+				var at: Vector3 = arena.zone.sites[i] + Vector3(ix, 0, iz) * arena.zone.half_size / 12.5
+				if reach.has(_cell(at)) and not _solid(at + Vector3.UP * 0.65):
+					spots.append(at)
+		await _doors(false)  # せり上がる壁がある場合は、上げた状態で調べる
+		var fights := 0
+		var hides := 0
+		for a in spots:
+			for b in spots:
+				if a.distance_to(b) < 2.2 or a.x > b.x:
+					continue
+				var standing := _clear(a + Vector3.UP * 1.65, b + Vector3.UP * 1.65)
+				fights += int(standing)
+				hides += int(standing and not _clear(a + Vector3.UP * 1.65, b + Vector3.UP * 1.1))
+		await _doors(true)
+		check("%s: %sの中で撃ち合いと隠れ合いができる" % [which, arena.zone.names[i]], fights > 200 and hides > 60,
+				"立って撃てる%d しゃがむと隠れる%d" % [fights, hides])
+
+
+func _doors(open: bool) -> void:
+	for door: Node in arena.doors:
+		door.is_open = open
+	await seconds(0.4)
+
+
+func _floor(x: float, y: float, z: float) -> float:
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, y, z), Vector3(x, -1, z), 1))
+	return hit.position.y if hit else -1.0
+
+
+func _clear(a: Vector3, b: Vector3) -> bool:
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1)).is_empty()
+
+
+func _solid(at: Vector3) -> bool:
+	var query := PhysicsPointQueryParameters3D.new()
+	query.position = at
+	query.collision_mask = 1
+	return not space.intersect_point(query, 1).is_empty()
+
+
+func _cell(at: Vector3) -> Vector3i:
+	return Vector3i(roundi(at.x / CELL), roundi(at.y / 1.4), roundi(at.z / CELL))
+
+
+## 坂と階段も含めて、歩いて行ける所を広げる。値は [道のり(m), 床の高さ]
+func _flood(from: Vector3) -> Dictionary:
+	var start := _cell(from)
+	var seen := {start: [0.0, 0.0]}
+	var queue: Array[Vector3i] = [start]
+	var i := 0
+	while i < queue.size():
+		var at := queue[i]
+		i += 1
+		var h: float = seen[at][1]
+		for d: Vector3i in [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]:
+			var x := (at.x + d.x) * CELL
+			var z := (at.z + d.z) * CELL
+			var next_h := _floor(x, h + 1.0, z)
+			if next_h < -0.5 or absf(next_h - h) > CLIMB:
+				continue
+			var next := Vector3i(at.x + d.x, roundi(next_h / 1.4), at.z + d.z)
+			if seen.has(next) or player._overlaps(player._probe, Vector3(x, next_h + 0.75, z)):
+				continue
+			seen[next] = [seen[at][0] + CELL, next_h]
+			queue.append(next)
+	return seen
+
+
+func _cost(reach: Dictionary, at: Vector3) -> float:
+	return reach[_cell(at)][0] if reach.has(_cell(at)) else -1.0
+
+
+func _to_site(reach: Dictionary, i: int) -> float:
+	var best := INF
+	for cell: Vector3i in reach:
+		var at := Vector3(cell.x * CELL, reach[cell][1], cell.z * CELL)
+		var local: Vector3 = at - arena.zone.sites[i]
+		if absf(local.x) <= arena.zone.half_size and absf(local.z) <= arena.zone.half_size and absf(local.y) < 0.6:
+			best = minf(best, reach[cell][0])
+	return best

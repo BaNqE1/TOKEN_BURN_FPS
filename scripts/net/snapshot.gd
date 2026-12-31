@@ -1,7 +1,7 @@
 extends RefCounted
-## ある瞬間の体の状態。通信ではこの形だけを送る(42バイト)。
+## ある瞬間の体の状態。通信ではこの形だけを送る(43バイト)。
 
-const SIZE := 42
+const SIZE := 43
 
 var time := 0.0
 var position := Vector3.ZERO
@@ -12,7 +12,8 @@ var eye_height := 1.65
 var lean := 0.0
 var phase := 0.0
 var state := 0  # player.gd の State と同じ番号
-var slot := 0   # 持っている銃。0=主武器 1=サイドアーム
+var kind := 0   # 持っている武器。gun_models.gd の番号
+var guard := -1.0  # 盾の構え。負なら盾なし
 
 
 func pack(seq: int) -> PackedByteArray:
@@ -29,7 +30,8 @@ func pack(seq: int) -> PackedByteArray:
 	out.encode_half(36, lean)
 	out.encode_half(38, phase)
 	out.encode_u8(40, state)
-	out.encode_u8(41, slot)
+	out.encode_u8(41, kind)
+	out.encode_u8(42, 255 if guard < 0.0 else roundi(guard * 200.0))
 	return out
 
 
@@ -48,7 +50,8 @@ static func unpack(data: PackedByteArray) -> RefCounted:
 	out.lean = clampf(data.decode_half(36), -1.0, 1.0)
 	out.phase = data.decode_half(38)
 	out.state = clampi(data.decode_u8(40), 0, 3)
-	out.slot = clampi(data.decode_u8(41), 0, 1)
+	out.kind = clampi(data.decode_u8(41), 0, 5)
+	out.guard = -1.0 if data.decode_u8(42) > 200 else data.decode_u8(42) / 200.0
 	if not (is_finite(out.time) and out.position.is_finite() and out.velocity.is_finite()
 			and is_finite(out.yaw) and is_finite(out.phase)):
 		return null
@@ -66,5 +69,6 @@ func mixed(to: RefCounted, f: float) -> RefCounted:
 	out.lean = lerpf(lean, to.lean, f)
 	out.phase = lerp_angle(phase, to.phase, f)
 	out.state = to.state
-	out.slot = to.slot
+	out.kind = to.kind
+	out.guard = lerpf(guard, to.guard, f) if guard >= 0.0 and to.guard >= 0.0 else to.guard
 	return out

@@ -25,7 +25,9 @@ enum Body { DUMMY, ARONA }
 var pose := BodyPose.new()
 var parts := {}
 var gun := GunModels.create(0)
-var gun_slot := 0
+var gun_kind := 0     # gun_models.gd の番号
+var guard := -1.0     # 盾の構え。1=構える 0=下げる。負なら盾を持っていない
+var _shield: Node3D
 var _segments := {}
 var _radius := {}     # 部位名 -> 半径
 var _arona: Arona     # body が ARONA のときだけ
@@ -68,18 +70,32 @@ func _ready() -> void:
 
 
 ## 持っている銃の見た目を替える。拳銃では、両手を寄せて前へ伸ばす
-func hold(slot: int) -> void:
-	if slot == gun_slot:
+func hold(kind: int) -> void:
+	if kind == gun_kind:
 		return
-	gun_slot = slot
-	pose.reach = Vector3.ZERO if slot == 0 else Vector3(-0.03, 0.03, -0.1)
-	pose.left_grip = Vector3(0, -0.14, -0.19) if slot == 0 else Vector3(-0.03, -0.15, 0.08)
+	gun_kind = kind
+	var long: bool = kind in GunModels.LONG
+	pose.reach = Vector3.ZERO if long else Vector3(-0.03, 0.03, -0.1)
+	pose.left_grip = Vector3(0, -0.14, -0.19) if long else Vector3(-0.03, -0.15, 0.08)
 	gun.queue_free()
-	gun = GunModels.create(slot)
+	gun = GunModels.create(kind)
 	add_child(gun)
 
 
 func apply_pose() -> void:
+	pose.left_at = Vector3.INF
+	pose.right_at = Vector3.INF
+	if guard >= 0.0:
+		var plate := pose.shield(guard)
+		pose.left_at = plate * Vector3(-0.1, 0.02, 0.12)
+		if gun_kind == GunModels.SHIELD:
+			pose.right_at = plate * Vector3(0.14, -0.06, 0.12)
+		if _shield == null:
+			_shield = preload("res://models/shield.scn").instantiate()
+			add_child(_shield)
+		_shield.transform = plate
+	if _shield:
+		_shield.visible = guard >= 0.0
 	_segments = _arona.apply(pose) if _arona else pose.segments()
 	var look := pose.look_basis()
 	gun.transform = Transform3D(look, pose.head() + look * (BodyPose.GUN + pose.reach + gun.held))
@@ -95,6 +111,8 @@ func apply_pose() -> void:
 
 ## 当たった部位を一瞬だけ白く光らせる
 func flash_part(part_name: String) -> void:
+	if not parts.has(part_name):  # 盾やグレネード
+		return
 	var part: MeshInstance3D = parts[part_name]
 	if _arona:
 		part.visible = true
@@ -118,14 +136,53 @@ func raycast(from: Vector3, dir: Vector3) -> Dictionary:
 	var d := (inverse.basis * dir).normalized()
 	# 体から遠い弾は細かく調べない
 	var center := Vector3(0, 0.9, 0)
-	if (o + d * maxf(0.0, (center - o).dot(d))).distance_to(center) > 1.6:
+	if (o + d * maxf(0.0, (center - o).dot(d))).distance_to(center) > 1.7:
 		return {}
 	var out := {}
 	for part_name in _segments:
 		var t := _ray_capsule(o, d, _segments[part_name][0], _segments[part_name][1], _radius[part_name])
 		if t >= 0.0 and (out.is_empty() or t < out.distance):
 			out = {"part": part_name, "distance": t}
+	if guard >= 0.0:
+		var t := ray_plate(pose.shield(guard), BodyPose.SHIELD, o, d)
+		if t >= 0.0 and (out.is_empty() or t < out.distance):
+			out = {"part": "shield", "distance": t}
 	return out
+
+
+## いま攻撃を受けられるか
+func reachable() -> bool:
+	return visible
+
+
+## 世界の座標での、各部の中心
+func parts_in_world() -> Array:
+	return _segments.values().map(func(s: Array) -> Vector3: return global_transform * ((s[0] + s[1]) * 0.5))
+
+
+## 盾の [位置と向き, 大きさ]。なければ空
+func shield_plate() -> Array:
+	return [global_transform * pose.shield(guard), BodyPose.SHIELD] if guard >= 0.0 else []
+
+
+## 板に当たるまでの距離。外れと、板の中から撃ったときは -1
+static func ray_plate(plate: Transform3D, size: Vector3, from: Vector3, dir: Vector3) -> float:
+	var inverse := plate.affine_inverse()
+	var o := inverse * from
+	var d := inverse.basis * dir
+	var enter := 0.0
+	var leave := INF
+	for axis in 3:
+		var half := size[axis] * 0.5
+		if absf(d[axis]) < 0.000001:
+			if absf(o[axis]) > half:
+				return -1.0
+			continue
+		var a := (-half - o[axis]) / d[axis]
+		var b := (half - o[axis]) / d[axis]
+		enter = maxf(enter, minf(a, b))
+		leave = minf(leave, maxf(a, b))
+	return enter if enter > 0.0 and enter <= leave else -1.0
 
 
 ## 当たるまでの距離。外れは -1

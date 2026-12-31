@@ -301,3 +301,89 @@ func zone_tick() -> AudioStreamWAV:
 
 func zone_done() -> AudioStreamWAV:
 	return _chime([523.0, 659.0, 1047.0], 0.1, 6.0)
+
+
+## 狙撃銃: 鋭い破裂の後に、低く長い響き
+func sniper() -> AudioStreamWAV:
+	var out := _blank(1.0)
+	for i in 30:
+		out[i] += 3.4 * (1.0 - i / 15.0)
+	_band(out, 0.0, 1.5, 120.0, 1800.0, 14000.0)
+	_band(out, 0.0003, 1.8, 34.0, 200.0, 2600.0)
+	_band(out, 0.001, 2.0, 17.0, 45.0, 260.0)
+	for i in out.size():
+		out[i] = tanh(out[i] * 0.9) * (1.0 + 0.9 * exp(-250.0 * i / RATE))
+	_reflect(out, [[0.014, 0.35], [0.031, 0.28], [0.058, 0.2], [0.097, 0.14], [0.15, 0.09]])
+	_band(out, 0.02, 0.14, 5.5, 120.0, 1300.0, 0.02)
+	return _finish(out, 0.95, 1.0)
+
+
+## 消音拳銃: こもった「プシュ」と、スライドの音
+func silenced() -> AudioStreamWAV:
+	var out := _blank(0.24)
+	_band(out, 0.0, 1.0, 75.0, 250.0, 1500.0, 0.0015)
+	_band(out, 0.001, 0.45, 48.0, 1500.0, 4500.0, 0.003)
+	_clunk(out, 0.03, 0.4, 1.4)
+	return _finish(out, 0.5, 1.0)
+
+
+## 盾に当たった音: 厚い金属の「ガン」。音程が一つに聞こえないように、ずれた高さを重ねる
+func clang() -> AudioStreamWAV:
+	var out := _blank(0.45)
+	_band(out, 0.0, 1.4, 90.0, 900.0, 6000.0)
+	_band(out, 0.0, 1.2, 30.0, 140.0, 600.0)
+	for freq: float in [412.0, 687.0, 1093.0, 1571.0]:
+		var f := freq * _rng.randf_range(0.95, 1.05)
+		_tone(out, 0.0, 0.16, 13.0 + f / 110.0, f, f * 0.995)
+	return _finish(out, 0.8, 1.4)
+
+
+## ピンを抜く
+func pin() -> AudioStreamWAV:
+	var out := _blank(0.3)
+	_band(out, 0.0, 0.7, 70.0, 1300.0, 5000.0, 0.001)
+	_band(out, 0.09, 0.9, 60.0, 900.0, 4200.0, 0.001)
+	_tone(out, 0.09, 0.12, 26.0, 2100.0, 2050.0)
+	return _finish(out, 0.5)
+
+
+func throw() -> AudioStreamWAV:
+	var out := _blank(0.3)
+	_noise(out, 0.0, 0.7, 14.0, 1700.0, 300.0, 0.05)
+	return _finish(out, 0.5)
+
+
+## 毛玉が跳ねる「ぽふっ」に、金具の音が少し混じる
+func bounce() -> AudioStreamWAV:
+	var out := _blank(0.2)
+	_band(out, 0.0, 1.2, 45.0, 90.0, 420.0, 0.002)
+	_band(out, 0.006, 0.25, 90.0, 1200.0, 3600.0, 0.001)
+	return _finish(out, 0.6)
+
+
+func burst() -> AudioStreamWAV:
+	var out := _blank(1.3)
+	_band(out, 0.0, 1.7, 55.0, 700.0, 9000.0)
+	_band(out, 0.001, 2.0, 15.0, 90.0, 900.0)
+	_band(out, 0.002, 2.4, 9.0, 32.0, 170.0)
+	for i in out.size():
+		out[i] = tanh(out[i])
+	_reflect(out, [[0.019, 0.35], [0.043, 0.26], [0.081, 0.18], [0.13, 0.11]])
+	_band(out, 0.03, 0.16, 4.0, 90.0, 1100.0, 0.03)
+	return _finish(out, 0.95, 1.1)
+
+
+## ドアやせり上がる壁: レールを滑って止まる
+func door() -> AudioStreamWAV:
+	var out := _blank(0.5)
+	_clunk(out, 0.0, 0.5, 0.9)
+	_noise(out, 0.03, 0.4, 5.0, 900.0, 150.0, 0.04)
+	_clunk(out, 0.29, 1.0, 0.7)
+	return _finish(out, 0.7, 1.2)
+
+
+func locked() -> AudioStreamWAV:
+	var out := _blank(0.25)
+	_clunk(out, 0.0, 0.7, 1.2)
+	_clunk(out, 0.09, 0.5, 1.2)
+	return _finish(out, 0.5)

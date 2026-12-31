@@ -135,7 +135,7 @@ func tick(delta: float, player: Node) -> void:
 	if not ((player.cmd.fire and data.automatic) or _click > 0.0):
 		_cooldown = maxf(_cooldown, 0.0)
 		return
-	if _cooldown > 0.0001 or reloading() or not player.can_fire():
+	if data.shield or _cooldown > 0.0001 or reloading() or not player.can_fire():
 		return
 	_click = 0.0
 	if ammo <= 0:

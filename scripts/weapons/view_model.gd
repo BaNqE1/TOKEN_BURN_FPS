@@ -3,6 +3,8 @@ extends Node3D
 
 const GunModels := preload("res://scripts/weapons/gun_models.gd")
 const Weapon := preload("res://scripts/weapons/weapon.gd")
+const Tail := preload("res://scripts/weapons/grenade_model.gd")
+const CYCLE_TIME := 0.75
 const SWAP_AT := 0.4  # 持ち替えのこの時点で、画面外で銃が入れ替わる
 
 var model: GunModels.GunModel
@@ -11,19 +13,25 @@ var _back := 0.0
 var _flash := 0.0
 var _low := 0.0
 var _bob := 0.0
+var _cycle := 0.0  # 狙撃銃のボルトを引く動き。1→0
+var _tail := Tail.new()  # 投げる手に持つグレネード
 
 
 func _ready() -> void:
-	for slot in GunModels.MODELS.size():
-		var each := GunModels.create(slot)
+	for kind in GunModels.MODELS.size():
+		var each := GunModels.create(kind)
 		each.first_person = true
 		add_child(each)
 		_models.append(each)
 	_hold(0)
+	_tail.first_person = true
+	_tail.visible = false
+	add_child(_tail)
+	_tail.top_level = true
 
 
-func _hold(slot: int) -> void:
-	model = _models[slot]
+func _hold(kind: int) -> void:
+	model = _models[kind]
 	for each in _models:
 		each.visible = each == model
 
@@ -35,18 +43,24 @@ func muzzle() -> Vector3:
 func on_fired(_shot: Dictionary) -> void:
 	_back = 1.0
 	_flash = 0.03
+	_cycle = 1.0
 
 
 func update(delta: float, player: Node) -> void:
 	var swap: float = player.weapon.switch_progress()
-	if (swap < 0.0 or swap >= SWAP_AT) and model != _models[player.weapon.slot]:
-		_hold(player.weapon.slot)
+	if (swap < 0.0 or swap >= SWAP_AT) and model != _models[player.weapon.data.model]:
+		_hold(player.weapon.data.model)
 	_back = maxf(0.0, _back - delta / 0.09)
 	_flash = maxf(0.0, _flash - delta)
 	# スコープをのぞいている間は、発射の光で相手を隠さない
-	model.flash.visible = _flash > 0.0 and not (model == _models[0] and player.ads > 0.5)
+	model.flash.visible = _flash > 0.0 and not model.quiet \
+			and not (model in [_models[GunModels.AR], _models[GunModels.SNIPER]] and player.ads > 0.5)
+	model.visible = not (player.weapon.data.scope and player.ads > 0.9)
+	_cycle = maxf(0.0, _cycle - delta / CYCLE_TIME)
+	model.left_hand.visible = player.guard < 0.0 or player.weapon.reloading()  # 盾を持つ間、左手は盾の裏
 	var reload: float = player.weapon.reload_progress()
-	var lowered: bool = (player.sprinting and reload < 0.0) or player.state == player.State.VAULT
+	var lowered: bool = (player.sprinting and reload < 0.0) or player.state == player.State.VAULT \
+			or player.throw_progress() >= 0.0
 	_low = move_toward(_low, 1.0 if lowered else 0.0, delta / 0.16)
 	_bob += delta * player.horizontal_speed() * 1.9
 	var ads := smoothstep(0.0, 1.0, player.ads)
@@ -61,10 +75,24 @@ func update(delta: float, player: Node) -> void:
 		position += Vector3(0.02, -0.28, 0.05) * down
 		rotation.x -= 0.7 * down
 	# 拳銃のスライド。撃つと下がり、弾切れでは下がったまま止まる
-	var empty: bool = player.weapon.ammo == 0 and model == _models[player.weapon.slot] \
+	var empty: bool = player.weapon.ammo == 0 and model == _models[player.weapon.data.model] \
 			and reload < Weapon.RELOAD_SOUNDS.bolt
 	model.slide.position.z = 0.03 if empty else 0.03 * _back
+	if player.weapon.data.bolt_action and reload < 0.0:
+		var pull := _pulse(1.0 - _cycle, 0.55, 0.35) if _cycle > 0.0 else 0.0
+		position += Vector3(-0.02, -0.02, 0.05) * pull
+		rotation += Vector3(0.05, 0.05, 0.3) * pull
 	_animate_reload(reload)
+	_animate_throw(player.throw_progress())
+
+
+## 左手でしっぽを持ち上げ、前へ投げる
+func _animate_throw(p: float) -> void:
+	_tail.visible = p >= 0.0 and p < 0.5
+	if _tail.visible:
+		var at := Vector3(-0.2, -0.32, -0.42).lerp(Vector3(-0.12, -0.02, -0.38), smoothstep(0.0, 0.3, p))
+		at += Vector3(0.05, 0.06, -0.4) * smoothstep(0.36, 0.5, p)
+		_tail.global_transform = get_parent().global_transform * Transform3D(Basis(Vector3.BACK, 0.3), at)
 
 
 ## 弾倉を抜く → 新しい弾倉を差し込む → ボルトを引く。音と同じ時刻で動く

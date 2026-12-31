@@ -2,6 +2,7 @@ extends Node3D
 ## マップの土台。箱、明かり、的の置き方と、色の約束を全マップで共通にする。
 
 const Target := preload("res://scripts/map/target.gd")
+const Door := preload("res://scripts/map/door.gd")
 const ControlZone := preload("res://scripts/match/control_zone.gd")
 
 const HARD := Color(0.55, 0.57, 0.6)
@@ -9,6 +10,11 @@ const LOW := Color(0.35, 0.5, 0.42)
 const FLOOR := Color(0.3, 0.31, 0.33)
 const STEP := Color(0.62, 0.52, 0.3)
 const WOOD := Color(0.5, 0.27, 0.13)  # 撃ち抜ける壁
+const METAL := Color(0.36, 0.44, 0.55)   # コンテナ。撃ち抜けない
+const DECK_COLOR := Color(0.44, 0.45, 0.47)
+const DOOR := Color(0.72, 0.44, 0.2)     # 開け閉めできる木のドア。撃ち抜ける
+const RISER := Color(0.75, 0.62, 0.25)   # スイッチでせり上がる壁
+const USE_REACH := 2.0
 const LOW_HEIGHT := 1.25
 const STEP_HEIGHT := 0.4  # ジャンプ(0.5m)だけで登れる
 
@@ -16,6 +22,8 @@ var title := ""
 var target_body := Target.Body.DUMMY  # 練習の的の見た目と当たり判定
 var spawns: Array[Transform3D] = []  # 0=ホスト(1人のときの自分) 1=相手
 var zone: ControlZone                # なければ null
+var doors: Array[Door] = []
+var uses: Array[Dictionary] = []     # 触れるもの: {at: 位置の一覧, doors: 動かすドア, name: 名前}
 
 
 ## 1人で練習するときだけ置く的
@@ -71,6 +79,182 @@ func _pair(x0: float, x1: float, z0: float, z1: float, height: float, color: Col
 	var size := Vector3(x1 - x0, height, z1 - z0)
 	_box(at, size, color, true, density)
 	_box(at * Vector3(-1, 1, -1), size, color, true, density)
+
+
+## 床、外周の壁、開始位置、自陣の色
+func _shell(size: Vector2, wall: float, spawn_x: float, own_depth: float) -> void:
+	var half := size / 2.0
+	_box(Vector3(0, -0.25, 0), Vector3(size.x, 0.5, size.y), FLOOR)
+	for side: int in [-1, 1]:
+		_box(Vector3((half.x + 0.25) * side, wall / 2, 0), Vector3(0.5, wall, size.y + 1), HARD)
+		_box(Vector3(0, wall / 2, (half.y + 0.25) * side), Vector3(size.x, wall, 0.5), HARD)
+	spawns = [Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(-spawn_x, 0.01, 0)),
+			Transform3D(Basis(Vector3.UP, PI / 2), Vector3(spawn_x, 0.01, 0))]
+	_box(Vector3(-half.x + own_depth / 2, 0.003, 0), Vector3(own_depth, 0.006, size.y), Color(0.24, 0.31, 0.42), false)
+	_box(Vector3(half.x - own_depth / 2, 0.003, 0), Vector3(own_depth, 0.006, size.y), Color(0.42, 0.28, 0.26), false)
+
+
+## 制圧エリア。sites を複数にすると同時に開き、rotate を秒数にすると順番に移る
+func _zone(half: float, sites: Array[Vector3] = [Vector3.ZERO], names: Array[String] = ["中央"], rotate := 0.0) -> void:
+	zone = ControlZone.new()
+	zone.half_size = half
+	zone.sites = sites
+	zone.names = names
+	zone.rotate_every = rotate
+	add_child(zone)
+
+
+## 窓のある壁。sill から top までが開いている。base は床の高さ
+func _window(x0: float, x1: float, z0: float, z1: float, sill: float, top: float, height: float,
+		color := HARD, base := 0.0) -> void:
+	if sill > 0.0:
+		_pair(x0, x1, z0, z1, sill, color, 0.0, base)
+	_pair(x0, x1, z0, z1, height - top, color, 0.0, base + top)
+
+
+## up の向き(x, z)へ上る坂。反対側にも、180度回した同じものを置く
+func _ramp(x0: float, x1: float, z0: float, z1: float, height: float, up: Vector2, base := 0.0) -> void:
+	for side: int in [1, -1]:
+		var size := Vector3(x1 - x0, height, z1 - z0)
+		var at := Vector3((x0 + x1) / 2 * side, base + height / 2, (z0 + z1) / 2 * side)
+		var way := up * side
+		var points := PackedVector3Array()
+		var faces := PackedVector3Array()
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var spot := Vector3(corner.x * size.x / 2, -height / 2, corner.y * size.z / 2)
+			points.append(spot)
+			if corner.dot(way) > 0.0:
+				points.append(spot + Vector3.UP * height)
+		var shape := ConvexPolygonShape3D.new()
+		shape.points = points
+		# 見た目は、当たり判定と同じ形の三角形から作る
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in points.size():
+			for k in points.size():
+				for m in points.size():
+					if i == k or k == m or m == i or i > k or i > m:
+						continue
+					var normal := (points[m] - points[i]).cross(points[k] - points[i])
+					if normal.length() < 0.0001:
+						continue
+					normal = normal.normalized()
+					var outside := true
+					for p in points:
+						if (p - points[i]).dot(normal) > 0.0001:
+							outside = false
+							break
+					if outside:
+						for p: Vector3 in [points[i], points[k], points[m]]:
+							tool.set_normal(normal)
+							tool.add_vertex(p)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = STEP
+		material.roughness = 1.0
+		var visual := MeshInstance3D.new()
+		visual.mesh = tool.commit()
+		visual.material_override = material
+		visual.position = at
+		add_child(visual)
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		var body := StaticBody3D.new()
+		body.position = at
+		body.add_child(collider)
+		add_child(body)
+
+
+# ---- 動くもの ----
+
+func _make_door(at: Vector3, size: Vector3, slide: Vector3, color: Color, density: float, open: bool) -> int:
+	var door := Door.new()
+	door.size = size
+	door.closed_at = at
+	door.slide = slide
+	door.starts_open = open
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.8
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = material
+	var visual := MeshInstance3D.new()
+	visual.mesh = mesh
+	door.add_child(visual)
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	door.add_child(collider)
+	if density > 0.0:
+		door.set_meta("density", density)
+		door.set_meta("size", size)
+	add_child(door)
+	doors.append(door)
+	return doors.size() - 1
+
+
+## 引き戸。x0..x1, z0..z1 をふさぎ、slide(x, z)だけ滑って開く。反対側にも置く
+func _door(x0: float, x1: float, z0: float, z1: float, height: float, slide: Vector2) -> void:
+	for side: int in [1, -1]:
+		var at := Vector3((x0 + x1) / 2 * side, height / 2, (z0 + z1) / 2 * side)
+		var index := _make_door(at, Vector3(x1 - x0, height, z1 - z0), Vector3(slide.x, 0, slide.y) * side, DOOR, 1.0, false)
+		uses.append({"at": [Vector3(at.x, 1.2, at.z)], "doors": [index], "name": "ドア"})
+
+
+## 床からせり上がる壁と、それを動かすスイッチ。壁もスイッチも両側に置き、1つのスイッチで両方が動く
+func _risers(x0: float, x1: float, z0: float, z1: float, height: float, switch_at: Vector3) -> void:
+	var group := []
+	var spots := []
+	for side: int in [1, -1]:
+		var at := Vector3((x0 + x1) / 2 * side, height / 2, (z0 + z1) / 2 * side)
+		group.append(_make_door(at, Vector3(x1 - x0, height, z1 - z0), Vector3.DOWN * (height + 0.02), RISER, 0.0, true))
+		var spot := switch_at * Vector3(side, 1, side)
+		spots.append(spot)
+		_box(spot, Vector3(0.3, 0.4, 0.3), RISER, false)
+		_box(spot + Vector3.UP * 0.24, Vector3(0.12, 0.08, 0.12), Color(0.9, 0.2, 0.15), false)
+	uses.append({"at": spots, "doors": group, "name": "壁"})
+
+
+## 目の前にある、触れるものの番号。なければ -1
+func find_use(eye: Vector3, look: Vector3) -> int:
+	var best := -1
+	var near := USE_REACH
+	for i in uses.size():
+		for at: Vector3 in uses[i].at:
+			var to := (at - eye) * Vector3(1, 0, 1)
+			var flat := (look * Vector3(1, 0, 1)).normalized()
+			if absf(at.y - eye.y) < 1.5 and to.length() < near and (to.length() < 0.6 or to.normalized().dot(flat) > 0.4):
+				near = to.length()
+				best = i
+	return best
+
+
+func use_name(i: int) -> String:
+	var open: bool = doors[uses[i].doors[0]].is_open
+	if uses[i].name == "壁":
+		return "壁を上げる" if open else "壁を下げる"
+	return "ドアを閉める" if open else "ドアを開ける"
+
+
+## 動かした後の状態。人を挟むなら、いまのまま
+func want_use(i: int, people: Array) -> bool:
+	var open: bool = doors[uses[i].doors[0]].is_open
+	if open:
+		for index: int in uses[i].doors:
+			if doors[index].occupied(people):
+				return true
+	return not open
+
+
+func set_use(i: int, open: bool) -> void:
+	for index: int in uses[i].doors:
+		doors[index].move_to(open)
+
+
+func reset_doors() -> void:
+	for door in doors:
+		door.reset()
 
 
 func _sign(text: String, at: Vector3) -> void:

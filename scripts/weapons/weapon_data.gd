@@ -3,6 +3,11 @@ extends Resource
 ## 新しい銃は .tres を複製して数値を変えれば作れる。
 
 @export var display_name := "AR"
+@export var model := 0                   ## 見た目と音の番号(gun_models.gd)
+@export var shield := false              ## 盾。撃てない代わりに、持っている間は前からの弾を止める
+@export var scope := false               ## 狙うとスコープの画面になる
+@export var bolt_action := false         ## 1発ごとにボルトを引く
+@export_range(0.3, 1) var move_scale := 1.0  ## 持っている間の移動の速さ
 
 @export_group("ダメージ (体力100)")
 @export var chest_damage := 32.0
@@ -60,6 +65,8 @@ extends Resource
 func part_damage(part: String) -> float:
 	if part == "head":
 		return INF
+	if part == "shield":
+		return 0.0
 	if part == "chest":
 		return chest_damage
 	if part == "belly" or part == "skirt":  # アロナの腰まわりは腹と同じ
