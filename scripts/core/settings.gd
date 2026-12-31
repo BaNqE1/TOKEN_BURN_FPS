@@ -15,6 +15,7 @@ const ACTIONS := {
 	"weapon_1": ["主武器", [KEY_1]], "weapon_2": ["サブ", [KEY_2]],
 	"weapon_swap": ["持ち替え", [-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN]],
 	"grenade": ["グレネード", [KEY_G, -MOUSE_BUTTON_XBUTTON1]], "melee": ["近接攻撃(ロールケーキ)", [KEY_V, -MOUSE_BUTTON_XBUTTON2]], "use": ["ドア・スイッチ", [KEY_F]],
+	"music": ["背景音のオン・オフ", [KEY_M]],
 	"respawn": ["やり直す・もう一度", [KEY_T]], "third_person": ["三人称(練習だけ)", [KEY_B]],
 	"hitboxes": ["当たり判定の表示(練習だけ)", [KEY_H]],
 }
@@ -32,7 +33,9 @@ var volume := 70.0  # 0..100
 var gun_sound := 0   # 銃声の種類。synth.gd の STYLES の番号
 var gun_volume := 70.0  # 0..100
 var kill_sound := 0  # 撃破音の種類。synth.gd の KILLS の番号。最後の次は「なし」
-var music := 1       # 背景音の種類。sfx.gd の MUSIC の番号。0 は「なし」
+var bgm := true      # 背景音を流す
+var music := 0       # 背景音の種類。sfx.gd の MUSIC の番号
+var battle_music := true  # 試合中と撃ち合いの間は、激しい曲に変える
 var music_volume := 35.0  # 0..100
 var fov := 90.0  # 水平視野角(16:9基準)
 var primary := 0     # loadout.gd の番号
@@ -70,7 +73,14 @@ func _enter_tree() -> void:
 		gun_sound = clampi(file.get_value("audio", "gun_sound", gun_sound), 0, 4)
 		gun_volume = clampf(file.get_value("audio", "gun_volume", gun_volume), 0.0, 100.0)
 		kill_sound = clampi(file.get_value("audio", "kill_sound", kill_sound), 0, 5)
-		music = clampi(file.get_value("audio", "music", music), 0, 3)
+		if file.has_section_key("audio", "bgm"):
+			bgm = file.get_value("audio", "bgm") == true
+			music = clampi(file.get_value("audio", "calm_music", music), 0, 2)
+		else:  # 「なし」が 0 番だった頃の設定
+			var old := clampi(file.get_value("audio", "music", 1), 0, 3)
+			bgm = old > 0
+			music = maxi(old - 1, 0)
+		battle_music = file.get_value("audio", "battle_music", battle_music) == true
 		music_volume = clampf(file.get_value("audio", "music_volume", music_volume), 0.0, 100.0)
 		volume = file.get_value("audio", "volume", volume)
 		details = file.get_value("video", "details", details) == true
@@ -82,6 +92,16 @@ func _enter_tree() -> void:
 				_apply(action)
 		if file.has_section("keys") and not file.has_section_key("keys", "melee"):
 			_make_room()
+		if file.has_section("keys") and not file.has_section_key("keys", "music"):
+			_yield_key("music")
+
+
+## 後から増えた操作の初期キーを、すでに別の操作で使っていたら空ける
+func _yield_key(action: String) -> void:
+	for i in SLOTS:
+		var code: int = binds[action][i]
+		if code != 0 and binds.keys().any(func(other: String) -> bool: return other != action and code in binds[other]):
+			bind_only(action, i, 0)
 
 
 func save() -> void:
@@ -104,7 +124,9 @@ func save() -> void:
 	file.set_value("audio", "gun_sound", gun_sound)
 	file.set_value("audio", "gun_volume", gun_volume)
 	file.set_value("audio", "kill_sound", kill_sound)
-	file.set_value("audio", "music", music)
+	file.set_value("audio", "bgm", bgm)
+	file.set_value("audio", "calm_music", music)
+	file.set_value("audio", "battle_music", battle_music)
 	file.set_value("audio", "music_volume", music_volume)
 	for action: String in binds:
 		file.set_value("keys", action, binds[action])

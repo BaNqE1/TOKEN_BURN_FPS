@@ -28,10 +28,37 @@ func _run() -> void:
 	check("銃声の種類は、どれも鳴る", sizes.all(func(v: float) -> bool: return v > 0.02))
 	for i in Sfx.Synth.KILLS.size():
 		check("撃破音がある: " + Sfx.Synth.KILLS[i], _loud(Sfx.Synth.new(5).kill_style(i)) > 0.02)
-	for i in range(1, Sfx.MUSIC.size()):
-		var music: AudioStreamWAV = load(Sfx.MUSIC_FILES[i])
-		check("背景音は繰り返す: " + Sfx.MUSIC[i], music.loop_mode == AudioStreamWAV.LOOP_FORWARD and music.get_length() > 30.0
+	for file: String in Sfx.MUSIC_FILES + Sfx.BATTLE_FILES:
+		var music: AudioStreamWAV = load(file)
+		check("背景音は繰り返す: " + file.get_file(), music.loop_mode == AudioStreamWAV.LOOP_FORWARD and music.get_length() > 30.0
 				and absf(music.loop_end - music.get_length() * music.mix_rate) < 2.0, "%.1f秒" % music.get_length())
+	check("戦闘の2つの曲は同じ長さ", load(Sfx.BATTLE_FILES[0]).loop_end == load(Sfx.BATTLE_FILES[1]).loop_end)
+
+	# ---- 場面に合わせた曲の切り替え
+	Sfx.set_process(false)
+	Sfx.hot = 0.0
+	Sfx._mix(10.0)
+	check("ふだんは静かな曲", Sfx.battle == 0.0 and Sfx.clash == 0.0)
+	Sfx.sample("gun")
+	check("設定の試し聴きでは変わらない", Sfx.hot == 0.0)
+	var ear: Vector3 = get_viewport().get_camera_3d().global_position
+	Sfx.at("silenced", ear + Vector3(40, 0, 0), 20.0)
+	check("聞こえない銃声では変わらない", Sfx.hot == 0.0)
+	Sfx.in_match = true
+	Sfx._mix(1.0)
+	check("試合中は戦闘の曲。打楽器はまだ", Sfx.battle == 1.0 and Sfx.clash == 0.0)
+	Sfx.at("gun", ear + Vector3(5, 0, 0), 90.0)
+	Sfx._mix(0.5)
+	check("撃ち合うと打楽器と旋律が重なる", Sfx.clash == 1.0)
+	Settings.battle_music = false
+	Sfx._mix(3.0)
+	check("戦闘の曲は切れる", Sfx.battle == 0.0 and Sfx.clash == 0.0)
+	Settings.battle_music = true
+	Sfx.in_match = false
+	Sfx.hot = 0.0
+	Sfx._mix(3.0)
+	check("終わると静かな曲へ戻る", Sfx.battle == 0.0)
+	Sfx.set_process(true)
 	Settings.gun_sound = 3
 	Sfx.change_gun_sound()
 	Sfx.wait_tasks()

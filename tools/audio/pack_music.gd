@@ -4,7 +4,7 @@ extends SceneTree
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute("res://audio/music")
-	for title: String in ["calm", "tense", "wind"]:
+	for title: String in ["calm", "tense", "wind", "drive", "clash"]:
 		var stream := AudioStreamWAV.load_from_file(OS.get_cmdline_user_args()[0].path_join(title + ".wav"), {"compress/mode": 2})
 		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		stream.loop_begin = 0

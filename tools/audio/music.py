@@ -1,5 +1,6 @@
 """背景音を計算で作り、audio/music/*.res に入れる。 python tools/audio/music.py [書き出し先]
-足音(150Hz以下の打撃と、2kHz前後の雑音)に紛れないよう、打楽器は使わない。どれも継ぎ目なく繰り返す。"""
+足音(150Hz以下の打撃と、2kHz前後の雑音)に紛れないよう、打楽器は clash だけに使う。どれも継ぎ目なく繰り返す。
+drive は試合中ずっと鳴り、clash は撃ち合いの間だけ重なる。2つは同じ長さで、同時に進む。"""
 import os, subprocess, sys, tempfile, wave
 import numpy as np
 
@@ -95,10 +96,73 @@ def wind():
     return loop
 
 
+# ---- 戦闘の曲。148BPM、24小節
+FAST = 60 / 148
+ROOTS = [38, 38, 34, 36, 38, 38, 41, 40] * 2 + [34, 36, 38, 38, 31, 33, 34, 33]  # D短調。最後の8小節で上へ押し上げる
+
+
+def third(root):  # その和音が短調なら15、長調なら16
+    return 15 if (root - 38) % 12 in (0, 2, 5, 7) else 16
+
+
+def saw(note, seconds, bright, decay=0.0):
+    t = np.arange(int(seconds * RATE)) / RATE
+    env = np.minimum(1, t / 0.004) * np.minimum(1, (seconds - t) / 0.02) * np.exp(-t * decay)
+    return env * sum(np.sin(2 * np.pi * hz(note) * k * d * t) / k * np.exp(-k / bright)
+                     for k in range(1, int(bright * 3)) for d in (0.996, 1.004))
+
+
+def drive():
+    loop = Loop(24 * 4 * FAST)
+    for bar, root in enumerate(ROOTS):
+        at = bar * 4 * FAST
+        for step in range(16):  # 走り続ける低音
+            note = root + (12 if step in (3, 6, 11, 14) else 0)
+            loop.add(at + step * FAST / 4, saw(note, FAST / 4 * 0.9, 7, 6) * (0.42 if step % 4 == 0 else 0.27), 0.15 * (-1) ** step)
+        for step, tone in enumerate((0, 7, 12, third(root), 12, 7, third(root), 19)):  # 刻む弦
+            loop.add(at + step * FAST / 2, saw(root + 12 + tone, FAST * 0.3, 5, 9) * 0.13, 0.5 * (-1) ** step)
+        for note in (root + 12, root + 19):
+            loop.add(at, pad(note, 4 * FAST, 0.15, 5) * 0.05, 0.4 if note % 2 else -0.4)
+    loop.echo(FAST * 0.75, 0.25, 2)
+    loop.band(55, 2600)
+    return loop
+
+
+def clash():
+    loop = Loop(24 * 4 * FAST)
+    def noise(seconds, decay):
+        t = np.arange(int(seconds * RATE)) / RATE
+        return rng.standard_normal(len(t)) * np.exp(-t * decay) * np.minimum(1, t / 0.001)
+    t = np.arange(int(0.32 * RATE)) / RATE
+    kick = np.sin(2 * np.pi * (48 * t + 5.5 * (1 - np.exp(-t * 32)))) * np.exp(-t * 11)
+    snare = np.zeros(int(0.3 * RATE)); snare[:] = noise(0.3, 17) * 0.45
+    snare += np.sin(2 * np.pi * 190 * t[:len(snare)]) * np.exp(-t[:len(snare)] * 24) * 0.7
+    for bar, root in enumerate(ROOTS):
+        at = bar * 4 * FAST
+        fill = bar % 8 == 7
+        for step in (0, 3, 6, 8, 11, 14) if bar % 2 else (0, 3, 8, 10):
+            loop.add(at + step * FAST / 4, kick * 0.75)
+        for step in (4, 12) + ((9, 13, 14, 15) if fill else ()):
+            loop.add(at + step * FAST / 4, snare * (0.55 if step in (4, 12) else 0.4), 0.08)
+        for step in range(16):
+            hat = np.diff(noise(0.05, 85), prepend=0)
+            loop.add(at + step * FAST / 4, hat * (0.13 if step % 4 == 2 else 0.065), 0.35)
+        for step in (0, 6, 12) if bar % 2 else (0, 6):  # 金管のような一撃
+            for tone in (12, 19, 24, 12 + third(root)):
+                loop.add(at + step * FAST / 4, saw(root + tone, FAST * 0.7, 8, 4) * 0.1, (tone - 20) / 20)
+        if bar >= 8:  # 旋律は2周目から
+            line = ((74, 0, 3), (77, 3, 3), (76, 6, 2), (72, 8, 4), (69, 12, 4)) if bar % 2 == 0 else ((69, 0, 3), (74, 3, 3), (72, 6, 6), (76, 12, 4))
+            for note, step, long in line:
+                loop.add(at + step * FAST / 4, saw(note, long * FAST / 4, 6, 1.5) * 0.13, -0.15)
+    loop.echo(FAST * 0.75, 0.16, 2)
+    loop.band(38, 7000)
+    return loop
+
+
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(os.path.dirname(here))
 work = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
-for make in (calm, tense, wind):
+for make in (calm, tense, wind, drive, clash):
     out = make().out
     out *= 0.16 / np.sqrt((out ** 2).mean())
     out = np.tanh(out)

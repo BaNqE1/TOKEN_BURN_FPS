@@ -20,6 +20,9 @@ const FEED_TIME := 5.0
 
 @export var player: Player
 
+var _bgm_switch: CheckButton
+var _bgm_note := Label.new()
+var _bgm_timer := Timer.new()
 var _status := Label.new()
 var _play := Control.new()   # 遊んでいる間だけ出すもの
 var _cross := Control.new()
@@ -108,6 +111,14 @@ func _ready() -> void:
 	player.weapon.fired.connect(_on_fired)
 	_build_menu()
 	set_menu(false)
+	_bgm_note.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 24)
+	_bgm_note.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_bgm_note.add_theme_stylebox_override("normal", Look.flat(Look.SHADE, 8, 10))
+	_bgm_note.hide()
+	add_child(_bgm_note)
+	_bgm_timer.one_shot = true
+	_bgm_timer.timeout.connect(_bgm_note.hide)
+	add_child(_bgm_timer)
 
 
 func _build_menu() -> void:
@@ -177,11 +188,14 @@ func _build_menu() -> void:
 	_add_number(box, "銃声の音量", 0, 100, 5, Settings.gun_volume,
 			func(v: float) -> void:
 				Settings.gun_volume = v
-				Sfx.own("gun", -4.0))
+				Sfx.sample("gun"))
 	_add_choice(box, "撃破音(選ぶと鳴ります)", Synth.KILLS + ["なし"], Settings.kill_sound, func(index: int) -> void:
 		Settings.kill_sound = index
 		Sfx.change_kill_sound())
-	_add_choice(box, "背景音", Sfx.MUSIC, Settings.music, func(index: int) -> void:
+	_bgm_switch = _add_switch(box, "背景音(BGM)", Settings.bgm, _set_bgm)
+	_add_switch(box, "試合中と撃ち合いの間は、激しい曲に変える", Settings.battle_music,
+			func(on: bool) -> void: Settings.battle_music = on)
+	_add_choice(box, "ふだんの曲", Sfx.MUSIC, Settings.music, func(index: int) -> void:
 		Settings.music = index
 		Sfx.play_music())
 	_add_number(box, "背景音の音量", 0, 100, 5, Settings.music_volume,
@@ -271,13 +285,29 @@ func _take_key(event: InputEvent) -> bool:
 	return true
 
 
-func _add_switch(box: Control, title: String, value: bool, changed: Callable) -> void:
+func _add_switch(box: Control, title: String, value: bool, changed: Callable) -> CheckButton:
 	var button := CheckButton.new()
 	button.text = title
 	button.button_pressed = value
 	button.toggled.connect(changed)
 	button.add_theme_font_size_override("font_size", 18)
 	box.add_child(button)
+	return button
+
+
+func _set_bgm(on: bool) -> void:
+	Settings.bgm = on
+	Sfx.play_music()
+
+
+## 文字の入力欄や、キーの割り当てで使われた分は来ない
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("music") and not event.is_echo():
+		_bgm_switch.button_pressed = not _bgm_switch.button_pressed
+		Settings.save()
+		_bgm_note.text = "BGM オン" if Settings.bgm else "BGM オフ"
+		_bgm_note.show()
+		_bgm_timer.start(1.5)
 
 
 func _add_number(box: Control, title: String, low: float, high: float, step: float,

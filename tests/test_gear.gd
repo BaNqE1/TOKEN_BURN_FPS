@@ -54,10 +54,12 @@ func _test_guns() -> void:
 	player.cmd.fire_pressed = false
 	check("狙撃銃は連打しても1発ずつ", shots == 2, "1.7秒に%d発" % shots)
 	player.cmd.ads = true
-	await seconds(0.5)
+	await seconds(0.45)
+	check("狙撃銃は、構え終わるまで0.6秒かかる", player.ads < 0.8)
+	await seconds(0.25)
 	check("狙撃銃は狙えば散らない", player.ads == 1.0 and gun.spread(player) == 0.0)
 	player.cmd.ads = false
-	await seconds(0.5)
+	await seconds(0.7)
 	check("腰だめでは大きく散る", gun.spread(player) >= 5.0)
 	player.cmd.move = Vector2(0, 1)
 	await seconds(0.5)
@@ -586,6 +588,10 @@ func _test_binds() -> void:
 			twice += int(used.has(code))
 			used[code] = true
 	check("初期設定に重なりがない", twice == 0)
+	Settings.bind_only("grenade", 0, KEY_M)
+	Settings._yield_key("music")
+	check("M をほかで使っていたら、BGMの切り替えは空ける", Settings.binds.music == [0, 0] and Settings.binds.grenade[0] == KEY_M)
+	Settings.reset_binds()
 	# 近接攻撃がなかった頃の設定を引き継ぐ
 	Settings.bind_only("melee", 0, 0)
 	Settings.bind_only("melee", 1, 0)

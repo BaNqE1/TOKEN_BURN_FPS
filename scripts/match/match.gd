@@ -67,6 +67,8 @@ func begin() -> void:
 
 func stop() -> void:
 	phase = Phase.IDLE
+	Sfx.in_match = false
+	Sfx.hot = 0.0
 	Rules.balance(0, 1, 1)
 	_main.player.frozen = false
 
@@ -152,6 +154,7 @@ func _physics_process(delta: float) -> void:
 
 func _set_phase(next: Phase) -> void:
 	phase = next
+	Sfx.in_match = next in [Phase.FREEZE, Phase.LIVE, Phase.OVER]
 	phase_changed.emit(phase)
 
 

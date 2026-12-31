@@ -10,8 +10,11 @@ const NAMES := ["gun", "pistol", "sniper", "silenced", "magnum", "shotgun", "sca
 
 ## 銃声の種類と音量の設定が効く音。消音拳銃は元から小さいので、種類は変えない
 const GUNS := ["gun", "pistol", "sniper", "magnum", "shotgun", "scar", "smg", "luger", "revolver", "dmr", "silenced"]
-const MUSIC := ["なし", "ゆったりした曲", "緊張感のある曲", "風と街の音"]
-const MUSIC_FILES := ["", "res://audio/music/calm.res", "res://audio/music/tense.res", "res://audio/music/wind.res"]
+const MUSIC := ["ゆったりした曲", "緊張感のある曲", "風と街の音"]
+const MUSIC_FILES := ["res://audio/music/calm.res", "res://audio/music/tense.res", "res://audio/music/wind.res"]
+## 戦闘の曲。1つめは試合中ずっと、2つめ(打楽器と旋律)は撃ち合いの間だけ重なる
+const BATTLE_FILES := ["res://audio/music/drive.res", "res://audio/music/clash.res"]
+const HOT_TIME := 7.0  # 最後の銃声から、これだけは撃ち合いが続いているとみなす(秒)
 const MUSIC_BUS := "Music"
 
 var streams := {}
@@ -20,7 +23,15 @@ var log: Array = []  # テスト用: 直近に鳴らした音
 
 var _flat: Array[AudioStreamPlayer] = []
 var _placed: Array[AudioStreamPlayer3D] = []
+var in_match := false  # 試合のラウンド中と、その合間。match.gd が決める
+var hot := 0.0         # 撃ち合いとみなす残り秒数
+var battle := 0.0      # 戦闘の曲へ切り替わった度合い 0..1
+var clash := 0.0       # 打楽器と旋律が重なった度合い 0..1
+
 var _music := AudioStreamPlayer.new()
+var _battle := AudioStreamPlayer.new()
+var _bgm_on := false
+var _layers := AudioStreamSynchronized.new()  # 2つの曲を、ずれずに進める
 var _flat_next := 0
 var _placed_next := 0
 
@@ -35,8 +46,10 @@ func _ready() -> void:
 	AudioServer.set_bus_volume_db(1, -3.0)
 	AudioServer.add_bus()
 	AudioServer.set_bus_name(2, MUSIC_BUS)
-	_music.bus = MUSIC_BUS
-	add_child(_music)
+	_layers.stream_count = BATTLE_FILES.size()
+	for player: AudioStreamPlayer in [_music, _battle]:
+		player.bus = MUSIC_BUS
+		add_child(player)
 	# 全体の音割れ防止
 	var limiter := AudioEffectHardLimiter.new()
 	limiter.ceiling_db = -0.5
@@ -89,7 +102,14 @@ func change_gun_sound() -> void:
 			_build(title)
 		else:
 			tasks.append(WorkerThreadPool.add_task(_build.bind(title)))
-	own("gun", -4.0)
+	sample("gun")
+
+
+## 設定画面での試し聴き。撃ち合いとは数えない
+func sample(title: String) -> void:
+	var before := hot
+	own(title, -4.0)
+	hot = before
 
 
 func wait_tasks() -> void:
@@ -100,8 +120,11 @@ func wait_tasks() -> void:
 
 func _exit_tree() -> void:
 	wait_tasks()
-	_music.stop()
-	_music.stream = null
+	for player: AudioStreamPlayer in [_music, _battle]:
+		player.stop()
+		player.stream = null
+	for i in BATTLE_FILES.size():
+		_layers.set_sync_stream(i, null)
 
 
 func change_kill_sound() -> void:
@@ -117,14 +140,42 @@ func kill(head: bool, streak: int) -> void:
 
 
 func play_music() -> void:
-	var file: String = MUSIC_FILES[Settings.music]
 	_music.stop()
-	if DisplayServer.get_name() == "headless":  # 聞く人がいない
+	_battle.stop()
+	_bgm_on = Settings.bgm and DisplayServer.get_name() != "headless"  # headless では聞く人がいない
+	if not _bgm_on:
 		return
-	if file == "" or not ResourceLoader.exists(file):
-		return
-	_music.stream = load(file)
+	_music.stream = load(MUSIC_FILES[Settings.music])
 	_music.play()
+	for i in BATTLE_FILES.size():
+		_layers.set_sync_stream(i, load(BATTLE_FILES[i]))
+	_battle.stream = _layers
+	_battle.play()
+	_mix(0.0)
+
+
+func _process(delta: float) -> void:
+	_mix(delta)
+
+
+## 静かな曲と戦闘の曲を、場面に合わせて少しずつ入れ替える
+func _mix(delta: float) -> void:
+	hot = maxf(0.0, hot - delta)
+	var fighting := Settings.battle_music and (in_match or hot > 0.0)
+	battle = move_toward(battle, float(fighting), delta / (0.8 if fighting else 3.0))
+	var heavy := fighting and hot > 0.0
+	clash = move_toward(clash, float(heavy), delta / (0.35 if heavy else 2.5))
+	if not _bgm_on:  # 一時停止中は playing が false になるので、別に覚えておく
+		return
+	_music.volume_db = _quiet(1.0 - battle)
+	_music.stream_paused = battle >= 1.0
+	_battle.volume_db = _quiet(battle)
+	_battle.stream_paused = battle <= 0.0
+	_layers.set_sync_stream_volume(1, _quiet(clash))
+
+
+func _quiet(level: float) -> float:
+	return linear_to_db(maxf(sin(level * PI / 2.0), 0.0001))
 
 
 func apply_volume() -> void:
@@ -154,6 +205,8 @@ func own(title: String, db := 0.0, pitch := 0.0) -> void:
 	player.pitch_scale = pitch if pitch > 0.0 else randf_range(0.97, 1.03)
 	player.play()
 	_note(title, 0.0)
+	if title in GUNS:
+		hot = HOT_TIME
 
 
 func at(title: String, where: Vector3, reach: float, db := 0.0) -> AudioStreamPlayer3D:
@@ -167,6 +220,10 @@ func at(title: String, where: Vector3, reach: float, db := 0.0) -> AudioStreamPl
 	player.bus = "Muffled" if behind_wall(where) else "Master"
 	player.play()
 	_note(title, reach)
+	# 聞こえない距離の銃声で曲が変わると、敵がいると分かってしまう
+	var camera := get_viewport().get_camera_3d()
+	if (title in GUNS or title == "burst") and camera and camera.global_position.distance_to(where) < reach:
+		hot = HOT_TIME
 	return player
 
 
