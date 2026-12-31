@@ -35,7 +35,7 @@ func _ready() -> void:
 		main.player.spawn_at(Transform3D(Basis(Vector3.UP, side * PI / 2), Vector3(8 * side, 0.01, 6.5)))
 		began = Net.now())
 	main.get_node("Player").weapon.fired.connect(func(_s: Dictionary) -> void: sent += 1)
-	Net.shot_received.connect(func(_e: PackedVector3Array, _slot: int) -> void: got += 1)
+	Net.shot_received.connect(func(_who: int, _e: PackedVector3Array, _slot: int) -> void: got += 1)
 	Net.opponent_left.connect(func() -> void: left = true)
 	if a[0] == "host":
 		Net.host_ip(int(a[1]))

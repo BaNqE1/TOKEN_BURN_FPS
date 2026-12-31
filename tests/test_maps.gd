@@ -63,6 +63,18 @@ func _check(which: String) -> void:
 	var reach := _flood(arena.spawns[0].origin)
 	var other := _flood(arena.spawns[1].origin)
 	check(which + ": 相手の陣地まで歩ける", _cost(reach, arena.spawns[1].origin) > 0.0)
+	var clear := true
+	for side in 2:
+		for index in arena.spread.size():
+			var spot: Transform3D = arena.spawn_spot(side, index)
+			var at := spot.origin
+			clear = clear and absf(_floor(at.x, 2.4, at.z)) < 0.02 and _cost(reach, at) >= 0.0 \
+					and at.is_equal_approx(arena.spawn_spot(1 - side, index).origin * Vector3(-1, 1, -1))
+			for turn in 8:  # 体の太さの分、周りに何もない
+				var edge := at + Vector3(0.42, 0, 0).rotated(Vector3.UP, turn * PI / 4)
+				for h: float in [0.2, 0.9, 1.7]:
+					clear = clear and not _solid(edge + Vector3.UP * h)
+	check(which + ": 味方5人が並んで立てる", clear)
 	var text := ""
 	var far := 0.0
 	var fair := true

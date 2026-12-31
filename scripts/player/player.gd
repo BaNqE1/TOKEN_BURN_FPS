@@ -17,6 +17,7 @@ const Effects := preload("res://scripts/weapons/effects.gd")
 signal respawn_pressed
 signal used
 signal threw(from: Vector3, velocity: Vector3)
+signal watch_next
 signal was_hurt(damage: float, from: Vector3)
 
 const THROW_TIME := 0.6       # 投げ始めてから銃を構え直すまで
@@ -74,6 +75,7 @@ var health := Rules.max_health()
 var dead := false
 var frozen := false  # ラウンド開始前と、倒れている間。視点だけ動かせる
 var _fall := 0.0
+var watching: Node3D  # 倒れた後に見ている味方。main が決める
 var weapon := Weapon.new()
 
 var _shape := CapsuleShape3D.new()
@@ -325,6 +327,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		third_person = not third_person
 	elif event.is_action_pressed("respawn"):
 		respawn_pressed.emit()
+	if dead and event.is_action_pressed("fire"):
+		watch_next.emit()
 
 
 func _read_input() -> void:
@@ -729,6 +733,12 @@ func _process(delta: float) -> void:
 		var back := head + look * Vector3(0.5, 0.2, 2.6)
 		var hit := _ray(head, back)
 		head = back if hit.is_empty() else hit.position.lerp(head, 0.1)
+	if dead and is_instance_valid(watching):  # 味方の肩越し
+		look = Basis(Vector3.UP, watching.rotation.y) * Basis(Vector3.RIGHT, watching.pose.pitch)
+		head = watching.global_position + Vector3.UP * watching.pose.eye_height
+		var behind := head + look * Vector3(0.45, 0.25, 1.9)
+		var wall := _ray(head, behind)
+		head = behind if wall.is_empty() else wall.position.lerp(head, 0.1)
 	_camera.global_transform = Transform3D(look, head)
 	# 設定は16:9での水平視野角。Godotの縦視野角へ直す
 	var half := tan(deg_to_rad(Settings.fov) * 0.5) * 9.0 / 16.0

@@ -313,33 +313,35 @@ func _notification(what: int) -> void:
 func _process(delta: float) -> void:
 	_play.visible = not _in_lobby()
 	_back.visible = _play.visible
-	_back.text = "試合をやめて待機画面に戻る" if get_parent().remote else "待機画面に戻る"
+	_back.text = "待機画面に戻る" if not get_parent().online() else "全員で待機画面に戻る" if Net.is_host else "試合をやめて部屋を出る"
 	var pose: String = STATE_NAMES[player.state]
 	if player.state == Player.State.GROUND:
 		pose = "ダッシュ" if player.sprinting else ("しゃがみ" if player.crouched else "立ち")
 	_status.text = "%.1f m/s   %s   %s   %d fps" % [player.horizontal_speed(), pose,
 			"射撃可" if player.can_fire() else "射撃不可", Engine.get_frames_per_second()]
-	if Net.opponent != 0:
+	if Net.paired():
 		_status.text += "\nping %.0f ms   欠落 %.0f%%   %s" % [Net.ping_ms, Net.loss * 100.0, Net.route]
 	elif Net.status != "":
 		_status.text += "\n" + Net.status
 	var main := get_parent()
 	var game: Node = main.game
 	var zone: Node3D = main.map.zone if main.map else null
-	_zone.text = zone.describe() if zone and (not main.remote or game.phase == game.Phase.LIVE) else ""
+	_zone.text = zone.describe() if zone and (not main.online() or game.phase == game.Phase.LIVE) else ""
 	_score.text = game.score_text() if game.running() else ""
 	_headline.text = game.headline()
+	if game.phase == game.Phase.LIVE and player.dead and is_instance_valid(player.watching):
+		_headline.text = "観戦中: %s\n%s で切り替え" % [Net.name_of(player.watching.id), Settings.key_name("fire")]
 	_health.text = "体力 %d" % ceili(player.health) if game.running() else ""
 	_health.modulate = Color(1, 0.35, 0.3) if player.health <= 0.35 * Rules.max_health() else Color.WHITE
 	_pain = maxf(0.0, _pain - delta / 0.7)
 	_map_choice.visible = main.can_choose_map() and _play.visible
 	_rule_choice.visible = _map_choice.visible
 	_rule_choice.selected = int(Settings.tough)
-	_map_choice.set_item_disabled(Maps.LIST.keys().find("range"), main.remote != null)
-	_map_choice.set_item_disabled(Maps.LIST.size(), main.remote == null)
-	_map_choice.selected = Maps.LIST.keys().find(main.map_name) if not main.remote else \
+	_map_choice.set_item_disabled(Maps.LIST.keys().find("range"), main.online())
+	_map_choice.set_item_disabled(Maps.LIST.size(), not main.online())
+	_map_choice.selected = Maps.LIST.keys().find(main.map_name) if not main.online() else \
 			Maps.LIST.size() if Settings.shuffle else Maps.LIST.keys().find(Settings.map)
-	_map_note.visible = _map_choice.visible and main.remote and game.running()
+	_map_note.visible = _map_choice.visible and main.online() and game.running()
 	_gear[0].selected = Settings.primary
 	_gear[1].selected = Loadout.sidearm_for(Settings.primary, Settings.sidearm)
 	_gear[1].disabled = Loadout.PRIMARY[Settings.primary].shield
@@ -360,7 +362,7 @@ func _draw_cross() -> void:
 	# 角度1あたりの画素数。照準の開きは実際の拡散と一致する
 	var camera := get_viewport().get_camera_3d()
 	var scale := c.y / tan(deg_to_rad(camera.fov) * 0.5)
-	if _show_hitboxes and get_parent().remote == null:  # 対戦中は使えない
+	if _show_hitboxes and not get_parent().online():  # 対戦中は使えない
 		_draw_hitboxes(c, camera)
 	if player.weapon.data.scope and player.ads > 0.9 and not player.third_person and not player.dead:
 		_draw_scope(c)

@@ -16,8 +16,8 @@ one() {
 for t in test_movement test_weapon test_arena test_arena_02 test_sidearm test_audio test_arona test_maps test_gear; do one $t & done; wait
 echo "== 通信"  # 時間を測るので、他のテストと重ねない
 PYTHONIOENCODING=utf-8 python tests/net_check.py
-# 残りの3つは互いに影響しないので、同時に動かす
+# 残りの4つは互いに影響しないので、同時に動かす
 export PYTHONIOENCODING=utf-8
-a=$(mktemp); b=$(mktemp); c=$(mktemp)
-python tests/match_check.py >"$a" 2>&1 & python tests/gear_check.py >"$b" 2>&1 & python tests/rotate_check.py >"$c" 2>&1 & wait
-echo "== 試合"; cat "$a"; echo "== 装備の通信"; cat "$b"; echo "== マップの変更"; cat "$c"; rm "$a" "$b" "$c"
+a=$(mktemp); b=$(mktemp); c=$(mktemp); d=$(mktemp)
+python tests/match_check.py >"$a" 2>&1 & python tests/gear_check.py >"$b" 2>&1 & python tests/rotate_check.py >"$c" 2>&1 & python tests/team_check.py >"$d" 2>&1 & wait
+echo "== 試合"; cat "$a"; echo "== 装備の通信"; cat "$b"; echo "== マップの変更"; cat "$c"; echo "== チーム戦"; cat "$d"; rm "$a" "$b" "$c" "$d"

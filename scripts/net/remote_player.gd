@@ -1,5 +1,5 @@
 extends "res://scripts/player/dummy.gd"
-## 相手の人形。届いた状態を少しだけ溜め、間をつないで滑らかに動かす。
+## 相手と味方の人形。届いた状態を少しだけ溜め、間をつないで滑らかに動かす。
 
 const Snapshot := preload("res://scripts/net/snapshot.gd")
 const BodySounds := preload("res://scripts/audio/body_sounds.gd")
@@ -10,21 +10,26 @@ const BASE_DELAY := 0.034    # 60Hzで2回分。1つ欠けるか、1回分遅れ
 const INTERVAL := 1.0 / 60.0
 const MAX_DELAY := 0.12
 const MAX_PREDICT := 0.06    # 途切れたとき、速度で先を補う上限
+const START_SKIP := 12
 const TELEPORT := 2.0        # これ以上離れたら、滑らせずに瞬間移動させる
 
 var config: MovementConfig = preload("res://data/movement.tres")
 const Rules := preload("res://scripts/match/rules.gd")
 
-var health := Rules.max_health()          # 撃った側が数える。相手にダメージを与えるのは自分だけなので、ずれない
+var id := 0                  # Net.roster の番号
+var health := Rules.max_health()  # 当たった知らせを全員が同じように引くので、誰の画面でも合う
 var dead := false
-var can_hit := func() -> bool: return true  # main が、撃ち合いの間だけ true にする
-var on_hit := func(_part: String, _damage: float, _killed: bool) -> void: pass
+var playing := false         # このラウンドに参加しているか。途中から来た人は、次のラウンドまで false
+var can_hit := func(_id: int) -> bool: return true  # main が、撃ち合いの間の敵だけ true にする
+var on_hit := func(_id: int, _part: String, _damage: float, _killed: bool) -> void: pass
+var tag := Label3D.new()     # 味方の名前。壁越しにも見える
 var _fall := 0.0
 var _states: Array = []
 var _sounds := BodySounds.new()
 var _effects := Effects.new()
 var _flash := 0.0
 var _gaps: Array[float] = []  # 直近2秒ぶんの「届いた時刻 - 相手が送った時刻」
+var _arrived := 0            # 届いた数
 var _want_behind := 0.0      # 目標の、相手の時計との差
 var _behind := INF           # いま実際に使っている差
 var _settling := 0.0         # 残り秒数。つないだ直後は、最初の1個の遅れを引きずらないよう素早く合わせる
@@ -36,6 +41,15 @@ func _ready() -> void:
 	visible = false
 	add_to_group("targets")
 	add_child(_effects)
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.no_depth_test = true
+	tag.fixed_size = true
+	tag.pixel_size = 0.0011
+	tag.font_size = 38
+	tag.outline_size = 12
+	tag.modulate = Color(0.45, 0.8, 1.0)
+	tag.visible = false
+	add_child(tag)
 	Net.state_received.connect(_on_state)
 	Net.shot_received.connect(_on_shot)
 
@@ -43,30 +57,43 @@ func _ready() -> void:
 func revive() -> void:
 	health = Rules.max_health()
 	dead = false
+	playing = true
 	_fall = 0.0
 
 
 ## 倒したら true
 func take_hit(shot: Dictionary) -> bool:
-	health = maxf(0.0, health - shot.damage)
-	dead = health <= 0.001
-	on_hit.call(shot.part, shot.damage, dead)
+	hurt(shot.damage)
+	on_hit.call(id, shot.part, shot.damage, dead)
 	return dead
 
 
+## killed: 撃った側の画面で倒れていた
+func hurt(damage: float, killed := false) -> void:
+	health = 0.0 if killed else maxf(0.0, health - damage)
+	dead = health <= 0.001
+
+
 func reachable() -> bool:
-	return visible and not dead and can_hit.call()
+	return visible and not dead and can_hit.call(id)
 
 
 func raycast(from: Vector3, dir: Vector3) -> Dictionary:
 	return super(from, dir) if reachable() else {}
 
 
-func _on_state(data: PackedByteArray, at: float) -> void:
+func _on_state(who: int, data: PackedByteArray, at: float) -> void:
+	if who != id:
+		return
 	var state: Snapshot = Snapshot.unpack(data)
 	if state == null or (not _states.is_empty() and state.time <= _states[-1].time):
 		return
 	# 遅く届いたもの(遅いほうから4番目)に間に合うように溜める。たまの1回は速度で補う
+	# 接続した直後は、相手のPCがマップを作る間に溜まった分がまとめて届く。これを通信の遅れに数えない
+	_arrived += 1
+	if _arrived == START_SKIP:
+		_gaps.clear()
+		_settling = 1.0
 	_gaps.append(at - state.time)
 	if _gaps.size() > 120:
 		_gaps.pop_front()
@@ -103,8 +130,8 @@ func _process(delta: float) -> void:
 
 
 ## 相手が撃った。命中の判定は、撃った側の画面で済んでいる
-func _on_shot(ends: PackedVector3Array, kind: int) -> void:
-	if not visible:
+func _on_shot(who: int, ends: PackedVector3Array, kind: int) -> void:
+	if who != id or not visible:
 		return
 	var muzzle := gun.to_global(gun.muzzle)
 	if not gun.quiet:  # 消音拳銃は、光も弾の線も出ない
@@ -133,6 +160,7 @@ func _show(state: Snapshot) -> void:
 	visible = true
 	var turn := Basis(Vector3.UP, state.yaw) * Basis(Vector3.RIGHT, _fall * _fall * PI / 2)  # 倒れたら後ろへ
 	global_transform = Transform3D(turn, state.position + Vector3.UP * 0.17 * _fall)
+	tag.position.y = state.eye_height + 0.62  # 輪より上
 	pose.set_stance(state.eye_height, config)
 	pose.lean = state.lean
 	pose.pitch = state.pitch

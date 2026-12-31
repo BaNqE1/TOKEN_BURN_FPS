@@ -1,10 +1,11 @@
 extends CanvasLayer
 ## 待機画面。部屋を作る・参加する・準備を合わせる。右側にアロナを飾る。
-## 左のアロナが自分、右のアロナが相手。相手がつながるまで、右は影になっている。
+## 左のアロナが自分、右のアロナが敵チーム。敵チームに誰か入るまで、右は影になっている。
 
 signal practice_pressed
 signal settings_pressed
 signal ready_pressed
+signal team_pressed
 signal loadout_changed
 signal map_chosen(which: String)
 signal shuffle_chosen
@@ -24,7 +25,7 @@ var _config: MatchConfig = preload("res://data/match.tres")
 var _root := Control.new()
 var _start := VBoxContainer.new()    # まだつないでいない
 var _waiting := VBoxContainer.new()  # 相手待ち
-var _together := VBoxContainer.new() # 2人そろった
+var _together := VBoxContainer.new() # 2人以上いる
 var _status := Label.new()
 var _join := LineEdit.new()
 var _address := LineEdit.new()
@@ -33,15 +34,16 @@ var _code_box := VBoxContainer.new()
 var _copy: Button
 var _ready_button: Button
 var _practice: Button
-var _versus := Label.new()
-var _ready_state := Label.new()
+var _teams: Array[Label] = [Label.new(), Label.new()]
+var _team_button: Button
+var _share: Button
+var _note := Label.new()
+var waiting_next := false  # 試合の途中で来て、次のラウンドを待っている
 var _names: Array[Label] = [Label.new(), Label.new()]
 var _gear: Array[OptionButton] = []
 var _map := OptionButton.new()
 var _map_note := Label.new()
 var _rule := OptionButton.new()
-var _mine := false
-var _theirs := false
 
 
 func _ready() -> void:
@@ -77,9 +79,9 @@ func _build_panel() -> void:
 	_root.add_child(panel)
 	var box := _column(panel, 10)
 
-	var title := _label("CQB 1v1", 48, BLUE)
+	var title := _label("CQB", 48, BLUE)
 	box.add_child(title)
-	var intro := _label("%d本先取。相手を倒すか、%d秒後に開くエリアを\n累計%d秒踏むとラウンド獲得(2人とも中にいる間は停止)" % [
+	var intro := _label("%d本先取。相手を全滅させるか、%d秒後に開くエリアを\n累計%d秒踏むとラウンド獲得(両チームが中にいる間は停止)" % [
 			_config.win_score, _config.zone_appear_time, _config.zone_hold_time], 17)
 	box.add_child(intro)
 	box.add_child(HSeparator.new())
@@ -141,7 +143,7 @@ func _build_panel() -> void:
 	box.add_child(_waiting)
 	_code_box.add_theme_constant_override("separation", 8)
 	_waiting.add_child(_code_box)
-	_code_box.add_child(_label("このコードを友人に送ってください", 17))
+	_code_box.add_child(_label("このコードを友人に送ってください(%d人まで)" % Net.MAX_PLAYERS, 17))
 	_code.add_theme_font_size_override("font_size", 34)
 	_code.add_theme_color_override("font_color", BLUE)
 	_code_box.add_child(_code)
@@ -151,17 +153,23 @@ func _build_panel() -> void:
 	_code_box.add_child(_copy)
 	_waiting.add_child(_button("やめる", func() -> void: Net.leave()))
 
-	# ---- 2人そろった
+	# ---- 2人以上いる
 	_together.add_theme_constant_override("separation", 12)
 	box.add_child(_together)
-	_versus.add_theme_font_size_override("font_size", 24)
-	_versus.clip_text = true
-	_together.add_child(_versus)
-	_ready_state.add_theme_font_size_override("font_size", 18)
-	_together.add_child(_ready_state)
+	var lists := _row([_teams[0], _teams[1]])
+	for label in _teams:
+		label.add_theme_font_size_override("font_size", 17)
+		label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		label.size_flags_vertical = Control.SIZE_FILL
+		label.clip_text = true
+	_together.add_child(lists)
+	_note.add_theme_font_size_override("font_size", 15)
+	_together.add_child(_note)
 	_ready_button = _button("準備OK", func() -> void: ready_pressed.emit(), true)
 	_together.add_child(_ready_button)
-	_together.add_child(_button("部屋を出る", func() -> void: Net.leave()))
+	_team_button = _button("チームを替える", func() -> void: team_pressed.emit())
+	_share = _button("コードをコピー", func() -> void: DisplayServer.clipboard_set(_code.text))
+	_together.add_child(_row([_team_button, _share, _button("部屋を出る", func() -> void: Net.leave())]))
 
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.add_theme_font_size_override("font_size", 18)
@@ -175,15 +183,20 @@ func _build_panel() -> void:
 			_button("終了", func() -> void: get_tree().quit())]))
 
 
-## 準備の状態。main.gd が決める
-func set_ready(mine: bool, theirs: bool) -> void:
-	_mine = mine
-	_theirs = theirs
-	refresh()
+## チームの一覧。準備ができた人には印を付ける
+func _team_text(team: int) -> String:
+	var lines := ["チーム%s" % ["A", "B"][team]]
+	for id: int in Net.members(team):
+		lines.append("%s %s%s" % ["✓" if Net.roster[id].ready else "・", Net.name_of(id), "(自分)" if id == Net.my_id() else ""])
+	return "\n".join(lines)
 
 
 func refresh() -> void:
-	var paired := Net.opponent != 0
+	if not is_node_ready():
+		return
+	var paired := Net.paired()
+	var me: Dictionary = Net.roster.get(Net.my_id(), {"ready": false, "team": 0})
+	var ready: bool = paired and me.ready
 	var busy := Net.active()
 	if not Net.is_host:
 		_code.text = ""
@@ -195,7 +208,8 @@ func refresh() -> void:
 	_code_box.visible = _code.text != ""
 	if _start.visible:
 		_copy.text = "コードをコピー"
-	_versus.text = "%s  vs  %s" % [Net.my_name(), Net.opponent_name()]
+	for team in 2:
+		_teams[team].text = _team_text(team)
 	_gear[0].selected = Settings.primary
 	var sidearm := Loadout.sidearm_for(Settings.primary, Settings.sidearm)
 	_gear[1].selected = sidearm
@@ -210,14 +224,19 @@ func refresh() -> void:
 		_map.selected = Maps.playable().size()
 	_map_note.text = ("%d枚を順不同で。同じマップは続かない" % Maps.playable().size() if shuffle else Maps.LIST[which][2] if Maps.LIST.has(which) else "") + ("\nマップとルールは部屋を作った人が選びます" if _map.disabled else "")
 	stage.show_loadout(Loadout.PRIMARY[Settings.primary], Loadout.SIDEARM[sidearm])
-	_ready_state.text = "自分: %s\n相手: %s" % ["準備OK" if _mine else "まだ", "準備OK" if _theirs else "まだ"]
-	_ready_button.disabled = _mine
-	_ready_button.text = "相手の準備を待っています" if _mine else "準備OK"
+	var enemies: Array = Net.members(1 - me.team) if paired else []
+	_ready_button.disabled = ready or waiting_next
+	_ready_button.text = "次のラウンドから入ります" if waiting_next else "全員の準備を待っています" if ready else "準備OK"
+	_team_button.disabled = waiting_next or Net.members(1 - me.team).size() >= Net.TEAM_SIZE
+	_share.visible = _code.text != ""
+	_note.text = "試合が進行中です" if waiting_next else "両方のチームに1人以上必要です" if enemies.is_empty() else "全員が準備OKを押すと始まります(%d対%d)" % [
+			Net.members(0).size(), Net.members(1).size()]
 	_status.text = "" if paired else Net.status
 	_status.visible = _status.text != ""
-	_names[0].text = Net.my_name() + ("\n準備OK" if _mine else "")
-	_names[1].text = Net.opponent_name() + ("\n準備OK" if _theirs else "") if paired else "相手を待っています" if busy else ""
-	stage.show_opponent(paired)
+	_names[0].text = (Net.name_of(Net.my_id()) if paired else "自分" if Net.my_name() == "" else Net.my_name()) + ("\n準備OK" if ready else "")
+	_names[1].text = "" if not busy else "相手を待っています" if enemies.is_empty() else Net.name_of(enemies[0]) + (" ほか%d人" % (enemies.size() - 1) if enemies.size() > 1 else "") \
+			+ ("\n準備OK" if enemies.all(func(id: int) -> bool: return Net.roster[id].ready) else "")
+	stage.show_opponent(not enemies.is_empty())
 
 
 func _process(_delta: float) -> void:

@@ -1,7 +1,7 @@
 extends Node
-## 対戦の進行。ラウンド、得点、時計、制圧の勝敗はホストが決め、参加側は届いた結果に従う。
-## 命中は撃った側の画面で決まる。撃った側が相手の残り体力を数え、倒したらホストへ知らせる。
-## 番号は 0=ホスト 1=参加側。
+## 対戦の進行。ラウンド、得点、時計、制圧、全滅の判定はホストが決め、参加側は届いた結果に従う。
+## 命中は撃った側の画面で決まり、全員に知らせる。全員が同じ知らせで体力を引くので、何人で撃っても合う。
+## 得点や勝者の番号は、チームの番号(0 / 1)。
 
 const Rules := preload("res://scripts/match/rules.gd")
 const Maps := preload("res://scripts/map/maps.gd")
@@ -25,8 +25,7 @@ var last_reason := ""
 
 var _main: Node
 var _wait := 0.0
-var _kills := [false, false]  # このラウンドで、その人が相手を倒したか
-var _decide := 0.0            # 0より大きい間は、相打ちの知らせを待っている
+var _decide := 0.0            # 0より大きい間は、片方が全滅し、相打ちの知らせを待っている
 var _tick := 0
 
 
@@ -36,7 +35,7 @@ func setup(main: Node) -> void:
 
 
 func me() -> int:
-	return 0 if Net.is_host else 1
+	return Net.my_team()
 
 
 func running() -> bool:
@@ -46,6 +45,11 @@ func running() -> bool:
 ## 弾が当たるのは、撃ち合いの間だけ
 func hittable() -> bool:
 	return phase == Phase.LIVE
+
+
+## 味方には当たらない
+func hittable_enemy(id: int) -> bool:
+	return hittable() and Net.team_of(id) != Net.my_team()
 
 
 func begin() -> void:
@@ -91,17 +95,6 @@ func _end_round(winner: int, reason: String) -> void:
 	_apply_end(winner, reason)
 
 
-## 倒した知らせ。相手も同時に倒していないか、通信の往復ぶんだけ待って決める
-func _record_kill(who: int) -> void:
-	if phase not in [Phase.FREEZE, Phase.LIVE] or _kills[who]:
-		return
-	_kills[who] = true
-	if _kills[0] and _kills[1]:
-		_end_round(-1, "both")
-	elif _decide <= 0.0:
-		_decide = clampf(Net.ping_ms / 1000.0 + 0.08, 0.1, 0.4)
-
-
 func _host_tick(delta: float) -> void:
 	if phase == Phase.OVER:
 		_wait -= delta
@@ -109,14 +102,20 @@ func _host_tick(delta: float) -> void:
 			_start_round(config.freeze_time)
 	if phase != Phase.LIVE:
 		return
-	if _decide > 0.0:
+	var left := [_main.living(0), _main.living(1)]
+	if left[0] == 0 and left[1] == 0:
+		_end_round(-1, "both")
+		return
+	if left[0] == 0 or left[1] == 0:  # 相手も同時に倒していないか、通信の往復ぶんだけ待って決める
+		if _decide <= 0.0:
+			_decide = clampf(Net.ping_ms / 1000.0 + 0.08, 0.1, 0.4)
 		_decide -= delta
 		if _decide <= 0.0:
-			_end_round(0 if _kills[0] else 1, "kill")
+			_end_round(0 if left[1] == 0 else 1, "kill")
 		return
 	var zone: Node3D = _main.map.zone
 	if zone:
-		zone.tick(delta, [_main.player.global_position, _main.remote.global_position])
+		zone.tick(delta, [_main.places(0), _main.places(1)])
 		_tick += 1
 		if zone.winner >= 0:
 			_end_round(zone.winner, "zone")
@@ -157,14 +156,15 @@ func _apply_start(id: int, freeze: float, which: String, tough: bool) -> void:
 	if which != _main.map_name:
 		_main.show_map(which)
 	_wait = freeze
-	_kills = [false, false]
 	_decide = 0.0
 	time_left = config.round_time
 	# 1ラウンドごとに陣地を入れ替える
 	var side := (me() + round_id + 1) % 2
-	_main.player.spawn_at(_main.map.spawns[side])
+	var order: int = maxi(0, Net.members(me()).find(Net.my_id()))
+	_main.player.spawn_at(_main.map.spawn_spot(side, order))
 	_main.player.frozen = true
-	_main.remote.revive()
+	for each: Node in _main.remotes.values():
+		each.revive()
 	_main.grenades.clear()
 	_main.map.reset_doors()
 	if _main.map.zone:
@@ -185,49 +185,43 @@ func _apply_end(winner: int, reason: String) -> void:
 		Sfx.own("zone_done", -8.0)
 
 
-## 自分の弾が相手に当たった
-func report_hit(part: String, damage: float, killed: bool) -> void:
-	Net.send_event("hit", [round_id, part, damage, killed])
-	if killed and Net.is_host:
-		_record_kill(0)
+## 自分の弾かグレネードが敵に当たった
+func report_hit(victim: int, part: String, damage: float, killed: bool) -> void:
+	Net.send_event("hit", [round_id, victim, part, damage, killed])
 
 
-## 自分のグレネードを自分で受けた。倒れたら、相手が倒したのと同じ扱いになる
+## 自分のグレネードを自分で受けた
 func report_self(damage: float, killed: bool, from: Vector3) -> void:
 	_main.player.hurt(damage, killed, from)
-	if not running():
-		if killed:  # 練習中
-			_main.get_tree().create_timer(1.5).timeout.connect(_main.restart_practice)
-		return
-	Net.send_event("self", [round_id, damage, killed])
-	if killed and Net.is_host:
-		_record_kill(1)
+	if running():
+		report_hit(Net.my_id(), "grenade", damage, killed)
+	elif killed:  # 練習中
+		_main.get_tree().create_timer(1.5).timeout.connect(_main.restart_practice)
 
 
-func _on_event(title: String, d: Array) -> void:
-	if phase == Phase.IDLE:
+func _on_event(title: String, d: Array, who: int) -> void:
+	if phase == Phase.IDLE and title != "start":
 		return
 	match title:
-		"hit":  # 相手の弾が自分に当たった。[ラウンド, 部位, ダメージ, 倒したか]
-			if not _fits(d, [TYPE_INT, TYPE_STRING, TYPE_FLOAT, TYPE_BOOL]) or d[0] != round_id \
-					or not phase in [Phase.FREEZE, Phase.LIVE] or not is_finite(d[2]):
+		"hit":  # who の弾が当たった。自分のグレネードなら victim は who。[ラウンド, 当たった人, 部位, ダメージ, 倒したか]
+			if not _fits(d, [TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_FLOAT, TYPE_BOOL]) or d[0] != round_id \
+					or not phase in [Phase.FREEZE, Phase.LIVE] or not is_finite(d[3]):
 				return
-			_main.player.hurt(clampf(d[2], 0.0, Rules.max_health()), d[3], _main.remote.global_position)
-			if d[3] and Net.is_host:
-				_record_kill(1)
-		"self":  # 相手が自分のグレネードでダメージを受けた
-			if not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]) or d[0] != round_id or not is_finite(d[1]) \
-					or not phase in [Phase.FREEZE, Phase.LIVE]:
+			var victim: int = d[1]
+			if victim != who and Net.team_of(victim) == Net.team_of(who):
 				return
-			_main.remote.health = maxf(0.0, _main.remote.health - clampf(d[1], 0.0, Rules.max_health()))
-			if d[2]:
-				_main.remote.dead = true
-				if Net.is_host:
-					_record_kill(0)
+			var damage := clampf(d[3], 0.0, Rules.max_health())
+			if victim == Net.my_id():
+				var player: Node = _main.player
+				player.hurt(damage, d[4] or player.health - damage <= 0.001, _main.remotes[who].global_position)
+			elif _main.remotes.has(victim) and not _main.remotes[victim].dead:
+				_main.remotes[victim].hurt(damage, d[4])
 		"start":  # [ラウンド, 動けるまでの秒, 得点, 得点, マップ, 体力300か]
 			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_BOOL]) or not is_finite(d[1]) \
 					or not d[4] in Maps.playable():
 				return
+			if phase == Phase.IDLE:  # 試合の途中から入った
+				_main.enter_match()
 			score = [d[2], d[3]]
 			# 届くまでにかかった時間を引き、両者が同時に動き出すようにする
 			_apply_start(d[0], maxf(0.0, d[1] - Net.one_way()), d[4], d[5])
@@ -240,7 +234,7 @@ func _on_event(title: String, d: Array) -> void:
 			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT, TYPE_INT]) \
 					or d[0] != round_id or phase != Phase.LIVE or not _main.map.zone:
 				return
-			_main.map.zone.follow(d[1], [d[3], d[2]], [d[5], d[4]])  # 自分、相手の順に入れ替える
+			_main.map.zone.follow(d[1], [d[2], d[3]], [d[4], d[5]])
 		"again":
 			if Net.is_host and phase == Phase.DONE:
 				begin()
@@ -258,20 +252,25 @@ static func _fits(data: Array, types: Array) -> bool:
 # ---- 画面に出す文 ----
 
 func score_text() -> String:
-	return "自分 %d  -  %d 相手      %d:%02d" % [score[me()], score[1 - me()], ceili(time_left) / 60, ceili(time_left) % 60]
+	var clock := "%d:%02d" % [ceili(time_left) / 60, ceili(time_left) % 60]
+	if _main.duel():
+		return "自分 %d  -  %d 相手      %s" % [score[me()], score[1 - me()], clock]
+	return "味方 %d  -  %d 敵      %s      残り %d 対 %d" % [score[me()], score[1 - me()], clock,
+			_main.living(me()), _main.living(1 - me())]
 
 
 func headline() -> String:
 	match phase:
 		Phase.FREEZE:
 			if round_id == 0:
-				return "相手を待っています"
+				return "まもなく始まります"
 			var need: int = config.win_score - 1
 			var point: String = "\nマッチポイント" if maxi(score[0], score[1]) == need else ""
 			return "ラウンド %d   %s%s" % [round_id, Maps.LIST[_main.map_name][0], point]
 		Phase.OVER:
 			var result: String = "引き分け" if last_winner < 0 else ("ラウンド獲得" if last_winner == me() else "ラウンド失点")
-			return "%s\n%s" % [result, last_reason]
+			var why := "全滅" if last_reason == REASONS.kill and not _main.duel() else last_reason
+			return "%s\n%s" % [result, why]
 		Phase.DONE:
 			return "%s\n%d - %d\n%s でもう一度   Esc から待機画面へ" % ["勝利!" if last_winner == me() else "敗北", score[me()], score[1 - me()], Settings.key_name("respawn")]
 	return ""

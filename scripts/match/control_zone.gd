@@ -1,9 +1,9 @@
 extends Node3D
-## 制圧エリア。踏んだ時間は人ごとに貯まり、離れても消えない。
-## 2人が同じエリアの中にいる間は、どちらも進まない。
+## 制圧エリア。踏んだ時間はチームごとに貯まり、離れても消えない。何人で踏んでも速さは同じ。
+## 両チームが同じエリアの中にいる間は、そのエリアでは進まない。
 ##
 ## エリアは1つのマップに複数置ける。
-##   rotate_every = 0 : すべて同時に開く。別々のエリアを踏めば、2人とも進む
+##   rotate_every = 0 : すべて同時に開く。別々のエリアを踏めば、両チームとも進む
 ##   rotate_every > 0 : 1か所だけが開き、この秒数ごとに順番に移る(CODのハードポイント)
 
 signal captured(who: int)
@@ -16,8 +16,10 @@ var sites: Array[Vector3] = [Vector3.ZERO]  ## 各エリアの中心(床の高�
 var names: Array[String] = ["中央"]
 var rotate_every := 0.0
 var time := 0.0
-var progress := [0.0, 0.0]  # 0=自分 1=相手
-var where := [-1, -1]       # いま踏んでいるエリアの番号。外なら -1
+var progress := [0.0, 0.0]  # チームごと。1人の練習では0が自分
+var where := [0, 0]         # チームごとに、いま踏んでいるエリア。i番目を踏んでいれば 1 << i の桁が立つ
+var mine := 0               # 自分のチーム。表示だけに使う
+var duel := true            # 1対1か。表示だけに使う
 var winner := -1
 
 var _plates: Array[Node3D] = []
@@ -73,7 +75,7 @@ func _plate(root: Node3D, paint: Array[StandardMaterial3D], size: Vector3, at: V
 func restart() -> void:
 	time = 0.0
 	progress = [0.0, 0.0]
-	where = [-1, -1]
+	where = [0, 0]
 	winner = -1
 	visible = false
 	_last_active = -1
@@ -105,10 +107,10 @@ func contains(at: Vector3) -> bool:
 
 
 func contested() -> bool:
-	return where[0] >= 0 and where[0] == where[1]
+	return where[0] & where[1] != 0
 
 
-## spots: 自分、相手の順の足元の位置。1人なら1つだけ
+## spots: チームごとの足元の位置の一覧。1人だけのチームは、一覧にせず位置だけでもよい
 func tick(delta: float, spots: Array) -> void:
 	if winner >= 0:
 		return
@@ -117,20 +119,24 @@ func tick(delta: float, spots: Array) -> void:
 	if not open():
 		return
 	for i in 2:
-		where[i] = site_at(spots[i]) if i < spots.size() else -1
-	if not contested():
-		for who in 2:
-			if where[who] < 0:
-				continue
-			var before: float = progress[who]
-			progress[who] += delta
-			if floorf(before) != floorf(progress[who]) and progress[who] < config.zone_hold_time:
-				Sfx.own("zone_tick", -8.0)  # 1秒ごと。相手が踏んでいるときも鳴る
-		# 別々のエリアで同時に貯まりきったら、多いほう。まったく同じなら差がつくまで続ける
-		if maxf(progress[0], progress[1]) >= config.zone_hold_time and progress[0] != progress[1]:
-			winner = 0 if progress[0] > progress[1] else 1
-			Sfx.own("zone_done", -4.0)
-			captured.emit(winner)
+		where[i] = 0
+		if i < spots.size():
+			for at: Vector3 in (spots[i] if spots[i] is Array else [spots[i]]):
+				var site := site_at(at)
+				if site >= 0:
+					where[i] |= 1 << site
+	for who in 2:
+		if where[who] & ~where[1 - who] == 0:  # 踏んでいないか、踏んでいる全部に相手チームもいる
+			continue
+		var before: float = progress[who]
+		progress[who] += delta
+		if floorf(before) != floorf(progress[who]) and progress[who] < config.zone_hold_time:
+			Sfx.own("zone_tick", -8.0)  # 1秒ごと。相手が踏んでいるときも鳴る
+	# 別々のエリアで同時に貯まりきったら、多いほう。まったく同じなら差がつくまで続ける
+	if maxf(progress[0], progress[1]) >= config.zone_hold_time and progress[0] != progress[1]:
+		winner = 0 if progress[0] > progress[1] else 1
+		Sfx.own("zone_done", -4.0)
+		captured.emit(winner)
 	_paint()
 
 
@@ -148,11 +154,12 @@ func _announce() -> void:
 func _paint() -> void:
 	for i in sites.size():
 		var color := Color.WHITE
-		if where[0] == i and where[1] == i:
+		var bit := 1 << i
+		if where[0] & where[1] & bit:
 			color = Color(1, 0.85, 0.2)
-		elif where[0] == i:
+		elif where[mine] & bit:
 			color = Color(0.3, 0.65, 1)
-		elif where[1] == i:
+		elif where[1 - mine] & bit:
 			color = Color(1, 0.3, 0.25)
 		for material: StandardMaterial3D in _materials[i]:
 			material.albedo_color = Color(color, material.albedo_color.a)
@@ -174,16 +181,16 @@ func follow(now_time: float, now_progress: Array, now_where: Array) -> void:
 
 func describe() -> String:
 	if winner >= 0:
-		return "制圧!" if winner == 0 else "制圧された"
+		return "制圧!" if winner == mine else "制圧された"
 	if not open():
 		return "%sまで %d秒" % ["エリア開放" if sites.size() > 1 else "中央エリア", ceili(config.zone_appear_time - time)]
 	var title := "中央エリア" if sites.size() == 1 else "エリア%dか所" % sites.size()
 	if active() >= 0:
 		var left := rotate_every - fmod(time - config.zone_appear_time, rotate_every)
 		title = "エリア: %s(%d秒後に%sへ)" % [names[active()], ceili(left), names[(active() + 1) % sites.size()]]
-	var text := "%s  自分 %.1f / %.0f" % [title, progress[0], config.zone_hold_time]
-	if progress[1] > 0.0:
-		text += "   相手 %.1f" % progress[1]
+	var text := "%s  %s %.1f / %.0f" % [title, "自分" if duel else "味方", progress[mine], config.zone_hold_time]
+	if progress[1 - mine] > 0.0:
+		text += "   %s %.1f" % ["相手" if duel else "敵", progress[1 - mine]]
 	if contested():
-		text += "   2人とも中にいるので停止中"
+		text += "   %s中にいるので停止中" % ("2人とも" if duel else "両チームが")
 	return text

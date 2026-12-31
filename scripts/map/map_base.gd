@@ -20,10 +20,18 @@ const STEP_HEIGHT := 0.4  # ジャンプ(0.5m)だけで登れる
 
 var title := ""
 var target_body := Target.Body.DUMMY  # 練習の的の見た目と当たり判定
-var spawns: Array[Transform3D] = []  # 0=ホスト(1人のときの自分) 1=相手
+var spawns: Array[Transform3D] = []  # 陣地の中心。0=西 1=東
+var spread: Array[float] = [0.0, 1.3, -1.3, 2.6, -2.6]  # チームの何人目が、中心から右へ何mの所に立つか
 var zone: ControlZone                # なければ null
 var doors: Array[Door] = []
 var uses: Array[Dictionary] = []     # 触れるもの: {at: 位置の一覧, doors: 動かすドア, name: 名前}
+
+
+## side の陣地で、チームの index 人目が立つ所
+func spawn_spot(side: int, index := 0) -> Transform3D:
+	var at := spawns[side]
+	at.origin += at.basis.x * spread[index % spread.size()]
+	return at
 
 
 ## 1人で練習するときだけ置く的

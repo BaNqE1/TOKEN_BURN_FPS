@@ -54,7 +54,7 @@ func _ready() -> void:
 ## 片方だけの準備では始まらない。ホストが遅れて準備すると始まる
 func _ready_late() -> void:
 	await get_tree().create_timer(0.7).timeout
-	line(["wait", main.lobby.visible, game.running(), main._ready_flags[1]])
+	line(["wait", main.lobby.visible, game.running(), Net.roster[main.remote.id].ready])
 	main._say_ready()
 
 

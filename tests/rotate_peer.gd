@@ -30,7 +30,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.get_node("Player").local_input = false
 	add_child(main)
-	Net.shot_received.connect(func(ends: PackedVector3Array, kind: int) -> void: line(["shot", ends.size(), kind]))
+	Net.shot_received.connect(func(_who: int, ends: PackedVector3Array, kind: int) -> void: line(["shot", ends.size(), kind]))
 	main.game.phase_changed.connect(_on_phase)
 	if host:
 		Net.host_ip(int(a[1]))

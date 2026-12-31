@@ -10,7 +10,7 @@ signal hit(shot: Dictionary)
 
 var data: GrenadeData = preload("res://data/weapons/grenade.tres")
 var _main: Node
-var _theirs: Array[Grenade] = []
+var _theirs := {}  # 投げた人の番号 -> 飛んでいるもの(古い順)
 
 
 func setup(main: Node) -> void:
@@ -47,7 +47,7 @@ func _explode(at: Vector3) -> void:
 			each.queue_free()
 	show_burst(at)
 	Net.send_event("burst", [_main.game.round_id, at])
-	if _main.remote and not _main.game.hittable():
+	if _main.online() and not _main.game.hittable():
 		return
 	var space := get_world_3d().direct_space_state
 	for target: Dummy in get_tree().get_nodes_in_group("targets"):
@@ -90,17 +90,18 @@ static func blast(space: PhysicsDirectSpaceState3D, at: Vector3, parts: Array, p
 	return data.damage * fade * lerpf(0.3, 1.0, open / float(parts.size()))
 
 
-func _on_event(title: String, d: Array) -> void:
-	if not _main.remote:
+func _on_event(title: String, d: Array, who: int) -> void:
+	if not _main.online():
 		return
+	var flying: Array = _theirs.get_or_add(who, [])
 	if title == "grenade" and d.size() == 3 and d[0] is int and d[1] is Vector3 and d[2] is Vector3 \
-			and d[0] == _main.game.round_id and d[1].is_finite() and d[2].is_finite() and _theirs.size() < 8:
-		_theirs.append(_launch(d[1], d[2], false))
+			and d[0] == _main.game.round_id and d[1].is_finite() and d[2].is_finite() and flying.size() < 8:
+		flying.append(_launch(d[1], d[2], false))
 		Sfx.at("throw", d[1], 12.0)
 	elif title == "burst" and d.size() == 2 and d[0] is int and d[1] is Vector3 and d[1].is_finite() \
 			and d[0] == _main.game.round_id:
-		if not _theirs.is_empty():
-			var first: Variant = _theirs.pop_front()
+		if not flying.is_empty():
+			var first: Variant = flying.pop_front()
 			if is_instance_valid(first):
 				first.queue_free()
 		show_burst(d[1])
