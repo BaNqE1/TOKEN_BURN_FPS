@@ -137,14 +137,18 @@ func _test_new_guns() -> void:
 	check("SMGは最も連射が速く、ARより反動が小さい", Loadout.PRIMARY.all(func(d): return d.shield or d.rounds_per_minute <= gun.data.rounds_per_minute)
 			and _climb(gun.data) < _climb(Loadout.PRIMARY[0]) * 0.6, "1秒の跳ね %.1f / AR %.1f" % [_climb(gun.data), _climb(Loadout.PRIMARY[0])])
 	await pick(1)
-	check("リボルバーは60ダメージ、6発、胸に2発", gun.data.model == Models.AKO and gun.ammo == 6 and gun.data.chest_damage == 60.0)
+	check("ルガーは8発入り", gun.data.model == Models.AKO and gun.ammo == 8)
+	for each: Resource in Loadout.SIDEARM:
+		var far := ceili(100.0 / each.final_damage("chest", 40.0, 1.0))
+		check("40m先の胸: %s は%d発" % [each.display_name, far], far == 3 if each == gun.data else far >= 3)
+	check("ルガーは近くでも3発", ceili(100.0 / gun.data.final_damage("chest", 3.0, 1.0)) == 3)
 	shots = 0
 	await seconds(0.5)
-	for i in 240:
+	for i in 120:
 		player.cmd.fire_pressed = i % 4 == 0
 		await ticks(1)
 	player.cmd.fire_pressed = false
-	check("リボルバーは2秒に4発まで", shots in [3, 4], "2秒に%d発" % shots)
+	check("ルガーは1秒に4〜5発", shots in [4, 5], "%d発" % shots)
 	check("見た目、音、届く距離の数がそろっている", Models.MODELS.size() == Models.SOUNDS.size() and Models.MODELS.size() == Models.REACH.size())
 	for data: Resource in Loadout.PRIMARY + Loadout.SIDEARM:
 		check("鳴らす音がある: " + data.display_name, Sfx.streams.has(Models.SOUNDS[data.model]))

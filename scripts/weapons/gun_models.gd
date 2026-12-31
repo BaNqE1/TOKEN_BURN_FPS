@@ -9,8 +9,8 @@ const MODELS := [preload("res://scripts/weapons/ar_model.gd"), preload("res://sc
 	preload("res://scripts/weapons/rio_model.gd"), preload("res://scripts/weapons/tsurugi_model.gd"),
 	preload("res://scripts/weapons/scar_model.gd"), preload("res://scripts/weapons/ako_model.gd"),
 	preload("res://scripts/weapons/kisaki_model.gd")]  # 盾は体の側(dummy.gd / player.gd)で出す
-const SOUNDS := ["gun", "pistol", "sniper", "silenced", "draw", "pistol", "magnum", "shotgun", "scar", "revolver", "smg"]
-const REACH := [80.0, 60.0, 100.0, 11.0, 5.0, 60.0, 75.0, 90.0, 90.0, 75.0, 60.0]  # 発砲音が届く距離(m)
+const SOUNDS := ["gun", "pistol", "sniper", "silenced", "draw", "pistol", "magnum", "shotgun", "scar", "luger", "smg"]
+const REACH := [80.0, 60.0, 100.0, 11.0, 5.0, 60.0, 75.0, 90.0, 90.0, 60.0, 60.0]  # 発砲音が届く距離(m)
 const LONG := [AR, SNIPER, TSURUGI, SCAR, KISAKI]  # 両手を前後に離して構える銃
 
 

@@ -1,5 +1,5 @@
 extends "res://scripts/weapons/pistol_model.gd"
-## リボルバー: 天雨アコの武器。照星のてっぺんの青い点を相手に合わせる。
+## ルガー: 天雨アコの武器。照星のてっぺんの青い点を相手に合わせる。
 
 
 func _init() -> void:

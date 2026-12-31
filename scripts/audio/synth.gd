@@ -348,18 +348,19 @@ func smg() -> AudioStreamWAV:
 	return _finish(out, 0.85, 1.0)
 
 
-## リボルバー: 大口径の拳銃よりさらに太く、響きも長い。機械の往復の音はない
-func revolver() -> AudioStreamWAV:
-	var out := _blank(0.7)
-	for i in 28:
-		out[i] += 3.2 * (1.0 - i / 14.0)
-	_band(out, 0.0, 1.3, 140.0, 1600.0, 11000.0)
-	_band(out, 0.0003, 1.8, 44.0, 230.0, 2300.0)
-	_band(out, 0.001, 1.8, 24.0, 48.0, 270.0)
+## ルガー: 拳銃より芯のある、短く締まった破裂
+func luger() -> AudioStreamWAV:
+	var out := _blank(0.45)
+	for i in 20:
+		out[i] += 2.7 * (1.0 - i / 10.0)
+	_band(out, 0.0, 1.1, 190.0, 1700.0, 10000.0)
+	_band(out, 0.0003, 1.8, 66.0, 380.0, 2600.0)
+	_band(out, 0.001, 1.2, 38.0, 75.0, 380.0)
+	_band(out, 0.032, 0.16, 130.0, 1200.0, 5000.0)  # 上の部品の往復
 	for i in out.size():
-		out[i] = tanh(out[i] * 0.95) * (1.0 + 0.9 * exp(-250.0 * i / RATE))
-	_reflect(out, [[0.013, 0.32], [0.029, 0.24], [0.055, 0.16], [0.09, 0.08]])
-	return _finish(out, 0.92, 1.0)
+		out[i] = tanh(out[i] * 0.92) * (1.0 + 0.8 * exp(-300.0 * i / RATE))
+	_reflect(out, [[0.011, 0.24], [0.025, 0.16], [0.046, 0.08]])
+	return _finish(out, 0.88, 1.0)
 
 
 ## 大口径の拳銃: 拳銃より低く、胸に響く破裂

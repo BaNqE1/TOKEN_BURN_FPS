@@ -7,9 +7,9 @@ const PRIMARY := [preload("res://data/weapons/ar.tres"), preload("res://data/wea
 	preload("res://data/weapons/scar.tres"), preload("res://data/weapons/smg.tres")]
 const SIDEARM := [preload("res://data/weapons/pistol.tres"), preload("res://data/weapons/silenced.tres"),
 	preload("res://data/weapons/hoshino.tres"), preload("res://data/weapons/rio.tres"),
-	preload("res://data/weapons/revolver.tres")]
+	preload("res://data/weapons/luger.tres")]
 const PRIMARY_NAMES := ["AR(シロコ)", "スナイパー(アル)", "盾(ホシノ)", "ショットガン(ツルギ)", "SCAR(ヨシミ)", "SMG(キサキ)"]
-const SIDEARM_NAMES := ["拳銃(操祈)", "消音拳銃(HK-P30)", "拳銃(ホシノ)", "大口径拳銃(リオ)", "リボルバー(アコ)"]
+const SIDEARM_NAMES := ["拳銃(操祈)", "消音拳銃(HK-P30)", "拳銃(ホシノ)", "大口径拳銃(リオ)", "ルガー(アコ)"]
 const SHIELD_SIDEARM := 2  # 盾と組になる、ホシノの拳銃
 
 
