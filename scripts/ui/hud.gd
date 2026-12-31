@@ -1,0 +1,271 @@
+extends CanvasLayer
+## 照準、動作の表示、Escで開く設定。
+
+const Target := preload("res://scripts/map/target.gd")
+const Player := preload("res://scripts/player/player.gd")
+const STATE_NAMES := ["地上", "空中", "スライディング", "乗り越え"]
+const HELP := "WASD 移動   Shift ダッシュ   Ctrl/C しゃがみ(ダッシュ中はスライディング)   Space ジャンプ・乗り越え\n左クリック 射撃   右クリック ADS   R リロード   1/2・ホイール 持ち替え   Q/E リーン\nV 三人称   H 当たり判定の表示   T 最初の位置へ   Esc 設定"
+
+@export var player: Player
+
+var _status := Label.new()
+var _play := Control.new()   # 遊んでいる間だけ出すもの
+var _cross := Control.new()
+var _ammo := Label.new()
+var _hit := Label.new()
+var _mark := 0.0
+var _killed := false
+var _hit_time := 0.0
+var _show_hitboxes := false
+var _zone := Label.new()
+var _score := Label.new()
+var _headline := Label.new()
+var _health := Label.new()
+var _pain := 0.0           # 撃たれた直後の赤み
+var _pain_from := Vector3.ZERO
+const MAP_NAMES := {"arena": "本番マップ(40×28m)", "small": "小さいマップ(24×16m)", "range": "射撃場"}
+var _map_choice := OptionButton.new()
+var _back: Button
+var _menu := PanelContainer.new()
+
+
+func _ready() -> void:
+	_play.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_play.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_play)
+	_cross.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cross.draw.connect(_draw_cross)
+	_play.add_child(_cross)
+	for item in [[_status, 20], [_ammo, 36], [_hit, 20], [_zone, 24], [_score, 28],
+			[_headline, 44], [_health, 36]]:
+		var label: Label = item[0]
+		label.add_theme_font_size_override("font_size", item[1])
+		label.add_theme_constant_override("outline_size", 6)
+		label.add_theme_color_override("font_outline_color", Color.BLACK)
+		_play.add_child(label)
+	_status.position = Vector2(20, 16)
+	_ammo.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 30)
+	_ammo.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_ammo.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hit.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 120)
+	_hit.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_zone.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 56)
+	_zone.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_score.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
+	_score.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_headline.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 120)
+	_headline.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_headline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_health.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 30)
+	_health.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	player.was_hurt.connect(func(_damage: float, from: Vector3) -> void:
+		_pain = 1.0
+		_pain_from = from)
+	player.weapon.fired.connect(_on_fired)
+	_build_menu()
+	set_menu(false)
+
+
+func _build_menu() -> void:
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(center)
+	center.add_child(_menu)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 24)
+	_menu.add_child(margin)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size.x = 420
+	box.add_theme_constant_override("separation", 12)
+	margin.add_child(box)
+	_add_number(box, "マウス感度(CSと同じ値)", 0.05, 10.0, 0.01, Settings.sensitivity,
+			func(v: float) -> void: Settings.sensitivity = v)
+	_add_number(box, "音量", 0, 100, 5, Settings.volume,
+			func(v: float) -> void:
+				Settings.volume = v
+				Sfx.apply_volume())
+	var guns := HBoxContainer.new()
+	var guns_title := Label.new()
+	guns_title.text = "銃声(選ぶと鳴ります)"
+	guns_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	guns.add_child(guns_title)
+	var choice := OptionButton.new()
+	for title in ["乾いた", "重い", "室内で響く"]:
+		choice.add_item(title)
+	choice.selected = Settings.gun_sound
+	choice.item_selected.connect(func(index: int) -> void:
+		Settings.gun_sound = index
+		Sfx.change_gun_sound())
+	guns.add_child(choice)
+	box.add_child(guns)
+	_add_number(box, "視野角(水平)", 70, 110, 1, Settings.fov,
+			func(v: float) -> void: Settings.fov = v)
+	_add_switch(box, "リーンをトグル式にする(オフ: 長押し)", Settings.lean_toggle,
+			func(on: bool) -> void: Settings.lean_toggle = on)
+	_add_switch(box, "斜めの乗り越えは進行方向へ(オフ: まっすぐ)", Settings.vault_along_movement,
+			func(on: bool) -> void: Settings.vault_along_movement = on)
+	var help := Label.new()
+	help.text = HELP
+	box.add_child(help)
+	for each in MAP_NAMES:
+		_map_choice.add_item(MAP_NAMES[each])
+	_map_choice.item_selected.connect(func(index: int) -> void: get_parent().show_map(MAP_NAMES.keys()[index]))
+	box.add_child(_map_choice)
+	for item in [["閉じる", func() -> void: set_menu(false)], ["待機画面に戻る", func() -> void: get_parent().back_to_lobby()], ["終了", func() -> void: get_tree().quit()]]:
+		var button := Button.new()
+		button.text = item[0]
+		button.pressed.connect(item[1])
+		box.add_child(button)
+		if item[0] == "待機画面に戻る":
+			_back = button
+
+
+func _add_switch(box: Control, title: String, value: bool, changed: Callable) -> void:
+	var button := CheckButton.new()
+	button.text = title
+	button.button_pressed = value
+	button.toggled.connect(changed)
+	box.add_child(button)
+
+
+func _add_number(box: Control, title: String, low: float, high: float, step: float,
+		value: float, changed: Callable) -> void:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = title
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var spin := SpinBox.new()
+	spin.min_value = low
+	spin.max_value = high
+	spin.step = step
+	spin.value = value
+	spin.value_changed.connect(changed)
+	row.add_child(spin)
+	box.add_child(row)
+
+
+func _in_lobby() -> bool:
+	return get_parent().lobby.visible and get_parent().lobby.is_inside_tree()
+
+
+func set_menu(open: bool) -> void:
+	_menu.visible = open
+	if not open:
+		Settings.save()
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open or _in_lobby() else Input.MOUSE_MODE_CAPTURED
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("menu"):
+		set_menu(not _menu.visible)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("hitboxes"):
+		_show_hitboxes = not _show_hitboxes
+
+
+func _on_fired(shot: Dictionary) -> void:
+	if not shot.has("target"):
+		return
+	_mark = 0.18
+	_hit_time = 2.5
+	_killed = shot.killed
+	var text := "%s  %s  %.1fm" % [Target.part_name(shot.part),
+			"即死" if shot.part == "head" else "%.1f ダメージ" % shot.damage, shot.distance]
+	if shot.walls > 0:
+		text += "  壁抜き(威力%.0f%%)" % (shot.wall * 100.0)
+	_hit.text = text + ("  撃破" if shot.killed else "  残り %.0f" % shot.target.health)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not _in_lobby():
+		set_menu(true)
+
+
+func _process(delta: float) -> void:
+	_play.visible = not _in_lobby()
+	_back.visible = _play.visible
+	_back.text = "試合をやめて待機画面に戻る" if get_parent().remote else "待機画面に戻る"
+	var pose: String = STATE_NAMES[player.state]
+	if player.state == Player.State.GROUND:
+		pose = "ダッシュ" if player.sprinting else ("しゃがみ" if player.crouched else "立ち")
+	_status.text = "%.1f m/s   %s   %s   %d fps" % [player.horizontal_speed(), pose,
+			"射撃可" if player.can_fire() else "射撃不可", Engine.get_frames_per_second()]
+	if Net.opponent != 0:
+		_status.text += "\nping %.0f ms   欠落 %.0f%%   %s" % [Net.ping_ms, Net.loss * 100.0, Net.route]
+	elif Net.status != "":
+		_status.text += "\n" + Net.status
+	var main := get_parent()
+	var game: Node = main.game
+	var zone: Node3D = main.map.zone if main.map else null
+	_zone.text = zone.describe() if zone and (not main.remote or game.phase == game.Phase.LIVE) else ""
+	_score.text = game.score_text() if game.running() else ""
+	_headline.text = game.headline()
+	_health.text = "体力 %d" % ceili(player.health) if game.running() else ""
+	_health.modulate = Color(1, 0.35, 0.3) if player.health <= 35.0 else Color.WHITE
+	_pain = maxf(0.0, _pain - delta / 0.7)
+	_map_choice.visible = main.remote == null and _play.visible
+	_map_choice.selected = MAP_NAMES.keys().find(main.map_name)
+	_mark = maxf(0.0, _mark - delta)
+	_hit_time = maxf(0.0, _hit_time - delta)
+	_hit.visible = _hit_time > 0.0
+	_ammo.text = player.weapon.data.display_name + "   " + ("リロード中" if player.weapon.reloading()
+			else "%d / %d" % [player.weapon.ammo, player.weapon.data.magazine])
+	_cross.queue_redraw()
+
+
+func _draw_cross() -> void:
+	var c := _cross.size * 0.5
+	# 角度1あたりの画素数。照準の開きは実際の拡散と一致する
+	var camera := get_viewport().get_camera_3d()
+	var scale := c.y / tan(deg_to_rad(camera.fov) * 0.5)
+	if _show_hitboxes and get_parent().remote == null:  # 対戦中は使えない
+		_draw_hitboxes(c, camera)
+	if _pain > 0.0:
+		_draw_pain(c)
+	if player.dead:
+		return
+	if _mark > 0.0:
+		var tint := Color(1, 0.2, 0.15) if _killed else Color.WHITE
+		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			_cross.draw_line(c + d * 7, c + d * 14, tint, 2.5)
+	if player.ads > 0.6 and not player.third_person:
+		return  # 銃のサイトで狙う
+	var gap := maxf(4.0, tan(deg_to_rad(player.weapon.spread(player))) * scale)
+	var color := Color(0.2, 1, 0.4) if player.can_fire() else Color(1, 0.35, 0.3, 0.6)
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		_cross.draw_line(c + d * gap, c + d * (gap + 8), Color(0, 0, 0, 0.7), 4)
+		_cross.draw_line(c + d * gap, c + d * (gap + 8), color, 2)
+
+
+## 撃たれたとき: 画面の縁を赤くし、撃ってきた方向に弧を出す
+func _draw_pain(c: Vector2) -> void:
+	for i in 6:
+		var edge := 10.0 + i * 14.0
+		_cross.draw_rect(Rect2(Vector2.ONE * edge * 0.5, _cross.size - Vector2.ONE * edge),
+				Color(0.9, 0.05, 0.05, _pain * 0.35 * (1.0 - i / 6.0)), false, 14.0)
+	var to := _pain_from - player.global_position
+	var angle := atan2(to.x, -to.z) + player.yaw - PI / 2  # 画面の上が正面
+	_cross.draw_arc(c, 90.0, angle - 0.35, angle + 0.35, 16, Color(1, 0.15, 0.1, _pain), 6.0, true)
+
+
+## 確認用: 画面中央付近に実際の命中計算を並べ、当たる所に点を打つ
+func _draw_hitboxes(c: Vector2, camera: Camera3D) -> void:
+	var targets := get_tree().get_nodes_in_group("targets")
+	for x in range(-168, 169, 7):
+		for y in range(-168, 169, 7):
+			var at := c + Vector2(x, y)
+			var from := camera.project_ray_origin(at)
+			var dir := camera.project_ray_normal(at)
+			var best := {}
+			for target in targets:
+				var hit: Dictionary = target.raycast(from, dir)
+				if not hit.is_empty() and (best.is_empty() or hit.distance < best.distance):
+					best = hit
+			if not best.is_empty():
+				var tint: Color = {"head": Color.RED, "chest": Color.YELLOW, "belly": Color.CYAN}.get(best.part, Color.WHITE)
+				_cross.draw_rect(Rect2(at - Vector2.ONE, Vector2(3, 3)), tint)

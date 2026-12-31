@@ -1,0 +1,10 @@
+# Godot が作り直すもの。extension_list.cfg だけは、初回から Steam の部品を読むために必要
+/.godot/*
+!/.godot/extension_list.cfg
+
+# 大きいもの、手元だけのもの
+/tools/godot/
+/dist/
+/textures/
+__pycache__/
+*.log

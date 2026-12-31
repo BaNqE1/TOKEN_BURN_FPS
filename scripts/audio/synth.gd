@@ -1,0 +1,303 @@
+extends RefCounted
+## 効果音を計算で作る。起動時に1回だけ動く。
+
+const RATE := 44100
+
+var _rng := RandomNumberGenerator.new()
+
+
+func _init(seed_value := 1) -> void:
+	_rng.seed = seed_value
+
+
+func _blank(seconds: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(seconds * RATE))
+	return out
+
+
+## 雑音の減衰。low/high はおおよその通す範囲(Hz)
+func _noise(out: PackedFloat32Array, at: float, level: float, decay: float, high: float,
+		low := 0.0, attack := 0.0005) -> void:
+	var a := 1.0 - exp(-TAU * high / RATE)
+	var b := 1.0 - exp(-TAU * low / RATE)
+	var smooth := 0.0
+	var base := 0.0
+	var gain := level * sqrt(RATE / (2.0 * high)) if high < RATE / 4.0 else level
+	for i in range(int(at * RATE), out.size()):
+		var t := float(i) / RATE - at
+		var envelope := exp(-t * decay)
+		if envelope < 0.0005:
+			break
+		smooth += (_rng.randf_range(-1, 1) - smooth) * a
+		base += (smooth - base) * b
+		out[i] += (smooth - base) * gain * envelope * minf(1.0, t / attack)
+
+
+## 音程のない音の層。low..high(Hz)だけを通した雑音を、大きさをそろえてから減衰させる。
+## 銃声や打撃は、正弦波を使うと太鼓や電子音に聞こえるので、これを重ねて作る
+func _band(out: PackedFloat32Array, at: float, level: float, decay: float, low: float,
+		high: float, attack := 0.0003) -> void:
+	var first := int(at * RATE)
+	var count := mini(out.size() - first, int(7.0 / decay * RATE))
+	if count <= 0:
+		return
+	var a := 1.0 - exp(-TAU * high / RATE)
+	var b := 1.0 - exp(-TAU * low / RATE)
+	var l1 := 0.0
+	var l2 := 0.0
+	var h1 := 0.0
+	var h2 := 0.0
+	var raw := PackedFloat32Array()
+	raw.resize(count)
+	var power := 0.0
+	for i in range(-300, count):  # フィルターが落ち着くまで空回しする
+		l1 += (_rng.randf_range(-1, 1) - l1) * a
+		l2 += (l1 - l2) * a
+		h1 += (l2 - h1) * b
+		var x := l2 - h1
+		h2 += (x - h2) * b
+		x -= h2
+		if i >= 0:
+			raw[i] = x
+			power += x * x
+	var gain := level / sqrt(power / count + 0.0000001)
+	var fall := exp(-decay / RATE)
+	var envelope := 1.0
+	var rise := maxf(1.0, attack * RATE)
+	for i in count:
+		out[first + i] += raw[i] * gain * envelope * minf(1.0, i / rise)
+		envelope *= fall
+
+
+## 壁からの跳ね返り。遅れて、少しこもって返ってくる
+func _reflect(out: PackedFloat32Array, taps: Array) -> void:
+	var dry := out.duplicate()
+	for tap: Array in taps:  # [遅れ(秒), 大きさ]
+		var shift := int(tap[0] * RATE)
+		var smooth := 0.0
+		for i in range(shift, out.size()):
+			smooth += (dry[i - shift] - smooth) * 0.35
+			out[i] += smooth * tap[1]
+
+
+## 高さが from から to(Hz)へ下がる音
+func _tone(out: PackedFloat32Array, at: float, level: float, decay: float, from: float,
+		to := 0.0, glide := 30.0) -> void:
+	if to <= 0.0:
+		to = from
+	var phase := 0.0
+	for i in range(int(at * RATE), out.size()):
+		var t := float(i) / RATE - at
+		var envelope := exp(-t * decay)
+		if envelope < 0.0005:
+			break
+		phase += TAU * (to + (from - to) * exp(-t * glide)) / RATE
+		out[i] += sin(phase) * level * envelope * minf(1.0, t / 0.001)
+
+
+## 音量をそろえてWAVにする。drive が大きいほど歪んで太くなる
+func _finish(out: PackedFloat32Array, peak: float, drive := 1.0) -> AudioStreamWAV:
+	var top := 0.0001
+	for i in out.size():
+		out[i] = tanh(out[i] * drive)
+		top = maxf(top, absf(out[i]))
+	var data := PackedByteArray()
+	data.resize(out.size() * 2)
+	var fade := mini(200, out.size())
+	for i in out.size():
+		var value := out[i] / top * peak * minf(1.0, float(out.size() - i) / fade)
+		data.encode_s16(i * 2, int(value * 32767.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = RATE
+	stream.data = data
+	return stream
+
+
+## 銃声。style: 0=乾いた 1=重い 2=室内で響く
+func gun(style := 0) -> AudioStreamWAV:
+	var heavy := style == 1
+	var room := style == 2
+	var out := _blank(0.75 if room else 0.5)
+	# 衝撃波: 1ミリ秒に満たない鋭い立ち上がり
+	for i in 22:
+		out[i] += 3.2 * (1.0 - i / 11.0)
+	_band(out, 0.0, 1.0 if heavy else 1.5, 170.0, 2200.0, 15000.0)   # 破裂の「パッ」
+	_band(out, 0.0003, 1.5, 62.0, 350.0, 3800.0)                       # 発砲の本体
+	_band(out, 0.001, 1.7 if heavy else 0.8, 30.0 if heavy else 44.0, 55.0, 330.0)  # 腹に来る低音
+	_band(out, 0.004, 0.22, 16.0, 250.0, 2600.0)                       # 銃口から広がるガス
+	_band(out, 0.038, 0.1, 120.0, 1800.0, 7000.0)                      # ボルトの往復
+	for i in out.size():
+		out[i] = tanh(out[i] * 0.9) * (1.0 + 1.0 * exp(-300.0 * i / RATE))  # 頭の破裂を反響より前に出す
+	if room:
+		_reflect(out, [[0.009, 0.5], [0.016, 0.42], [0.027, 0.34], [0.041, 0.27], [0.063, 0.2], [0.092, 0.13]])
+		_band(out, 0.012, 0.17, 7.5, 180.0, 2200.0, 0.01)
+	else:
+		_reflect(out, [[0.011, 0.24], [0.023, 0.16], [0.043, 0.1]])
+		_band(out, 0.015, 0.05, 11.0, 150.0, 1500.0, 0.01)
+	return _finish(out, 0.92, 1.0)
+
+
+func step() -> AudioStreamWAV:
+	var out := _blank(0.16)
+	var pitch := _rng.randf_range(0.88, 1.12)
+	_tone(out, 0.0, 0.7, 48.0, 120.0 * pitch, 62.0 * pitch)
+	_noise(out, 0.0, 0.35, 60.0, 1500.0 * pitch, 150.0)
+	_noise(out, _rng.randf_range(0.035, 0.055), 0.2, 70.0, 2600.0 * pitch, 400.0)
+	return _finish(out, 0.8)
+
+
+func land() -> AudioStreamWAV:
+	var out := _blank(0.28)
+	_tone(out, 0.0, 1.0, 26.0, 130.0, 46.0)
+	_noise(out, 0.0, 0.5, 36.0, 1300.0, 100.0)
+	_noise(out, 0.05, 0.25, 40.0, 2400.0, 300.0)
+	return _finish(out, 0.9, 1.3)
+
+
+func slide() -> AudioStreamWAV:
+	var out := _blank(0.75)
+	_noise(out, 0.0, 0.7, 4.2, 2300.0, 350.0, 0.04)
+	_tone(out, 0.0, 0.35, 30.0, 110.0, 55.0)
+	return _finish(out, 0.75)
+
+
+func vault() -> AudioStreamWAV:
+	var out := _blank(0.4)
+	_noise(out, 0.0, 0.5, 22.0, 1800.0, 200.0, 0.01)
+	_tone(out, 0.03, 0.6, 38.0, 150.0, 80.0)
+	_noise(out, 0.14, 0.35, 16.0, 2600.0, 500.0, 0.03)
+	return _finish(out, 0.75)
+
+
+## 拳銃: ARより軽く短い。破裂が鋭く、低音は少ない
+func pistol() -> AudioStreamWAV:
+	var out := _blank(0.36)
+	for i in 16:
+		out[i] += 2.6 * (1.0 - i / 8.0)
+	_band(out, 0.0, 1.3, 230.0, 2600.0, 15000.0)
+	_band(out, 0.0003, 1.4, 90.0, 550.0, 3600.0)
+	_band(out, 0.001, 0.55, 65.0, 110.0, 480.0)
+	_band(out, 0.03, 0.14, 150.0, 2300.0, 8000.0)  # スライドの往復
+	for i in out.size():
+		out[i] = tanh(out[i] * 0.9) * (1.0 + 1.0 * exp(-320.0 * i / RATE))
+	_reflect(out, [[0.011, 0.2], [0.023, 0.13], [0.043, 0.08]])
+	return _finish(out, 0.85, 1.0)
+
+
+## 持ち替え: 布のこすれと、握り直す音
+func draw() -> AudioStreamWAV:
+	var out := _blank(0.3)
+	_band(out, 0.0, 0.3, 24.0, 300.0, 1800.0, 0.01)
+	_clunk(out, 0.1, 0.8)
+	return _finish(out, 0.65, 1.2)
+
+
+## 部品どうしの重い「ガチャ」。低い胴鳴りを主役にし、少しずれて何度か当たる
+func _clunk(out: PackedFloat32Array, at: float, level: float, size := 1.0) -> void:
+	_band(out, at, 1.1 * level, 55.0, 130.0 * size, 480.0 * size, 0.001)
+	_band(out, at, 1.0 * level, 70.0, 420.0 * size, 1500.0 * size, 0.0008)
+	_band(out, at, 0.25 * level, 130.0, 1400.0 * size, 3000.0 * size, 0.0008)
+	var late := at
+	for i in 3:
+		late += _rng.randf_range(0.011, 0.024)
+		var center := _rng.randf_range(420.0, 1100.0) * size
+		_band(out, late, level * _rng.randf_range(0.4, 0.7) * (1.0 - i * 0.22), 85.0, center * 0.6, center * 1.7, 0.001)
+
+
+## 中の弾や部品が揺れる、細かい「チャカチャカ」
+func _rattle(out: PackedFloat32Array, from: float, to: float, count: int, level: float) -> void:
+	for i in count:
+		var at := lerpf(from, to, (i + _rng.randf_range(0.1, 0.9)) / count)
+		var center := _rng.randf_range(550.0, 1500.0)
+		_band(out, at, level * _rng.randf_range(0.5, 1.0), 100.0, center * 0.6, center * 1.6, 0.001)
+
+
+## 弾倉を外す: 留め具が「ガチャ」、弾を鳴らしながら抜ける
+func mag_out() -> AudioStreamWAV:
+	var out := _blank(0.36)
+	_clunk(out, 0.0, 0.8, 1.15)
+	_band(out, 0.04, 0.22, 16.0, 250.0, 1500.0, 0.015)
+	_rattle(out, 0.06, 0.26, 7, 0.5)
+	return _finish(out, 0.7, 1.3)
+
+
+## 差し込む: 口に当たって「ガチャ」、奥で「ガコッ」と止まる
+func mag_in() -> AudioStreamWAV:
+	var out := _blank(0.36)
+	_rattle(out, 0.0, 0.05, 3, 0.5)
+	_clunk(out, 0.055, 1.3, 0.85)
+	_rattle(out, 0.1, 0.24, 5, 0.38)
+	return _finish(out, 0.75, 1.4)
+
+
+## ボルト: 引いて「ガチャ」、戻って「ガシャッ」
+func bolt() -> AudioStreamWAV:
+	var out := _blank(0.4)
+	_clunk(out, 0.0, 0.8, 1.1)
+	_band(out, 0.015, 0.28, 24.0, 300.0, 1900.0, 0.01)
+	_clunk(out, 0.095, 1.3, 0.95)
+	_rattle(out, 0.13, 0.28, 6, 0.42)
+	return _finish(out, 0.75, 1.4)
+
+
+## 胴体や手足: 鈍く重い当たり。銃声の頭に隠れないよう、わずかに遅らせる
+func hit() -> AudioStreamWAV:
+	var out := _blank(0.24)
+	var at := 0.03
+	_band(out, at, 1.3, 42.0, 90.0, 420.0)
+	_band(out, at, 1.0, 75.0, 450.0, 1700.0)
+	_band(out, at, 0.7, 210.0, 2200.0, 7000.0)
+	_band(out, at + 0.018, 0.35, 45.0, 300.0, 1400.0, 0.006)
+	return _finish(out, 0.85, 1.3)
+
+
+## 頭: 砕ける細かい音と、湿ったつぶれる音
+func head() -> AudioStreamWAV:
+	var out := _blank(0.5)
+	var at := 0.025
+	_band(out, at, 1.5, 34.0, 70.0, 380.0)
+	_band(out, at, 1.2, 130.0, 1200.0, 6000.0)
+	for i in 14:  # 砕ける粒
+		var late := pow(_rng.randf(), 1.6) * 0.11
+		var center := _rng.randf_range(700.0, 3200.0)
+		_band(out, at + 0.006 + late, _rng.randf_range(0.5, 1.1) * (1.0 - late * 5.0), 260.0, center * 0.7, center * 1.5)
+	for i in 6:  # 湿った粘り
+		var late := 0.035 + i * _rng.randf_range(0.02, 0.032)
+		_band(out, at + late, 0.75 - i * 0.1, 48.0, 220.0, 1000.0 - i * 90.0, 0.008)
+	return _finish(out, 0.95, 1.4)
+
+
+func kill() -> AudioStreamWAV:
+	var out := _blank(0.35)
+	_tone(out, 0.0, 0.6, 22.0, 880.0)
+	_tone(out, 0.07, 0.7, 15.0, 1320.0)
+	return _finish(out, 0.6)
+
+
+func impact() -> AudioStreamWAV:
+	var out := _blank(0.12)
+	_noise(out, 0.0, 0.7, 70.0, 5000.0, 500.0)
+	_tone(out, 0.0, 0.3, 70.0, 420.0, 200.0)
+	return _finish(out, 0.6)
+
+
+func _chime(notes: Array, gap: float, decay: float) -> AudioStreamWAV:
+	var out := _blank(gap * notes.size() + 0.5)
+	for i in notes.size():
+		_tone(out, i * gap, 0.6, decay, notes[i])
+		_tone(out, i * gap, 0.15, decay * 1.5, notes[i] * 2.0)
+	return _finish(out, 0.6)
+
+
+func zone_open() -> AudioStreamWAV:
+	return _chime([523.0, 784.0], 0.14, 7.0)
+
+
+func zone_tick() -> AudioStreamWAV:
+	return _chime([660.0], 0.0, 22.0)
+
+
+func zone_done() -> AudioStreamWAV:
+	return _chime([523.0, 659.0, 1047.0], 0.1, 6.0)

@@ -1,0 +1,55 @@
+extends "res://scripts/player/dummy.gd"
+## 射撃場の的。倒すと1.5秒で復活し、2秒当てなければ体力が戻る。
+
+const PART_NAMES := {"head": "頭", "chest": "胸", "belly": "腹", "skirt": "腰"}
+
+var health := 100.0
+var strafe := 0.0  # 左右に動く幅(m)
+var _origin: Vector3
+var _time := 0.0
+var _timer := 0.0
+var _label := Label3D.new()
+
+
+func _ready() -> void:
+	super()
+	add_to_group("targets")
+	_origin = position
+	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_label.font_size = 40
+	_label.pixel_size = 0.004
+	_label.outline_size = 12
+	_label.position.y = pose.eye_height + 0.35
+	add_child(_label)
+
+
+static func part_name(part: String) -> String:
+	return PART_NAMES.get(part, "腕" if part.contains("arm") else "脚")
+
+
+## 倒したら true
+func take_hit(shot: Dictionary) -> bool:
+	health -= shot.damage
+	_timer = 2.0
+	_label.text = "%s %s" % [part_name(shot.part), "即死" if shot.part == "head" else "-%.0f" % shot.damage]
+	if health > 0.001:
+		return false
+	visible = false
+	_timer = 1.5
+	return true
+
+
+func raycast(from: Vector3, dir: Vector3) -> Dictionary:
+	return super(from, dir) if visible else {}
+
+
+func _process(delta: float) -> void:
+	if _timer > 0.0:
+		_timer -= delta
+		if _timer <= 0.0:
+			health = 100.0
+			visible = true
+			_label.text = ""
+	if strafe > 0.0:
+		_time += delta
+		position.x = _origin.x + pingpong(_time * 3.0, strafe) - strafe * 0.5

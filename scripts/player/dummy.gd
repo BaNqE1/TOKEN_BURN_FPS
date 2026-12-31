@@ -1,0 +1,159 @@
+extends Node3D
+## 球とカプセルだけの人形。大きさは固定で、姿勢に合わせて置き直すだけ。
+## 当たり判定も同じ形・同じ位置から直接計算するので、見た目とずれない。
+
+const BodyPose := preload("res://scripts/player/body_pose.gd")
+const Arona := preload("res://scripts/player/arona.gd")
+const GunModels := preload("res://scripts/weapons/gun_models.gd")
+
+## 部位名 -> [半径, 両端の中心間の長さ]
+const PARTS := {
+	"head": [0.115, 0.0],
+	"chest": [0.17, 0.12],
+	"belly": [0.15, 0.06],
+	"upper_arm_l": [0.055, BodyPose.UPPER_ARM], "upper_arm_r": [0.055, BodyPose.UPPER_ARM],
+	"forearm_l": [0.05, BodyPose.FOREARM], "forearm_r": [0.05, BodyPose.FOREARM],
+	"thigh_l": [0.08, BodyPose.THIGH], "thigh_r": [0.08, BodyPose.THIGH],
+	"shin_l": [0.06, BodyPose.SHIN], "shin_r": [0.06, BodyPose.SHIN],
+}
+
+enum Body { DUMMY, ARONA }
+
+@export var body := Body.DUMMY
+@export var color := Color(1.0, 0.45, 0.1)
+
+var pose := BodyPose.new()
+var parts := {}
+var gun := GunModels.create(0)
+var gun_slot := 0
+var _segments := {}
+var _radius := {}     # 部位名 -> 半径
+var _arona: Arona     # body が ARONA のときだけ
+
+
+func _ready() -> void:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 1.0
+	var shape := {}
+	if body == Body.ARONA:
+		_arona = Arona.new()
+		add_child(_arona)
+		var segments := _arona.apply(pose)
+		for part_name in Arona.RADIUS:
+			shape[part_name] = [Arona.RADIUS[part_name], segments[part_name][0].distance_to(segments[part_name][1])]
+		# 判定の形は、当たった瞬間だけ薄く見せる
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.albedo_color = Color(1, 1, 1, 0.45)
+	else:
+		shape = PARTS
+	for part_name in shape:
+		var radius: float = shape[part_name][0]
+		_radius[part_name] = radius
+		var mesh := CapsuleMesh.new()
+		mesh.radius = radius
+		mesh.height = shape[part_name][1] + radius * 2.0
+		mesh.radial_segments = 16
+		mesh.rings = 6
+		var part := MeshInstance3D.new()
+		part.name = part_name
+		part.mesh = mesh
+		part.material_override = material
+		part.visible = _arona == null
+		add_child(part)
+		parts[part_name] = part
+	add_child(gun)  # 銃は見た目だけ。弾は当たらない
+	apply_pose()
+
+
+## 持っている銃の見た目を替える。拳銃では、両手を寄せて前へ伸ばす
+func hold(slot: int) -> void:
+	if slot == gun_slot:
+		return
+	gun_slot = slot
+	pose.reach = Vector3.ZERO if slot == 0 else Vector3(-0.03, 0.03, -0.1)
+	pose.left_grip = Vector3(0, -0.14, -0.19) if slot == 0 else Vector3(-0.03, -0.15, 0.08)
+	gun.queue_free()
+	gun = GunModels.create(slot)
+	add_child(gun)
+
+
+func apply_pose() -> void:
+	_segments = _arona.apply(pose) if _arona else pose.segments()
+	var look := pose.look_basis()
+	gun.transform = Transform3D(look, pose.head() + look * (BodyPose.GUN + pose.reach + gun.held))
+	for part_name in _segments:
+		var from: Vector3 = _segments[part_name][0]
+		var to: Vector3 = _segments[part_name][1]
+		var up := (to - from).normalized() if from.distance_to(to) > 0.001 else Vector3.UP
+		if up.y < 0.0:
+			up = -up  # カプセルは上下対称。真下向きの計算の乱れを避ける
+		var basis := Basis(Quaternion(Vector3.UP, up))
+		parts[part_name].transform = Transform3D(basis, (from + to) * 0.5)
+
+
+## 当たった部位を一瞬だけ白く光らせる
+func flash_part(part_name: String) -> void:
+	var part: MeshInstance3D = parts[part_name]
+	if _arona:
+		part.visible = true
+		get_tree().create_timer(0.09).timeout.connect(func() -> void:
+			if is_instance_valid(part):
+				part.visible = false)
+		return
+	var white := StandardMaterial3D.new()
+	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	white.albedo_color = Color(1, 0.95, 0.9)
+	part.material_overlay = white
+	get_tree().create_timer(0.09).timeout.connect(func() -> void:
+		if is_instance_valid(part) and part.material_overlay == white:
+			part.material_overlay = null)
+
+
+## 弾が最初に当たる部位。外れたら空
+func raycast(from: Vector3, dir: Vector3) -> Dictionary:
+	var inverse := global_transform.affine_inverse()
+	var o := inverse * from
+	var d := (inverse.basis * dir).normalized()
+	# 体から遠い弾は細かく調べない
+	var center := Vector3(0, 0.9, 0)
+	if (o + d * maxf(0.0, (center - o).dot(d))).distance_to(center) > 1.6:
+		return {}
+	var out := {}
+	for part_name in _segments:
+		var t := _ray_capsule(o, d, _segments[part_name][0], _segments[part_name][1], _radius[part_name])
+		if t >= 0.0 and (out.is_empty() or t < out.distance):
+			out = {"part": part_name, "distance": t}
+	return out
+
+
+## 当たるまでの距離。外れは -1
+static func _ray_capsule(o: Vector3, d: Vector3, a: Vector3, b: Vector3, r: float) -> float:
+	var ba := b - a
+	var oa := o - a
+	var baba := ba.dot(ba)
+	if baba > 0.000001:
+		var bard := ba.dot(d)
+		var baoa := ba.dot(oa)
+		var k2 := baba - bard * bard
+		var k1 := baba * oa.dot(d) - baoa * bard
+		var k0 := baba * oa.dot(oa) - baoa * baoa - r * r * baba
+		var h := k1 * k1 - k2 * k0
+		if h < 0.0:
+			return -1.0
+		if k2 > 0.000001:
+			var t := (-k1 - sqrt(h)) / k2
+			var y := baoa + t * bard
+			if y > 0.0 and y < baba:
+				return t
+	var best := -1.0
+	for end: Vector3 in [a, b]:
+		var oc := o - end
+		var half := oc.dot(d)
+		var disc := half * half - oc.dot(oc) + r * r
+		if disc >= 0.0:
+			var t := -half - sqrt(disc)
+			if t >= 0.0 and (best < 0.0 or t < best):
+				best = t
+	return best

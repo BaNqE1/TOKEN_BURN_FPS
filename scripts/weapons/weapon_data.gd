@@ -1,0 +1,84 @@
+extends Resource
+## 武器の数値。data/weapons/ の .tres をGodotで開くと、画面から変更できる。
+## 新しい銃は .tres を複製して数値を変えれば作れる。
+
+@export var display_name := "AR"
+
+@export_group("ダメージ (体力100)")
+@export var chest_damage := 32.0
+@export var belly_damage := 32.0
+@export_range(0, 1) var limb_scale := 0.6  ## 腕と脚は、胸のダメージのこの倍率
+
+@export_group("距離減衰")
+@export var falloff_start := 12.0       ## m。ここまでは減らない
+@export var falloff_end := 25.0         ## m。ここで最低になる
+@export_range(0, 1) var falloff_min := 0.75
+
+@export_group("壁抜き")
+@export var max_walls := 1              ## 1発で抜ける枚数
+@export var max_thickness_cm := 25.0    ## これより長く壁の中を通ると止まる
+@export_range(0, 1) var wall_entry_loss := 0.2  ## 当たっただけで失う割合
+@export var wall_loss_per_cm := 0.02    ## 1cm進むごとに失う割合
+
+@export_group("射撃")
+@export var automatic := true            ## false なら1回押すごとに1発
+@export var rounds_per_minute := 700.0
+@export var magazine := 30
+@export var reload_time := 1.8
+@export var draw_time := 0.45            ## 持ち替えて撃てるまで
+@export var max_range := 200.0
+
+@export_group("ADS")
+@export var ads_time := 0.22
+@export var ads_zoom := 1.25
+
+@export_group("腰だめの拡散 (度・中心からの最大角)")
+@export var hip_spread := 2.2
+@export var hip_spread_moving := 1.4    ## 移動中に足す量
+@export var hip_spread_per_shot := 0.25
+@export var hip_spread_shot_max := 1.8
+@export var hip_crouch_scale := 0.8
+@export var air_spread := 4.0           ## 空中では ADS でも散る
+
+@export_group("反動 (度)")
+## 1発ごとの跳ね。x=右, y=上。毎回同じ順で出る
+@export var recoil_pattern := PackedVector2Array([
+	Vector2(0.00, 0.42), Vector2(0.04, 0.46), Vector2(-0.05, 0.50), Vector2(0.06, 0.50), Vector2(0.10, 0.48),
+	Vector2(0.14, 0.44), Vector2(0.16, 0.40), Vector2(0.12, 0.36), Vector2(0.04, 0.34), Vector2(-0.08, 0.32),
+	Vector2(-0.18, 0.30), Vector2(-0.24, 0.28), Vector2(-0.26, 0.26), Vector2(-0.22, 0.26), Vector2(-0.14, 0.26),
+	Vector2(-0.04, 0.26), Vector2(0.08, 0.26), Vector2(0.18, 0.26), Vector2(0.24, 0.26), Vector2(0.26, 0.26),
+	Vector2(0.22, 0.26), Vector2(0.14, 0.26), Vector2(0.02, 0.26), Vector2(-0.10, 0.26), Vector2(-0.18, 0.26),
+	Vector2(-0.22, 0.26), Vector2(-0.18, 0.26), Vector2(-0.08, 0.26), Vector2(0.06, 0.26), Vector2(0.12, 0.26)])
+@export var recoil_random := 0.0        ## 連射が続くと加わる、読めない揺れ(度)。最初の2発には付かない
+@export var recoil_scale := 1.0         ## 全体の強さ。まずここを動かす
+@export var kick_time := 0.04
+@export var recover_delay := 0.1
+@export var recover_rate := 9.0         ## 大きいほど早く元へ戻る
+@export var pattern_reset_time := 0.3
+
+
+func part_damage(part: String) -> float:
+	if part == "head":
+		return INF
+	if part == "chest":
+		return chest_damage
+	if part == "belly" or part == "skirt":  # アロナの腰まわりは腹と同じ
+		return belly_damage
+	return chest_damage * limb_scale
+
+
+func falloff(distance: float) -> float:
+	return lerpf(1.0, falloff_min, clampf(inverse_lerp(falloff_start, falloff_end, distance), 0.0, 1.0))
+
+
+## 壁の中を通った長さから、残る威力の割合を出す。0なら抜けない
+func wall_factor(path_cm: float, density: float) -> float:
+	var effective := path_cm * density
+	if effective > max_thickness_cm:
+		return 0.0
+	return maxf(0.0, 1.0 - wall_entry_loss - wall_loss_per_cm * effective)
+
+
+## 頭は距離や壁に関係なく即死
+func final_damage(part: String, distance: float, wall: float) -> float:
+	return 100.0 if part == "head" else part_damage(part) * falloff(distance) * wall

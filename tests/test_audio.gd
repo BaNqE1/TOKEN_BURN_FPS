@@ -1,0 +1,89 @@
+extends "res://tests/test_movement.gd"
+## 音のテスト。中身があるか、動き方どおりに鳴るか、壁と距離が効くか。
+
+const BodySounds := preload("res://scripts/audio/body_sounds.gd")
+
+
+func _run() -> void:
+	for title: String in Sfx.NAMES:
+		var stream: AudioStreamWAV = Sfx.streams[title][0]
+		var peak := 0
+		var total := 0.0
+		var n := stream.data.size() / 2
+		for i in range(0, n):
+			var v := absi(stream.data.decode_s16(i * 2))
+			peak = maxi(peak, v)
+			total += float(v) * v
+		var loud := sqrt(total / n) / 32768.0
+		check("音がある: " + title, peak > 10000 and peak < 32767 and loud > 0.01,
+				"%.2f秒 最大%.2f 平均%.3f" % [stream.get_length(), peak / 32768.0, loud])
+
+	var lane := Vector3(-11, 0, 6.5)
+	var east := -PI / 2
+	var reaches := {}
+	for row in [["ダッシュ", true, false, false], ["歩き", false, false, false], ["ADS", false, true, false], ["しゃがみ", false, false, true]]:
+		await reset(lane, east)
+		player.cmd.move = Vector2(0, 1)
+		player.cmd.sprint = row[1]
+		player.cmd.ads = row[2]
+		player.cmd.crouch = row[3]
+		await seconds(0.4)
+		var heard := await listen(2.0)
+		reaches[row[0]] = heard[1]
+		check("足音: " + row[0], heard[0] >= 4 and heard[0] <= 8, "2秒で%d歩、%.0fmまで届く" % heard)
+	check("速く動くほど遠くまで届く", reaches["ダッシュ"] > reaches["歩き"] and reaches["歩き"] > reaches["ADS"]
+			and reaches["ADS"] > reaches["しゃがみ"], str(reaches))
+	await reset(lane, east)
+	check("止まっていれば無音", (await listen(1.0))[0] == 0)
+
+	Sfx.log.clear()
+	sprint()
+	await seconds(0.4)
+	player.cmd.crouch = true
+	await seconds(0.3)
+	check("スライディングの音", count("slide") == 1)
+	await reset(lane, east)
+	await jump()
+	await seconds(0.7)
+	check("着地の音", count("land") == 1)
+	await reset(Vector3(0, 0, 3.8))
+	player.cmd.move = Vector2(0, 1)
+	await jump()
+	await seconds(0.1)
+	check("乗り越えの音", count("vault") == 1)
+
+	await reset(lane, east)
+	Sfx.log.clear()
+	player.weapon.ammo = 5
+	player.cmd.reload = true
+	await ticks(1)
+	player.cmd.reload = false
+	await seconds(2.4)
+	check("リロードの音が順に鳴る", Sfx.log.map(func(e: Array) -> String: return e[0]) == ["mag_out", "mag_in", "bolt"], str(Sfx.log))
+
+	var camera := Camera3D.new()
+	add_child(camera)
+	camera.global_position = Vector3(-6, 1.6, -4)
+	camera.make_current()
+	await ticks(2)
+	var near_sound := Sfx.at("step", Vector3(-8, 0.5, -4), 20.0)
+	check("見える所の音はこもらない", near_sound.bus == "Master" and near_sound.max_distance == 20.0)
+	check("壁の向こうの音はこもる", Sfx.at("step", Vector3(-2, 0.5, -4), 20.0).bus == "Muffled")
+
+
+func count(title: String) -> int:
+	return Sfx.log.filter(func(e: Array) -> bool: return e[0] == title).size()
+
+
+## 指定秒数の足音の数と、最後の1歩が届く距離
+func listen(s: float) -> Array:
+	var n := 0
+	var reach := 0.0
+	var sounds := BodySounds.new()
+	for i in roundi(s / TICK):
+		await ticks(1)
+		for sound: Array in sounds.update(TICK, player.velocity, player.state, player.eye_height):
+			if sound[0] == "step":
+				n += 1
+				reach = sound[1]
+	return [n, reach]

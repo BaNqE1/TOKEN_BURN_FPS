@@ -1,0 +1,70 @@
+extends RefCounted
+## ある瞬間の体の状態。通信ではこの形だけを送る(42バイト)。
+
+const SIZE := 42
+
+var time := 0.0
+var position := Vector3.ZERO
+var velocity := Vector3.ZERO
+var yaw := 0.0
+var pitch := 0.0
+var eye_height := 1.65
+var lean := 0.0
+var phase := 0.0
+var state := 0  # player.gd の State と同じ番号
+var slot := 0   # 持っている銃。0=主武器 1=サイドアーム
+
+
+func pack(seq: int) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(SIZE)
+	out.encode_u16(0, seq & 0xffff)
+	out.encode_double(2, time)
+	for i in 3:
+		out.encode_float(10 + i * 4, position[i])
+		out.encode_half(22 + i * 2, velocity[i])
+	out.encode_float(28, yaw)
+	out.encode_half(32, pitch)
+	out.encode_half(34, eye_height)
+	out.encode_half(36, lean)
+	out.encode_half(38, phase)
+	out.encode_u8(40, state)
+	out.encode_u8(41, slot)
+	return out
+
+
+## 壊れたデータなら null
+static func unpack(data: PackedByteArray) -> RefCounted:
+	if data.size() != SIZE:
+		return null
+	var out := new()
+	out.time = data.decode_double(2)
+	for i in 3:
+		out.position[i] = data.decode_float(10 + i * 4)
+		out.velocity[i] = data.decode_half(22 + i * 2)
+	out.yaw = data.decode_float(28)
+	out.pitch = clampf(data.decode_half(32), -1.6, 1.6)
+	out.eye_height = clampf(data.decode_half(34), 0.5, 2.0)
+	out.lean = clampf(data.decode_half(36), -1.0, 1.0)
+	out.phase = data.decode_half(38)
+	out.state = clampi(data.decode_u8(40), 0, 3)
+	out.slot = clampi(data.decode_u8(41), 0, 1)
+	if not (is_finite(out.time) and out.position.is_finite() and out.velocity.is_finite()
+			and is_finite(out.yaw) and is_finite(out.phase)):
+		return null
+	return out
+
+
+func mixed(to: RefCounted, f: float) -> RefCounted:
+	var out: RefCounted = get_script().new()
+	out.time = lerpf(time, to.time, f)
+	out.position = position.lerp(to.position, f)
+	out.velocity = velocity.lerp(to.velocity, f)
+	out.yaw = lerp_angle(yaw, to.yaw, f)
+	out.pitch = lerpf(pitch, to.pitch, f)
+	out.eye_height = lerpf(eye_height, to.eye_height, f)
+	out.lean = lerpf(lean, to.lean, f)
+	out.phase = lerp_angle(phase, to.phase, f)
+	out.state = to.state
+	out.slot = to.slot
+	return out

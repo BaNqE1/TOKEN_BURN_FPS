@@ -1,0 +1,111 @@
+extends Node3D
+## 自分の画面に見える銃。見た目だけで、弾の計算には影響しない。
+
+const GunModels := preload("res://scripts/weapons/gun_models.gd")
+const Weapon := preload("res://scripts/weapons/weapon.gd")
+const SWAP_AT := 0.4  # 持ち替えのこの時点で、画面外で銃が入れ替わる
+
+var model: GunModels.GunModel
+var _models: Array[GunModels.GunModel] = []
+var _back := 0.0
+var _flash := 0.0
+var _low := 0.0
+var _bob := 0.0
+
+
+func _ready() -> void:
+	for slot in GunModels.MODELS.size():
+		var each := GunModels.create(slot)
+		each.first_person = true
+		add_child(each)
+		_models.append(each)
+	_hold(0)
+
+
+func _hold(slot: int) -> void:
+	model = _models[slot]
+	for each in _models:
+		each.visible = each == model
+
+
+func muzzle() -> Vector3:
+	return model.to_global(model.muzzle)
+
+
+func on_fired(_shot: Dictionary) -> void:
+	_back = 1.0
+	_flash = 0.03
+
+
+func update(delta: float, player: Node) -> void:
+	var swap: float = player.weapon.switch_progress()
+	if (swap < 0.0 or swap >= SWAP_AT) and model != _models[player.weapon.slot]:
+		_hold(player.weapon.slot)
+	_back = maxf(0.0, _back - delta / 0.09)
+	_flash = maxf(0.0, _flash - delta)
+	# スコープをのぞいている間は、発射の光で相手を隠さない
+	model.flash.visible = _flash > 0.0 and not (model == _models[0] and player.ads > 0.5)
+	var reload: float = player.weapon.reload_progress()
+	var lowered: bool = (player.sprinting and reload < 0.0) or player.state == player.State.VAULT
+	_low = move_toward(_low, 1.0 if lowered else 0.0, delta / 0.16)
+	_bob += delta * player.horizontal_speed() * 1.9
+	var ads := smoothstep(0.0, 1.0, player.ads)
+	var low := smoothstep(0.0, 1.0, _low)
+	var sway: float = minf(player.horizontal_speed() / 6.0, 1.0) * (1.0 - ads) * 0.008
+	position = model.hip.lerp(model.aim, ads) + Vector3(0.0, -0.09, 0.04) * low
+	position += Vector3(cos(_bob) * sway, -absf(sin(_bob)) * sway, _back * lerpf(0.03, 0.012, ads))
+	rotation = Vector3(-0.35 * low, 0.5 * low, 0.25 * low)
+	if swap >= 0.0:  # 前の銃を下げ、次の銃を上げる
+		var down := swap / SWAP_AT if swap < SWAP_AT else (1.0 - swap) / (1.0 - SWAP_AT)
+		down = smoothstep(0.0, 1.0, down)
+		position += Vector3(0.02, -0.28, 0.05) * down
+		rotation.x -= 0.7 * down
+	# 拳銃のスライド。撃つと下がり、弾切れでは下がったまま止まる
+	var empty: bool = player.weapon.ammo == 0 and model == _models[player.weapon.slot] \
+			and reload < Weapon.RELOAD_SOUNDS.bolt
+	model.slide.position.z = 0.03 if empty else 0.03 * _back
+	_animate_reload(reload)
+
+
+## 弾倉を抜く → 新しい弾倉を差し込む → ボルトを引く。音と同じ時刻で動く
+func _animate_reload(p: float) -> void:
+	model.mag.visible = true
+	if p < 0.0:
+		model.mag.position = Vector3.ZERO
+		model.left_hand.position = Vector3.ZERO
+		return
+	var out: float = Weapon.RELOAD_SOUNDS.mag_out
+	var seat: float = Weapon.RELOAD_SOUNDS.mag_in + 0.03  # 差し込み音の「ガチッ」の瞬間
+	var bolt: float = Weapon.RELOAD_SOUNDS.bolt
+
+	# 銃を手前に傾けて弾倉の口を見せ、終わりに構え直す
+	var tilt := smoothstep(0.0, out, p) * (1.0 - smoothstep(0.86, 1.0, p))
+	position += Vector3(-0.05, 0.1, -0.16) * tilt
+	rotation += Vector3(0.3, 0.3, -0.75) * tilt
+	# ボルトを引く間は銃を下げ、手で照準をふさがない
+	var drop := smoothstep(seat + 0.03, bolt - 0.02, p) * (1.0 - smoothstep(0.86, 1.0, p))
+	position += Vector3(0.05, -0.15, -0.02) * drop
+	rotation += Vector3(-0.1, -0.1, 0.4) * drop
+	# 差し込みとボルトで銃が揺れる
+	var knock := _pulse(p, seat, 0.07)
+	var tug := _pulse(p, bolt + 0.02, 0.09)
+	position += Vector3(0, 0.022 * knock, 0.03 * tug)
+	rotation.x += 0.06 * knock - 0.05 * tug
+
+	const DROP := Vector3(-0.09, -0.34, 0.1)          # 画面の外
+	if p < out:
+		model.left_hand.position = model.at_mag * smoothstep(0.0, out, p)
+	elif p < seat:
+		var gone := smoothstep(out, out + 0.16, p) * (1.0 - smoothstep(seat - 0.2, seat, p))
+		model.mag.position = DROP * gone
+		model.left_hand.position = model.at_mag + DROP * gone
+	elif p < bolt:
+		model.left_hand.position = model.at_mag.lerp(model.at_bolt, smoothstep(seat + 0.03, bolt, p))
+	else:
+		var back := Vector3(0, 0, 0.05) * _pulse(p, bolt + 0.02, 0.09)
+		model.left_hand.position = (model.at_bolt + back).lerp(Vector3.ZERO, smoothstep(bolt + 0.08, 0.98, p))
+
+
+## 時刻 at を中心に、幅 width で 0→1→0
+static func _pulse(p: float, at: float, width: float) -> float:
+	return maxf(0.0, 1.0 - absf(p - at) / width)

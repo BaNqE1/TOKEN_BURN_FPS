@@ -1,0 +1,601 @@
+extends CharacterBody3D
+## 移動本体。入力は `cmd` に集約してあり、テストからも同じ経路で動かせる。
+
+const MovementConfig := preload("res://scripts/player/movement_config.gd")
+const BodyPose := preload("res://scripts/player/body_pose.gd")
+const Snapshot := preload("res://scripts/net/snapshot.gd")
+const Dummy := preload("res://scripts/player/dummy.gd")
+const Weapon := preload("res://scripts/weapons/weapon.gd")
+const ViewModel := preload("res://scripts/weapons/view_model.gd")
+const GunModels := preload("res://scripts/weapons/gun_models.gd")
+const BodySounds := preload("res://scripts/audio/body_sounds.gd")
+const Effects := preload("res://scripts/weapons/effects.gd")
+
+signal respawn_pressed
+signal was_hurt(damage: float, from: Vector3)
+
+enum State { GROUND, AIR, SLIDE, VAULT }
+
+const RADIUS := 0.32
+const STAND_HEIGHT := 1.8
+const CROUCH_HEIGHT := 1.2
+const WORLD_MASK := 1
+
+
+class Command:
+	var move := Vector2.ZERO  # x=右, y=前
+	var jump := false         # 押した瞬間だけ true
+	var jump_held := false    # 押している間。早めに押しても遮蔽に届いたら乗り越える
+	var sprint := false
+	var crouch := false
+	var ads := false
+	var fire := false
+	var fire_pressed := false
+	var reload := false
+	var slot := -1            # 持ち替える先。-1 はそのまま
+	var lean := 0.0
+
+
+@export var config: MovementConfig
+@export var weapon_data: Weapon.WeaponData
+@export var sidearm_data: Weapon.WeaponData = preload("res://data/weapons/pistol.tres")
+@export var local_input := true
+
+var cmd := Command.new()
+var yaw := 0.0
+var pitch := 0.0
+var state := State.GROUND
+var crouched := false
+var sprinting := false
+var lean := 0.0
+var ads := 0.0
+var eye_height := 1.65
+var third_person := false
+var health := 100.0
+var dead := false
+var frozen := false  # ラウンド開始前と、倒れている間。視点だけ動かせる
+var _fall := 0.0
+var weapon := Weapon.new()
+
+var _shape := CapsuleShape3D.new()
+var _probe := CapsuleShape3D.new()
+var _collider := CollisionShape3D.new()
+var _camera := Camera3D.new()
+var _dummy := Dummy.new()
+var _view_model := ViewModel.new()
+var _effects := Effects.new()
+var _sounds := BodySounds.new()
+var _spawn: Transform3D
+
+var _want_slot := -1
+var _crouch_was_held := false
+var _slide_left := 0.0
+var _slide_wait := 0.0
+var _slide_dir := Vector3.ZERO
+var _air_time := 0.0
+var _ground_y := 0.0  # 最後に立っていた床の高さ
+var _land_slow := 0.0
+var _fire_block := 0.0
+var _vault_t := 0.0
+var _vault_from := Vector3.ZERO
+var _vault_to := Vector3.ZERO
+var _vault_top := 0.0
+var _vault_time := 0.4
+var _phase := 0.0
+var _lean_latch := 0.0  # トグル式のとき、傾いたままの向き
+
+# 描画用に、直前と現在の物理フレームの値を持つ
+var _prev_pos := Vector3.ZERO
+var _prev_eye := 1.65
+var _prev_lean := 0.0
+
+
+func _ready() -> void:
+	collision_layer = 2
+	collision_mask = WORLD_MASK
+	floor_snap_length = 0.15
+	_shape.radius = RADIUS
+	_collider.shape = _shape
+	add_child(_collider)
+	_set_height(STAND_HEIGHT)
+	_probe.radius = RADIUS - 0.02
+	_probe.height = CROUCH_HEIGHT - 0.04
+
+	_dummy.top_level = true
+	_dummy.body = Dummy.Body.ARONA
+	add_child(_dummy)
+	_camera.top_level = true
+	_camera.near = 0.03
+	_camera.current = local_input
+	add_child(_camera)
+	_camera.add_child(_view_model)
+	_view_model.visible = local_input
+	add_child(_effects)
+	add_child(weapon)
+	weapon.setup(weapon_data, sidearm_data)
+	weapon.fired.connect(_view_model.on_fired)
+	weapon.fired.connect(_on_fired)
+	weapon.reload_step.connect(func(sound: String) -> void: Sfx.own(sound, -5.0))
+
+	weapon.switched.connect(func(_slot: int) -> void: Sfx.own("draw", -8.0))
+
+	_spawn = global_transform
+	respawn()
+
+
+func spawn_at(at: Transform3D) -> void:
+	_spawn = at
+	respawn()
+
+
+## 相手に送る、いまの体の状態
+func snapshot() -> Snapshot:
+	var out := Snapshot.new()
+	# 実時刻ではなく物理の時刻。fpsが低くても等間隔になり、相手の画面でがたつかない
+	out.time = Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)
+	out.position = global_position
+	out.velocity = velocity if state != State.VAULT else (_vault_to - _vault_from) / _vault_time
+	out.yaw = yaw
+	out.pitch = pitch + deg_to_rad(weapon.recoil.y)
+	out.eye_height = eye_height
+	out.lean = lean
+	out.phase = _phase
+	out.state = state
+	out.slot = weapon.slot
+	return out
+
+
+func respawn() -> void:
+	global_position = _spawn.origin
+	_ground_y = _spawn.origin.y
+	weapon.reset()
+	health = 100.0
+	dead = false
+	_fall = 0.0
+	yaw = _spawn.basis.get_euler().y
+	rotation = Vector3.ZERO
+	pitch = 0.0
+	velocity = Vector3.ZERO
+	state = State.GROUND
+	crouched = false
+	sprinting = false
+	lean = 0.0
+	ads = 0.0
+	eye_height = config.stand_eye
+	_slide_left = 0.0
+	_slide_wait = 0.0
+	_air_time = 0.0
+	_land_slow = 0.0
+	_fire_block = 0.0
+	_crouch_was_held = false
+	_lean_latch = 0.0
+	_set_height(STAND_HEIGHT)
+	_store_previous()
+
+
+func _on_fired(shot: Dictionary) -> void:
+	_effects.show_shot(shot, _view_model.muzzle())
+	Sfx.own(GunModels.SOUNDS[weapon.slot], -4.0)
+	if shot.has("target"):
+		Sfx.own("head" if shot.part == "head" else "hit", -1.0)
+		shot.target.flash_part(shot.part)
+		if shot.killed and shot.part != "head":
+			Sfx.own("kill", -5.0)
+	elif not shot.marks.is_empty():
+		Sfx.at("impact", shot.marks[-1][0] + shot.marks[-1][1] * 0.05, 14.0, -8.0)
+
+
+## 相手の弾が当たった。倒れたかどうかは、撃った側の判定に従う
+func hurt(damage: float, killed: bool, from: Vector3) -> void:
+	if dead:
+		return
+	health = 0.0 if killed else maxf(1.0, health - damage)
+	was_hurt.emit(damage, from)
+	Sfx.own("hit", -3.0)
+	if killed:
+		dead = true
+		frozen = true
+		Sfx.own("land", -4.0)
+
+
+func can_fire() -> bool:
+	return not frozen and state != State.VAULT and _fire_block <= 0.0 and not weapon.reloading() and not weapon.switching()
+
+
+## 弾の飛ぶ向き。反動込みの、画面の中心
+func aim_basis() -> Basis:
+	return Basis(Vector3.UP, yaw - deg_to_rad(weapon.recoil.x)) \
+			* Basis(Vector3.RIGHT, clampf(pitch + deg_to_rad(weapon.recoil.y), -1.55, 1.55))
+
+
+func horizontal_speed() -> float:
+	return Vector2(velocity.x, velocity.z).length()
+
+
+func eye_position() -> Vector3:
+	return global_position + Basis(Vector3.UP, yaw) * _make_pose(eye_height, lean).head()
+
+
+# ---- 入力 ----
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not local_input or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	if event is InputEventMouseMotion:
+		# 物理フレームを待たずに視点へ反映する
+		var scale := Settings.DEG_PER_COUNT * Settings.sensitivity
+		scale /= lerpf(1.0, weapon.data.ads_zoom, ads)
+		var turn := weapon.absorb(Vector2(event.screen_relative.x, -event.screen_relative.y) * scale)
+		yaw = wrapf(yaw - deg_to_rad(turn.x), -PI, PI)
+		pitch = clampf(pitch + deg_to_rad(turn.y), -1.5, 1.5)
+	elif event.is_action_pressed("weapon_1"):
+		_want_slot = 0
+	elif event.is_action_pressed("weapon_2"):
+		_want_slot = 1
+	elif event.is_action_pressed("weapon_swap"):
+		_want_slot = 1 - weapon.slot
+	elif event.is_action_pressed("third_person"):
+		third_person = not third_person
+	elif event.is_action_pressed("respawn"):
+		respawn_pressed.emit()
+
+
+func _read_input() -> void:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		cmd = Command.new()
+		_want_slot = -1
+		return
+	cmd.move = Input.get_vector("left", "right", "back", "forward")
+	cmd.jump = Input.is_action_just_pressed("jump")
+	cmd.jump_held = Input.is_action_pressed("jump")
+	cmd.sprint = Input.is_action_pressed("sprint")
+	cmd.crouch = Input.is_action_pressed("crouch")
+	cmd.ads = Input.is_action_pressed("ads")
+	cmd.fire = Input.is_action_pressed("fire")
+	cmd.fire_pressed = Input.is_action_just_pressed("fire")
+	cmd.reload = Input.is_action_just_pressed("reload")
+	cmd.slot = _want_slot
+	_want_slot = -1
+	cmd.lean = _lean_command(Input.is_action_just_pressed("lean_left"),
+			Input.is_action_just_pressed("lean_right"), Input.get_axis("lean_left", "lean_right"))
+
+
+## 長押し式なら押している向き。トグル式なら、同じキーで戻り、逆のキーで反対へ移る
+func _lean_command(left: bool, right: bool, held: float) -> float:
+	if not Settings.lean_toggle:
+		_lean_latch = 0.0
+		return held
+	if sprinting or state != State.GROUND:
+		_lean_latch = 0.0  # ダッシュ、ジャンプ、スライディング、乗り越えで解除
+	elif left or right:
+		var side := -1.0 if left else 1.0
+		_lean_latch = 0.0 if _lean_latch == side else side
+	return _lean_latch
+
+
+# ---- 物理 ----
+
+func _physics_process(delta: float) -> void:
+	if local_input:
+		_read_input()
+	if frozen:
+		var slot := -1 if dead else cmd.slot
+		cmd = Command.new()
+		cmd.slot = slot
+	_store_previous()
+	_slide_wait = maxf(0.0, _slide_wait - delta)
+	_land_slow = maxf(0.0, _land_slow - delta)
+	_fire_block = maxf(0.0, _fire_block - delta)
+
+	var crouch_pressed := cmd.crouch and not _crouch_was_held
+	_crouch_was_held = cmd.crouch
+
+	if state == State.VAULT:
+		_update_vault(delta)
+	else:
+		_update_move(delta, crouch_pressed)
+
+	var target_eye := config.stand_eye
+	if state == State.SLIDE:
+		target_eye = config.slide_eye
+	elif crouched or state == State.VAULT:
+		target_eye = config.crouch_eye
+	var eye_rate := (config.stand_eye - config.crouch_eye) / config.stance_time
+	eye_height = move_toward(eye_height, target_eye, eye_rate * delta)
+
+	var want_ads := cmd.ads and not sprinting and state != State.VAULT and state != State.SLIDE \
+			and not weapon.reloading() and not weapon.switching()
+	ads = move_toward(ads, 1.0 if want_ads else 0.0, delta / weapon.data.ads_time)
+	_update_lean(delta)
+	weapon.tick(delta, self)
+	for sound: Array in _sounds.update(delta, velocity, state, eye_height):
+		Sfx.own(sound[0], BodySounds.own_db(sound[1]))
+	_phase = wrapf(_phase + horizontal_speed() * delta * 3.2, 0.0, TAU)
+
+
+func _update_move(delta: float, crouch_pressed: bool) -> void:
+	var wish := Basis(Vector3.UP, yaw) * Vector3(cmd.move.x, 0, -cmd.move.y)
+	wish = wish.limit_length(1.0)
+
+	if (cmd.jump or (cmd.jump_held and state == State.AIR)) and _try_vault(wish):
+		return
+
+	var on_floor := is_on_floor()
+	if on_floor:
+		if state == State.AIR:
+			if _air_time > 0.15:
+				_land_slow = config.landing_slow_time
+			state = State.GROUND
+		_air_time = 0.0
+		_ground_y = global_position.y
+	else:
+		_air_time += delta
+		if state == State.SLIDE:
+			_end_slide()
+		state = State.AIR
+
+	if on_floor and state == State.GROUND and crouch_pressed and sprinting \
+			and _slide_wait <= 0.0 and horizontal_speed() >= config.slide_min_speed:
+		state = State.SLIDE
+		_slide_left = config.slide_time
+		_slide_dir = Vector3(velocity.x, 0, velocity.z).normalized()
+		_fire_block = config.slide_to_fire
+
+	_update_stance()
+
+	sprinting = state == State.GROUND and cmd.sprint and not cmd.ads and not cmd.fire and not crouched \
+			and cmd.move.y > 0.5 and _land_slow <= 0.0
+	if sprinting:
+		_fire_block = maxf(_fire_block, config.sprint_to_fire)
+
+	var flat := Vector3(velocity.x, 0, velocity.z)
+	match state:
+		State.SLIDE:
+			_slide_left -= delta
+			var t := 1.0 - maxf(0.0, _slide_left) / config.slide_time
+			flat = _slide_dir * lerpf(config.slide_start_speed, config.slide_end_speed, t)
+			if _slide_left <= 0.0 or (get_real_velocity().length() < 1.0 and t > 0.1):
+				_end_slide()
+		State.GROUND:
+			flat = _ground_velocity(flat, wish, delta)
+		State.AIR:
+			# わずかに寄せられるだけ。踏み切った速さは超えない
+			var limit := maxf(flat.length(), config.air_nudge_speed)
+			var rate := config.air_nudge_accel if flat.length() < config.air_nudge_speed else config.air_accel
+			flat = (flat + wish * rate * delta).limit_length(limit)
+
+	var vertical := velocity.y - config.gravity * delta
+	if on_floor:
+		vertical = 0.0
+		if cmd.jump and _land_slow <= 0.0 and not _blocked_standing():
+			if state == State.SLIDE:
+				_end_slide()
+			flat = flat.limit_length(config.sprint_speed)
+			vertical = sqrt(2.0 * config.gravity * config.jump_height)
+			state = State.AIR
+			sprinting = false
+	velocity = Vector3(flat.x, vertical, flat.z)
+	move_and_slide()
+
+
+func _ground_velocity(flat: Vector3, wish: Vector3, delta: float) -> Vector3:
+	var top := config.walk_speed
+	if sprinting:
+		top = config.sprint_speed
+	if crouched:
+		top = minf(top, config.crouch_speed)
+	if cmd.ads:
+		top = minf(top, config.ads_speed)
+	if _land_slow > 0.0:
+		top *= config.landing_slow_factor
+	if not sprinting and cmd.move.length() > 0.01:
+		var way := cmd.move.normalized()
+		top *= Vector2(way.x * config.strafe_scale, way.y).length()  # 斜めは中間の速さ
+	var time := config.stop_time
+	if wish.length() > 0.01:
+		time = config.sprint_accel_time if sprinting else config.accel_time
+	return flat.move_toward(wish * top, maxf(top, flat.length()) / time * delta)
+
+
+func _end_slide() -> void:
+	_slide_left = 0.0
+	_slide_wait = config.slide_cooldown
+	state = State.GROUND
+
+
+func _update_stance() -> void:
+	var low := cmd.crouch or state == State.SLIDE
+	if low:
+		crouched = true
+	elif crouched and not _blocked_standing():
+		crouched = false
+	_set_height(CROUCH_HEIGHT if crouched else STAND_HEIGHT)
+
+
+func _set_height(height: float) -> void:
+	if not is_equal_approx(_shape.height, height):
+		_shape.height = height
+	_collider.position.y = height * 0.5
+
+
+func _blocked_standing() -> bool:
+	if _shape.height >= STAND_HEIGHT:
+		return false
+	var tall := CapsuleShape3D.new()
+	tall.radius = RADIUS - 0.02
+	tall.height = STAND_HEIGHT - 0.04
+	return _overlaps(tall, global_position + Vector3.UP * (STAND_HEIGHT * 0.5 + 0.02))
+
+
+func _overlaps(shape: Shape3D, at: Vector3) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis.IDENTITY, at)
+	query.collision_mask = WORLD_MASK
+	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+func _ray(from: Vector3, to: Vector3) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK))
+
+
+# ---- リーン ----
+
+func _update_lean(delta: float) -> void:
+	var target := cmd.lean
+	if sprinting or state != State.GROUND:
+		target = 0.0
+	var next := move_toward(lean, target, delta / config.lean_time)
+	# 頭が壁にめり込むなら、入る所まで戻す
+	var head_shape := SphereShape3D.new()
+	head_shape.radius = 0.14
+	var to_world := Basis(Vector3.UP, yaw)
+	for i in 10:
+		if absf(next) < 0.02:
+			break
+		if not _overlaps(head_shape, global_position + to_world * _make_pose(eye_height, next).head()):
+			break
+		next *= 0.8
+	lean = next
+
+
+# ---- 乗り越え ----
+
+func _try_vault(wish: Vector3) -> bool:
+	if cmd.move.y <= 0.1:
+		return false
+	var base := global_position
+	var forward := Basis(Vector3.UP, yaw) * Vector3.FORWARD
+	var hit := _ray(base + Vector3.UP * (config.vault_min_height - 0.05),
+			base + Vector3.UP * (config.vault_min_height - 0.05) + forward * (RADIUS + config.vault_reach))
+	if hit.is_empty() or absf(hit.normal.y) > 0.1:
+		return false
+	var face: Vector3 = -hit.normal
+	if forward.dot(face) < 0.6:
+		return false
+	var wall: float = (hit.position - base).dot(face)
+	# 斜めに越えられない場所(遮蔽の端など)では、まっすぐ越える
+	if Settings.vault_along_movement and _start_vault(_vault_heading(wish, face), face, wall):
+		return true
+	return _start_vault(face, face, wall)
+
+
+## 進行方向。壁に対して浅すぎる角度は、上限の角度まで起こす
+func _vault_heading(wish: Vector3, face: Vector3) -> Vector3:
+	var heading := wish.normalized()
+	var most := deg_to_rad(config.vault_max_angle_deg)
+	var angle := face.signed_angle_to(heading, Vector3.UP)
+	return face.rotated(Vector3.UP, clampf(angle, -most, most))
+
+
+func _start_vault(dir: Vector3, face: Vector3, wall: float) -> bool:
+	var base := global_position
+	var slant := 1.0 / dir.dot(face)  # 斜めだと、同じ厚みでも越える距離が伸びる
+	var over := base + dir * (wall + 0.05) * slant
+	var top := _ray(over + Vector3.UP * (config.vault_max_height + 0.1), over)
+	if top.is_empty() or top.normal.y < 0.9:
+		return false
+	var height: float = top.position.y - base.y
+	if height < config.vault_min_height or top.position.y - _ground_y > config.vault_max_height:
+		return false
+
+	var lift := Vector3.UP * (CROUCH_HEIGHT * 0.5 + 0.03)
+	var landing := Vector3.INF
+	var travel := (wall + 0.05) * slant
+	while travel <= (wall + config.vault_max_thickness + RADIUS) * slant:
+		var spot := base + dir * travel
+		# 途中に高い壁があれば通さない
+		if _overlaps(_probe, spot + Vector3.UP * height + lift):
+			return false
+		if not _overlaps(_probe, spot + lift):
+			landing = spot
+			break
+		travel += 0.05
+	if landing == Vector3.INF:
+		landing = base + dir * (wall + RADIUS + 0.05) * slant + Vector3.UP * height  # 厚い物には上に乗る
+
+	if state == State.SLIDE:
+		_end_slide()
+	state = State.VAULT
+	sprinting = false
+	crouched = true
+	_set_height(CROUCH_HEIGHT)
+	_vault_t = 0.0
+	# 距離が長くても、ダッシュより速くは進まない
+	_vault_time = maxf(config.vault_time, base.distance_to(landing) / config.sprint_speed)
+	_vault_from = base
+	_vault_to = landing
+	_vault_top = base.y + height + 0.03
+	velocity = Vector3.ZERO
+	return true
+
+
+func _update_vault(delta: float) -> void:
+	_vault_t = minf(1.0, _vault_t + delta / _vault_time)
+	var across := smoothstep(0.15, 1.0, _vault_t)
+	var at := _vault_from.lerp(_vault_to, across)
+	if _vault_t < 0.4:
+		at.y = lerpf(_vault_from.y, _vault_top, smoothstep(0.0, 0.4, _vault_t))
+	else:
+		at.y = lerpf(_vault_top, _vault_to.y, smoothstep(0.65, 1.0, _vault_t))
+	global_position = at
+	if _vault_t >= 1.0:
+		var dir := (_vault_to - _vault_from) * Vector3(1, 0, 1)
+		velocity = dir.normalized() * config.vault_exit_speed
+		_air_time = 0.0
+		_fire_block = config.sprint_to_fire
+		state = State.GROUND
+
+
+# ---- 描画 ----
+
+func _store_previous() -> void:
+	_prev_pos = global_position
+	_prev_eye = eye_height
+	_prev_lean = lean
+
+
+func _make_pose(eye: float, lean_amount: float) -> BodyPose:
+	var pose: BodyPose = _dummy.pose
+	pose.set_stance(eye, config)
+	pose.lean = lean_amount
+	pose.pitch = pitch
+	return pose
+
+
+func _process(delta: float) -> void:
+	weapon.update_recoil(delta)
+	var f := Engine.get_physics_interpolation_fraction()
+	var at := _prev_pos.lerp(global_position, f)
+	var turn := Basis(Vector3.UP, yaw)
+	var pose := _make_pose(lerpf(_prev_eye, eye_height, f), lerpf(_prev_lean, lean, f))
+	var head := at + turn * pose.head()
+
+	_dummy.visible = third_person or not local_input
+	if _dummy.visible:
+		_dummy.hold(weapon.slot)
+		pose.phase = _phase
+		pose.set_walk(velocity, yaw, state == State.GROUND)
+		_dummy.global_transform = Transform3D(turn, at)
+		_dummy.apply_pose()
+
+	if not local_input:
+		return
+	var roll := -pose.lean * deg_to_rad(config.lean_camera_roll_deg)
+	_fall = move_toward(_fall, 1.0 if dead else 0.0, delta / 0.35)
+	if _fall > 0.0:
+		var drop := _fall * _fall
+		head.y = lerpf(head.y, at.y + 0.3, drop)
+		roll += drop * 0.9
+	var look := aim_basis() * Basis(Vector3.BACK, roll)
+	_view_model.visible = not third_person and not dead
+	_view_model.update(delta, self)
+	if third_person:
+		var back := head + look * Vector3(0.5, 0.2, 2.6)
+		var hit := _ray(head, back)
+		head = back if hit.is_empty() else hit.position.lerp(head, 0.1)
+	_camera.global_transform = Transform3D(look, head)
+	# 設定は16:9での水平視野角。Godotの縦視野角へ直す
+	var half := tan(deg_to_rad(Settings.fov) * 0.5) * 9.0 / 16.0
+	_camera.fov = rad_to_deg(2.0 * atan(half / lerpf(1.0, weapon.data.ads_zoom, ads)))

@@ -1,0 +1,11 @@
+このゲームは、次の3つの3Dモデルを改変して使っています。
+This game uses modified versions of the following 3D models.
+
+"[Blue Archive Weapon] - Shokuhou Misaki" (https://skfb.ly/oMONx) by yochan.176 is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  改変: 弾倉とスライドを分離、弾倉の胴を追加、照準部分の形を変更、大きさと材質を変更
+
+"[Blue Archive] Shiroko's Rifle" (https://skfb.ly/oESsP) by angeloworks is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  改変: 弾倉と銃床を分離、スコープのレンズと内側の面を除去し内壁を追加、画像を縮小、大きさと材質を変更
+
+"blue-archive-arona (Shadeless)" (https://skfb.ly/oWWJU) by cataverage8 is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  改変: 大きさを変更、骨を動かして姿勢を付ける、ショートパンツを追加
