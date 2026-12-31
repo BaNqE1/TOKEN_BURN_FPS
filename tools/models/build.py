@@ -2,6 +2,7 @@
 import glob, io, json, os, shutil, subprocess, sys, tempfile, zipfile
 import numpy as np
 from PIL import Image
+from scipy.spatial import ConvexHull
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import read_guns as R
 import read_glb as B
@@ -174,7 +175,112 @@ kisaki = [glb_part("mag" if i == 11 else "body", "weapon", *q[2:], np.array([0, 
           for i, q in enumerate(B.split(parts[0]))]
 kisaki_images = {"weapon": glb_picture(images[0], "kisaki")}
 
-json.dump({"ako": {"parts": ako, "images": ako_images}, "kisaki": {"parts": kisaki, "images": kisaki_images}, "scar": {"parts": scar, "images": scar_images}, "rio": {"parts": rio, "images": rio_images}, "tsurugi": {"parts": tsurugi, "images": tsurugi_images},
+# ---- 明星ヒマリの回転式拳銃。前が -X。原点は照星のてっぺんの高さ。弾倉(回る筒)を左へ振り出して込める
+parts, mats, images = glb("*akeboshi_himari*.glb")
+himari = [glb_part("mag" if i in {0, 17, 18, 19, 20, 21} else "body", "weapon", *q[2:], np.array([0, 0.0365, 0]), 1.25, turn)
+          for i, q in enumerate(B.split(parts[0]))]
+himari_images = {"weapon": glb_picture(images[0], "himari")}
+
+# ---- 才羽ミドリの銃。前が -X。原点はスコープの軸
+parts, mats, images = glb("*saiba_midori*.glb")
+midori = [glb_part("mag" if i == 3 else "body", "weapon", *q[2:], np.array([0, 0.0465, 0]), 1.5, turn)
+          for i, q in enumerate(B.split(parts[0]))]
+midori_images = {"weapon": glb_picture(images[0], "midori")}
+
+# ---- ロールケーキ。輪郭線用の外側の面は使わない。原点は持つ側の端で、-Z へ伸びる
+parts, mats, images = glb("roll_cake.glb")
+cake = [glb_part("body", "weapon", *parts[0][2:], np.array([1.97, 0.055, 0]), 0.115, turn)]
+cake_images = {"weapon": glb_picture(images[0], "cake")}
+
+
+# ---- 遮蔽に使う乗り物。当たり判定は、見た目を輪切りにした凸形を並べて作る
+def inside(tri, *limits):
+    """三角形を (軸, 下限, 上限) の範囲で切り取り、残った角の点を返す"""
+    out = []
+    for poly in tri:
+        poly = list(poly)
+        for axis, low, high in limits:
+            for sign, edge in ((1, low), (-1, -high)):
+                cut = []
+                for a, b in zip(poly, poly[1:] + poly[:1]):
+                    da, db = a[axis] * sign - edge, b[axis] * sign - edge
+                    if da >= 0:
+                        cut.append(a)
+                    if (da >= 0) != (db >= 0):
+                        cut.append(a + (b - a) * da / (da - db))
+                poly = cut
+                if not poly:
+                    break
+            if not poly:
+                break
+        out += poly
+    return np.array(out)
+
+
+def hulls(groups, at, scale, rotate):
+    out = []
+    for points in groups:
+        points = np.unique(((points - at) @ rotate.T * scale).round(2), axis=0)
+        out.append(points[ConvexHull(points).vertices].round(3).reshape(-1).tolist())
+    return out
+
+
+def steps(edges):
+    return list(zip(edges, edges[1:]))
+
+
+ALL = (-99, 99)
+flip = np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]], float)  # +X 向きを -Z 向きにする逆。長さの向きを z にそろえる
+
+# シャーレのヘリコプター。長さは約11m。前が +X
+parts, mats, images = glb("*schale_helicopter.glb")
+pieces = B.split(parts[0])
+hull = np.concatenate([pieces[0][2], parts[1][2]])
+shape = [inside(hull, (0, *x), (1, *y)) for x, y in
+         [((-21.2, -17), (-99, 1.5)), ((-21.2, -18.5), (1.5, 5)), ((-21.2, -17), (5, 99)), ((-18.5, -16.5), (1.5, 5)),
+          *[(x, ALL) for x in steps([-17, -13, -9, -4.5])],
+          *[(x, y) for x in steps([-4.5, 1, 6, 11, 13.5]) for y in ((-99, 1.0), (1.0, 6.5))],
+          *[(x, ALL) for x in steps([13.5, 15.5, 17.5, 19.7])]]]
+shape += [pieces[i][2].reshape(-1, 3) for i in (15, 16, 28, 29, 27)]
+shape += [inside(pieces[i][2], (2, *z)) for i in (10, 11) for z in steps([-5.1, -3, 0, 3, 5.1])]
+spot = np.array([0, -8.3, 0])
+heli = {"parts": [glb_part("body", "heli", *p[2:], spot, 0.25, flip) for p in parts], "hulls": hulls([s for s in shape if len(s) > 3], spot, 0.25, flip),
+        "images": {"heli": glb_picture(images[0], "heli")}}
+
+# 吉野ニコのバイク。横に置いてある配達かばんを、座席の後ろに載せる
+parts, mats, images = glb("*yoshino_niko.glb")
+name, m, pos, nor, uv = parts[0]
+bag = pos.mean(1)[:, 2] > 0.25
+pos = pos.copy()
+pos[bag, :, 2] -= 0.6
+small_bits = B.split((name, m, pos[~bag], nor[~bag], uv[~bag]))
+bars = [q[2] for q in small_bits if abs(q[2][..., 2]).max() > 0.17]  # ハンドルの両端
+frame = np.concatenate([q[2] for q in small_bits if abs(q[2][..., 2]).max() <= 0.17])
+shape = [inside(frame, (0, *x), (1, *y)) for x in steps([-0.4, -0.2, -0.02, 0.1, 0.2, 0.32, 0.46, 0.62]) for y in steps([0, 0.2, 0.36, 0.7])]
+shape += [b.reshape(-1, 3) for b in bars] + [inside(pos[bag], (1, 0, 0.68))]
+spot = np.array([0.1, 0, 0])
+bike = {"parts": [glb_part("body", "bike", pos, nor, uv, spot, 1.8, flip)], "hulls": hulls([s for s in shape if len(s) > 5], spot, 1.8, flip),
+        "images": {"bike": glb_picture(images[0], "bike")}}
+
+# 虎丸(戦車)。前が +Z
+parts, mats, images = glb("*toramaru*.glb")
+every = np.concatenate([p[2] for p in parts])
+shape = [inside(parts[1][2], (0, *x), (1, *y)) for x in ((-1, 0), (0, 1)) for y in steps([0, 0.25, 0.7])]
+shape += [inside(every, (1, *y), (2, -1.4, 1.85)) for y in steps([0.25, 0.62, 0.8, 1.03])]
+shape += [inside(every, (1, *y), (2, -1.0, 1.12)) for y in steps([1.03, 1.3, 1.52, 1.66])]
+shape += [inside(every, (1, 1.12, 1.4), (2, *z)) for z in steps([1.12, 1.4, 2.4, 2.7])]
+shape += [inside(every, (1, 0.8, 1.12), (2, 1.86, 2.7))]
+spot = np.array([0, 0.002, 0.2])
+tank = {"parts": [glb_part("body", f"tank{i}", *p[2:], spot, 1.6, np.diag([-1.0, 1, -1])) for i, p in enumerate(parts)],
+        "hulls": hulls([s for s in shape if len(s) > 3], spot, 1.6, np.diag([-1.0, 1, -1])),
+        "images": {"tank0": glb_picture(images[0], "tank0"), "tank1": glb_picture(images[2], "tank1")}}
+for title, each in (("ヘリ", heli), ("バイク", bike), ("戦車", tank)):
+    p = np.concatenate([np.array(q["pos"]).reshape(-1, 3) for q in each["parts"]])
+    print(title, p.min(0).round(2), p.max(0).round(2), "判定", len(each["hulls"]), "個")
+
+json.dump({"himari": {"parts": himari, "images": himari_images}, "midori": {"parts": midori, "images": midori_images},
+           "cake": {"parts": cake, "images": cake_images}, "helicopter": heli, "bike": bike, "tank": tank,
+           "ako": {"parts": ako, "images": ako_images}, "kisaki": {"parts": kisaki, "images": kisaki_images}, "scar": {"parts": scar, "images": scar_images}, "rio": {"parts": rio, "images": rio_images}, "tsurugi": {"parts": tsurugi, "images": tsurugi_images},
            "aru": {"parts": sniper, "images": sniper_images}, "shield": {"parts": shield, "images": hoshino_images},
            "hoshino": {"parts": small, "images": hoshino_images}, "hk": {"parts": quiet, "images": {}, "tints": quiet_tints},
            "shiroko": {"parts": rifle, "images": colors},

@@ -42,4 +42,7 @@ check("自爆は相手の得点", h.get("end2") == ["0", "kill", "2", "0", "fals
       f"{h.get('end2')} {j.get('end2')}")
 check("次のラウンドで体力が戻る", h.get("done") == j.get("done") == ["2", "0", "100.0", "100.0"], f"{h.get('done')} {j.get('done')}")
 check("試合中の装備変更が、相手にもすぐ見える", h.get("refit") == ["8", "7", "true"] and j.get("refit") == ["7", "8", "true"], f"{h.get('refit')} {j.get('refit')}")
+check("ロールケーキを振る動きが相手に見える", h.get("swing") == j.get("swing") == ["true"], f"{h.get('swing')} {j.get('swing')}")
+check("殴られた盾が、両方の画面でのけぞる。体力は減らない", h.get("knock") == j.get("knock") == ["true", "100.0", "100.0"], f"{h.get('knock')} {j.get('knock')}")
+check("盾のない相手は、ロールケーキ1発で倒れる", h.get("cake") == ["true", "false"] and j.get("cake") == ["false", "true"], f"{h.get('cake')} {j.get('cake')}")
 print(f"失敗: {bad}件")

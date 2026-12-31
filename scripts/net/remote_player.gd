@@ -178,6 +178,10 @@ func _show(state: Snapshot) -> void:
 	pose.set_walk(state.velocity, state.yaw, state.state == BodySounds.GROUND)
 	hold(state.kind)
 	guard = state.guard if not dead else -1.0
+	pose.knock = state.knock
+	if swing < 0.0 and state.swing >= 0.0 and not dead:
+		Sfx.at("swing", state.position + Vector3.UP * 1.3, 14.0)
+	swing = state.swing if not dead else -1.0
 	apply_pose()
 	if dead:
 		_arona.halo.visible = false

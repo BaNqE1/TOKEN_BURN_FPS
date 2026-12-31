@@ -5,6 +5,7 @@ extends Node
 
 const Rules := preload("res://scripts/match/rules.gd")
 const Maps := preload("res://scripts/map/maps.gd")
+const Melee := preload("res://scripts/weapons/melee.gd")
 const MatchConfig := preload("res://scripts/match/match_config.gd")
 
 enum Phase { IDLE, FREEZE, LIVE, OVER, DONE }
@@ -226,6 +227,8 @@ func _on_event(title: String, d: Array, who: int) -> void:
 				if down and not player.dead:
 					felled.emit(who, victim, d[2])
 				player.hurt(damage, down, _main.remotes[who].global_position)
+				if d[2] == Melee.BLOCKED:
+					player.knock_shield()
 			elif _main.remotes.has(victim) and not _main.remotes[victim].dead:
 				_main.remotes[victim].hurt(damage, d[4])
 				if _main.remotes[victim].dead:

@@ -55,6 +55,13 @@ static func theme() -> Theme:
 	for state in ["", "_disabled"]:
 		out.set_icon("checked" + state, "CheckButton", _switch(true))
 		out.set_icon("unchecked" + state, "CheckButton", _switch(false))
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		out.set_color(state, "CheckBox", INK)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		out.set_stylebox(state, "CheckBox", flat(Color(0.77, 0.89, 0.99) if state.begins_with("hover") else Color.TRANSPARENT, 6, 4))
+	out.set_stylebox("focus", "CheckBox", focus)
+	out.set_icon("checked", "CheckBox", _tick(true))
+	out.set_icon("unchecked", "CheckBox", _tick(false))
 	# 選択肢の一覧
 	var list := flat(Color.WHITE, 10, 8)
 	list.set_border_width_all(1)
@@ -94,6 +101,22 @@ static func _dot(color: Color) -> ImageTexture:
 	for x in 16:
 		for y in 16:
 			image.set_pixel(x, y, Color(color, color.a * clampf(5.5 - Vector2(x - 7.5, y - 7.5).length(), 0.0, 1.0)))
+	return ImageTexture.create_from_image(image)
+
+
+## 選んだ印の四角
+static func _tick(on: bool) -> ImageTexture:
+	var image := Image.create_empty(22, 22, false, Image.FORMAT_RGBA8)
+	for x in 22:
+		for y in 22:
+			var at := Vector2(x, y)
+			var edge := maxf(absf(x - 10.5), absf(y - 10.5))
+			var color := Color.TRANSPARENT if edge > 10.0 else BLUE if on else Color(0.6, 0.7, 0.8) if edge > 8.0 else Color.WHITE
+			if on:
+				var off := minf(at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2(5, 11), Vector2(9, 15))),
+						at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2(9, 15), Vector2(16.5, 6.5))))
+				color = color.lerp(Color.WHITE, clampf(2.0 - off, 0.0, 1.0))
+			image.set_pixel(x, y, color)
 	return ImageTexture.create_from_image(image)
 
 

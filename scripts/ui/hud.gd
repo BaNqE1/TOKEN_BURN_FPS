@@ -8,6 +8,7 @@ const Loadout := preload("res://scripts/weapons/loadout.gd")
 const Rules := preload("res://scripts/match/rules.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const Look := preload("res://scripts/ui/look.gd")
+const MapPicker := preload("res://scripts/ui/map_picker.gd")
 const ZONE_BAR := 210.0   # エリアの棒の長さ
 const FEED_TIME := 5.0
 
@@ -32,7 +33,11 @@ var _feed: Array[Dictionary] = []  # 撃破の知らせ。新しいものが後�
 var _slayer := ""          # 自分を倒した人
 var _menu := Control.new()
 var _tabs := TabContainer.new()
-var _map_choice := OptionButton.new()
+var _map_choice := OptionButton.new()  # 練習中: その場で移る
+var _map_row: Control
+var _pool_button: Button               # 対戦中: 次からのラウンドで使うマップ
+var _pool_row: Control
+var _picker := MapPicker.new()
 var _map_note := Look.label("", 15, Look.SOFT)
 var _rule_choice := OptionButton.new()
 var _handicap_choice := OptionButton.new()
@@ -130,16 +135,17 @@ func _build_menu() -> void:
 	box.add_child(HSeparator.new())
 	for each: String in Maps.LIST:
 		_map_choice.add_item(Maps.LIST[each][0])
-	_map_choice.add_item(Maps.SHUFFLE)
-	_map_choice.item_selected.connect(func(index: int) -> void:
-		if index == Maps.LIST.size():
-			get_parent().choose_shuffle()
-		else:
-			get_parent().choose_map(Maps.LIST.keys()[index]))
+	_map_choice.item_selected.connect(func(index: int) -> void: get_parent().choose_map(Maps.LIST.keys()[index]))
+	_pool_button = Look.button("", func() -> void: _picker.open(get_parent().shown_pool()))
+	_pool_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_picker.chosen.connect(func(pool: Array) -> void: get_parent().choose_pool(pool))
 	for each in Rules.NAMES:
 		_rule_choice.add_item(each)
 	_rule_choice.item_selected.connect(func(index: int) -> void: get_parent().choose_rule(index == 1))
-	box.add_child(Look.choice("マップ", _map_choice, 110))
+	_map_row = Look.choice("マップ", _map_choice, 110)
+	box.add_child(_map_row)
+	_pool_row = Look.choice("マップ", _pool_button, 110)
+	box.add_child(_pool_row)
 	box.add_child(Look.choice("ルール", _rule_choice, 110))
 	for each in Rules.HANDICAPS:
 		_handicap_choice.add_item(each)
@@ -176,6 +182,7 @@ func _build_menu() -> void:
 	outer.add_child(_resume)
 	_back = Look.button("待機画面に戻る", func() -> void: get_parent().back_to_lobby())
 	outer.add_child(Look.row([_back, Look.button("ゲームを終了", func() -> void: get_tree().quit())]))
+	_menu.add_child(_picker)
 
 
 func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
@@ -270,6 +277,7 @@ func _in_lobby() -> bool:
 
 func set_menu(open: bool) -> void:
 	_menu.visible = open
+	_picker.hide()
 	_tabs.set_tab_hidden(0, _in_lobby())
 	if open:
 		_tabs.current_tab = 1 if _in_lobby() else 0
@@ -286,7 +294,11 @@ func _input(event: InputEvent) -> void:
 	if _take_key(event):
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("menu"):
+	if event.is_action_pressed("menu") and (_picker.visible or get_parent().lobby.picker.visible):
+		_picker.hide()
+		get_parent().lobby.picker.hide()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("menu"):
 		set_menu(not _menu.visible)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("hitboxes"):
@@ -306,6 +318,9 @@ func show_hit(shot: Dictionary) -> void:
 	if shot.part == "shield":
 		_mark = 0.0
 		_hit.text = "盾に防がれた  脚か、横と後ろを狙う"
+		return
+	if shot.part == "shield_break":
+		_hit.text = "盾をのけぞらせた  いまなら体に当たる"
 		return
 	var instant: bool = shot.part == "head" and shot.damage >= Rules.max_health()
 	var text := "%s  %s  %.1fm" % [Target.part_name(shot.part),
@@ -355,16 +370,17 @@ func _update_menu(main: Node, game: Node) -> void:
 	var host_match: bool = main.online() and Net.is_host
 	_back.text = "全員で待機画面に戻る" if host_match else "待機画面に戻る(部屋には残る)" if main.online() else "待機画面に戻る"
 	var free: bool = main.can_choose_map()
-	_map_choice.disabled = not free
 	_rule_choice.disabled = not free
 	_handicap_choice.disabled = not free
 	_handicap_choice.selected = Settings.handicap if free else Rules.handicap
 	_rule_choice.selected = int(Settings.tough if free else Rules.tough)
-	_map_choice.set_item_disabled(Maps.LIST.keys().find("range"), main.online())
-	_map_choice.set_item_disabled(Maps.LIST.size(), not main.online())
-	var shuffle: bool = Settings.shuffle if free else main.shuffle
-	_map_choice.selected = Maps.LIST.size() if main.online() and shuffle else \
-			Maps.LIST.keys().find(Settings.map if host_match else main.map_name)
+	_map_row.visible = not main.online()
+	_pool_row.visible = main.online()
+	_pool_button.disabled = not free
+	if not free:
+		_picker.hide()
+	_pool_button.text = MapPicker.summary(main.shown_pool())
+	_map_choice.selected = Maps.LIST.keys().find(main.map_name)
 	_map_note.text = "部屋を作った人が選びます" if not free else "次のラウンドから変わります" if game.running() else ""
 	_gear[0].selected = Settings.primary
 	_gear[1].selected = Loadout.sidearm_for(Settings.primary, Settings.sidearm)
@@ -392,7 +408,7 @@ func _update_status() -> void:
 
 ## 誰が誰を倒したか
 func show_kill(who: int, victim: int, part: String) -> void:
-	var how: String = {"head": "ヘッドショット", "grenade": "グレネード"}.get(part, "撃破")
+	var how: String = {"head": "ヘッドショット", "grenade": "グレネード", "melee": "ロールケーキ"}.get(part, "撃破")
 	_feed.append({"who": who if who != victim else 0, "victim": victim, "how": "自爆" if who == victim else how, "left": FEED_TIME})
 	if _feed.size() > 5:
 		_feed.pop_front()
@@ -498,6 +514,7 @@ func _draw_ammo() -> void:
 	var has: bool = player.grenades > 0
 	_text(at - Vector2(190, 0), "%s  グレネード %d" % [Settings.key_name("grenade"), player.grenades], 17,
 			Color(1, 1, 1, 0.9 if has else 0.4), HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(at - Vector2(190, 28), "%s  ロールケーキ" % Settings.key_name("melee"), 17, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _draw_feed() -> void:

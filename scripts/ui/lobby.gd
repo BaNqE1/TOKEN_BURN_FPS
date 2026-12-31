@@ -8,8 +8,7 @@ signal ready_pressed(on: bool)
 signal rejoin_pressed
 signal team_pressed
 signal loadout_changed
-signal map_chosen(which: String)
-signal shuffle_chosen
+signal pool_chosen(pool: Array)
 signal rule_chosen(tough: bool)
 signal handicap_chosen(kind: int)
 
@@ -19,6 +18,7 @@ const Rules := preload("res://scripts/match/rules.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const MatchConfig := preload("res://scripts/match/match_config.gd")
 const Look := preload("res://scripts/ui/look.gd")
+const MapPicker := preload("res://scripts/ui/map_picker.gd")
 const PANEL_WIDTH := 500.0
 
 var stage := Stage.new()
@@ -43,7 +43,8 @@ var away := false          # 試合を抜けて、部屋に残ったまま待機
 var waiting_next := false  # 試合の途中で来て、次のラウンドを待っている
 var _names: Array[Label] = [Label.new(), Label.new()]
 var _gear: Array[OptionButton] = []
-var _map := OptionButton.new()
+var _map: Button           # 押すとマップを選ぶ画面が開く
+var picker := MapPicker.new()
 var _map_note := Label.new()
 var _rule := OptionButton.new()
 var _handicap := OptionButton.new()
@@ -68,6 +69,7 @@ func _ready() -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_root.add_child(label)
+	_root.add_child(picker)
 	Net.room_ready.connect(func(code: String) -> void:
 		_code.text = code
 		refresh())
@@ -96,14 +98,10 @@ func _build_panel() -> void:
 	box.add_child(HSeparator.new())
 
 	# ---- マップと装備
-	for each: String in Maps.playable():
-		_map.add_item(Maps.LIST[each][0])
-	_map.add_item(Maps.SHUFFLE)
-	_map.item_selected.connect(func(index: int) -> void:
-		if index == Maps.playable().size():
-			shuffle_chosen.emit()
-		else:
-			map_chosen.emit(Maps.playable()[index])
+	_map = Look.button("", func() -> void: picker.open(get_parent().shown_pool()))
+	_map.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	picker.chosen.connect(func(pool: Array) -> void:
+		pool_chosen.emit(pool)
 		refresh())
 	_map_note.add_theme_font_size_override("font_size", 15)
 	for item: Array in [["主武器", Loadout.PRIMARY_NAMES, "primary"], ["サブ", Loadout.SIDEARM_NAMES, "sidearm"]]:
@@ -254,7 +252,8 @@ func refresh() -> void:
 	_gear[1].selected = sidearm
 	_gear[1].disabled = Loadout.PRIMARY[Settings.primary].shield  # 盾はホシノの拳銃と組
 	var which: String = get_parent().map_name if get_parent() else "arena"
-	_map.selected = Maps.playable().find(which)  # 射撃場にいるときは -1
+	var pool: Array = get_parent().shown_pool() if get_parent() else [which]
+	_map.text = MapPicker.summary(pool)
 	_map.disabled = paired and not Net.is_host
 	_rule.disabled = _map.disabled
 	_handicap.disabled = _map.disabled
@@ -262,10 +261,9 @@ func refresh() -> void:
 	_handicap_row.visible = paired
 	_intro.visible = not paired and not _other.visible  # 一覧が全部入るように
 	_rule.selected = int(Rules.tough if _rule.disabled else Settings.tough)
-	var shuffle: bool = get_parent().shuffle if _map.disabled else Settings.shuffle
-	if shuffle:
-		_map.selected = Maps.playable().size()
-	_map_note.text = ("%d枚を順不同で。同じマップは続かない" % Maps.playable().size() if shuffle else Maps.LIST[which][2] if Maps.LIST.has(which) else "") + ("\nマップとルールは部屋を作った人が選びます" if _map.disabled else "")
+	if _map.disabled:
+		picker.hide()
+	_map_note.text = (Maps.LIST[pool[0]][2] if pool.size() == 1 else "、".join(pool.map(func(k: String) -> String: return Maps.LIST[k][0])) if pool.size() <= 3 else "ラウンドごとに変わります。同じマップは続きません") + ("\nマップとルールは部屋を作った人が選びます" if _map.disabled else "")
 	stage.show_loadout(Loadout.PRIMARY[Settings.primary], Loadout.SIDEARM[sidearm])
 	var enemies: Array = Net.members(1 - me.team) if paired else []
 	_ready_button.disabled = waiting_next

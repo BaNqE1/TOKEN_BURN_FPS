@@ -41,6 +41,11 @@ func _ready() -> void:
 	_dummy_at(Vector3(-7.5, 0, -6), 1.05, 0.0)
 	_dummy_at(Vector3(-6, 0, -6), 1.65, 1.0)
 
+	# 盾を構えた的。殴ると盾がのけぞる
+	var guarded := _dummy_at(Vector3(10, 0, 3.4), 1.65, 0.0, 1.9)
+	guarded.guard = 1.0
+	guarded.apply_pose()
+
 	title = "射撃場"
 	spawns = [Transform3D(Basis.IDENTITY, Vector3(0, 0.01, 6.5)), Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.01, -3.5))]
 	_light()

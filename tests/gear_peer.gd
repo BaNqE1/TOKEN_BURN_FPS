@@ -31,6 +31,9 @@ func _ready() -> void:
 	main.auto_ready = true
 	add_child(main)
 	main.game.phase_changed.connect(_on_phase)
+	main.game.felled.connect(func(who: int, victim: int, part: String) -> void:
+		if part == "melee":
+			line(["cake", who == Net.my_id(), victim == Net.my_id()]))
 	main.game.round_ended.connect(func(winner: int, reason: String) -> void:
 		line(["end", main.game.round_id, winner, reason, main.game.score[0], main.game.score[1],
 				main.player.dead, main.remote.dead]))
@@ -98,13 +101,40 @@ func _on_phase(phase: int) -> void:
 			c.self_scale = 1.0
 			main.grenades._on_threw(player.global_position + Vector3(0.0, 0.5, 0.5), Vector3.ZERO)
 	else:
+		# ロールケーキ: 盾を殴ってのけぞらせる
+		player.global_position = Vector3(1.4 if host else 3.0, 0.01, 1.6)
+		player.yaw = -PI / 2 if host else PI / 2
+		player.pitch = 0.0
+		await wait(0.5)
+		if host:
+			player.cmd.melee = true
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			player.cmd.melee = false
+			line(["swing", player.swing_progress() >= 0.0])
+		else:
+			var seen := false
+			for i in 30:
+				seen = seen or main.remote.swing >= 0.0
+				await get_tree().process_frame
+				await wait(0.01)
+			line(["swing", seen])
+		await wait(0.5 if host else 0.1)
+		line(["knock", (main.remote.pose.knock if host else player.pose_knock()) > 0.9, player.health, main.remote.health])
 		line(["done", main.game.score[0], main.game.score[1], player.health, main.remote.health])
 		# 試合中に、ホストはSCARへ、参加側は盾をやめてショットガンへ
 		Settings.primary = 4 if host else 3
 		main.apply_loadout()
 		await wait(1.0)
 		line(["refit", player.weapon.data.model, main.remote.gun_kind, main.remote.guard < 0.0])
-		await wait(0.4)
+		await wait(0.3)
+		if host:  # 盾をやめた相手を殴って倒す
+			player.cmd.melee = true
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			player.cmd.melee = false
+		await wait(0.6)
+		await wait(0.3)
 		get_tree().quit()
 
 

@@ -14,8 +14,8 @@ const ACTIONS := {
 	"fire": ["射撃", [-MOUSE_BUTTON_LEFT]], "ads": ["狙う", [-MOUSE_BUTTON_RIGHT]], "reload": ["リロード", [KEY_R]],
 	"weapon_1": ["主武器", [KEY_1]], "weapon_2": ["サブ", [KEY_2]],
 	"weapon_swap": ["持ち替え", [-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN]],
-	"grenade": ["グレネード", [KEY_G, -MOUSE_BUTTON_XBUTTON1]], "use": ["ドア・スイッチ", [KEY_F, -MOUSE_BUTTON_XBUTTON2]],
-	"respawn": ["やり直す・もう一度", [KEY_T]], "third_person": ["三人称(練習だけ)", [KEY_V]],
+	"grenade": ["グレネード", [KEY_G, -MOUSE_BUTTON_XBUTTON1]], "melee": ["近接攻撃(ロールケーキ)", [KEY_V, -MOUSE_BUTTON_XBUTTON2]], "use": ["ドア・スイッチ", [KEY_F]],
+	"respawn": ["やり直す・もう一度", [KEY_T]], "third_person": ["三人称(練習だけ)", [KEY_B]],
 	"hitboxes": ["当たり判定の表示(練習だけ)", [KEY_H]],
 }
 const MOUSE_NAMES := {
@@ -34,7 +34,8 @@ var fov := 90.0  # 水平視野角(16:9基準)
 var primary := 0     # loadout.gd の番号
 var sidearm := 0
 var map := "arena"   # 部屋を作ったときのマップ
-var shuffle := false  # true なら、部屋を作ったときにラウンドごとにマップを変える
+var shuffle := false  # true なら、部屋を作ったときに pool の中からラウンドごとにマップを変える
+var pool: Array = []  # ランダムで回すマップ。空なら全部
 var handicap := 0      # 部屋を作ったときの、人数が少ない側へのハンデ。rules.gd の HANDICAPS の番号
 var tough := false    # true なら、部屋を作ったときに体力300のルールにする
 var details := false  # true なら、速さや姿勢も画面に出す
@@ -55,10 +56,11 @@ func _enter_tree() -> void:
 		sensitivity = file.get_value("mouse", "sensitivity", sensitivity)
 		vault_along_movement = file.get_value("play", "vault_along_movement", vault_along_movement)
 		lean_toggle = file.get_value("play", "lean_toggle", lean_toggle)
-		primary = clampi(file.get_value("play", "primary", primary), 0, 5)
-		sidearm = clampi(file.get_value("play", "sidearm", sidearm), 0, 4)
+		primary = clampi(file.get_value("play", "primary", primary), 0, 6)
+		sidearm = clampi(file.get_value("play", "sidearm", sidearm), 0, 5)
 		map = str(file.get_value("play", "map", map))
 		shuffle = file.get_value("play", "shuffle", shuffle) == true
+		pool = file.get_value("play", "pool", pool) if file.get_value("play", "pool", pool) is Array else []
 		tough = file.get_value("play", "tough", tough) == true
 		handicap = clampi(file.get_value("play", "handicap", handicap), 0, 3)
 		gun_sound = clampi(file.get_value("audio", "gun_sound", gun_sound), 0, 2)
@@ -70,6 +72,8 @@ func _enter_tree() -> void:
 			if saved is Array and saved.size() == SLOTS and saved.all(func(v: Variant) -> bool: return v is int):
 				binds[action] = saved
 				_apply(action)
+		if file.has_section("keys") and not file.has_section_key("keys", "melee"):
+			_make_room()
 
 
 func save() -> void:
@@ -85,6 +89,7 @@ func save() -> void:
 	file.set_value("play", "sidearm", sidearm)
 	file.set_value("play", "map", map)
 	file.set_value("play", "shuffle", shuffle)
+	file.set_value("play", "pool", pool)
 	file.set_value("play", "tough", tough)
 	file.set_value("play", "handicap", handicap)
 	file.set_value("audio", "volume", volume)
@@ -104,6 +109,26 @@ func reset_binds() -> void:
 		_apply(action)
 
 
+## 近接攻撃がなかった頃の設定を読んだとき。V は三人称から、サイドボタンはドアから譲り受ける。
+## 自分で別の操作に割り当てていたら、そちらを優先する
+func _make_room() -> void:
+	for i in SLOTS:
+		var code: int = ACTIONS.melee[1][i]
+		var giver: String = ["third_person", "use"][i]
+		var taken := binds.keys().filter(func(other: String) -> bool: return other != "melee" and code in binds[other])
+		if taken.is_empty() or (taken == [giver] and (giver == "third_person" or KEY_F in binds.use)):
+			bind("melee", i, code)
+		else:
+			bind_only("melee", i, 0)
+	if binds.third_person == [0, 0] and not binds.values().any(func(codes: Array) -> bool: return KEY_B in codes):
+		bind("third_person", 0, KEY_B)
+
+
+func bind_only(action: String, index: int, code: int) -> void:
+	binds[action][index] = code
+	_apply(action)
+
+
 ## code を割り当てる。ほかの操作で使っていたら、そちらからは外す。0 なら空にする
 func bind(action: String, index: int, code: int) -> void:
 	if code != 0:
@@ -112,8 +137,7 @@ func bind(action: String, index: int, code: int) -> void:
 				if binds[other][i] == code:
 					binds[other][i] = 0
 					_apply(other)
-	binds[action][index] = code
-	_apply(action)
+	bind_only(action, index, code)
 
 
 ## 押されたキーやボタンの番号。割り当てに使えないものは 0

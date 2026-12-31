@@ -19,7 +19,9 @@ func _run() -> void:
 	await _test_guns()
 	await _test_new_guns()
 	await _test_refit()
+	await _test_new_two()
 	await _test_shield()
+	await _test_melee()
 	await _test_grenade()
 	_test_binds()
 	await _test_maps()
@@ -141,8 +143,9 @@ func _test_new_guns() -> void:
 	await seconds(1.0)
 	player.cmd.fire = false
 	check("SMGは1秒に15発前後", shots in [15, 16], "%d発" % shots)
-	check("SMGは最も連射が速く、ARより反動が小さい", Loadout.PRIMARY.all(func(d): return d.shield or d.rounds_per_minute <= gun.data.rounds_per_minute)
-			and _climb(gun.data) < _climb(Loadout.PRIMARY[0]) * 0.6, "1秒の跳ね %.1f / AR %.1f" % [_climb(gun.data), _climb(Loadout.PRIMARY[0])])
+	check("SMGは最も連射が速く、初弾の跳ねも連射の跳ねもARより大きい", Loadout.PRIMARY.all(func(d): return d.shield or d.rounds_per_minute <= gun.data.rounds_per_minute)
+			and _first(gun.data) > _first(Loadout.PRIMARY[0]) * 3.0 and _first(gun.data) > gun.data.recoil_pattern[1].y * gun.data.recoil_scale * 1.5
+			and _climb(gun.data) > _climb(Loadout.PRIMARY[0]) * 1.5, "1秒の跳ね %.1f / AR %.1f" % [_climb(gun.data), _climb(Loadout.PRIMARY[0])])
 	await pick(1)
 	check("ルガーは8発入り", gun.data.model == Models.AKO and gun.ammo == 8)
 	for each: Resource in Loadout.SIDEARM:
@@ -160,6 +163,10 @@ func _test_new_guns() -> void:
 	for data: Resource in Loadout.PRIMARY + Loadout.SIDEARM:
 		check("鳴らす音がある: " + data.display_name, Sfx.streams.has(Models.SOUNDS[data.model]))
 	check("名前の数が装備と同じ", Loadout.PRIMARY_NAMES.size() == Loadout.PRIMARY.size() and Loadout.SIDEARM_NAMES.size() == Loadout.SIDEARM.size())
+
+
+func _first(data: Resource) -> float:
+	return data.recoil_pattern[0].y * data.recoil_scale
 
 
 ## 撃ち続けたとき、1秒で上へ跳ねる角度
@@ -210,6 +217,145 @@ func _test_refit() -> void:
 	player.frozen = false
 	await reset(Vector3(0, 0, 6.5))
 	check("次のラウンドで替わる", gun.data.model == Models.SNIPER and gun.ammo == 5)
+
+
+## DMR とリボルバー
+func _test_new_two() -> void:
+	await equip(6, 5)
+	var gun: Node = player.weapon
+	check("DMRは60ダメージ、20発、のぞくとスコープ", gun.data.model == Models.MIDORI and gun.ammo == 20 and gun.data.chest_damage == 60.0 and gun.data.scope)
+	check("DMRはどの距離でも胴に2発", ceili(100.0 / gun.data.final_damage("chest", 50.0, 1.0)) == 2 and ceili(100.0 / gun.data.final_damage("belly", 5.0, 1.0)) == 2)
+	shots = 0
+	player.cmd.fire = true
+	player.cmd.fire_pressed = true
+	await ticks(1)
+	player.cmd.fire_pressed = false
+	await seconds(0.8)
+	player.cmd.fire = false
+	check("DMRは押しっぱなしでは1発だけ", shots == 1, "%d発" % shots)
+	shots = 0
+	for i in 120:
+		player.cmd.fire_pressed = i % 4 == 0
+		await ticks(1)
+	player.cmd.fire_pressed = false
+	check("DMRは連打で1秒に5発前後", shots in [5, 6], "%d発" % shots)
+	check("DMRの1発の跳ねはSCARより大きい", _first(gun.data) > _first(Loadout.PRIMARY[4]) * 2.0)
+	await pick(1)
+	check("リボルバーは60ダメージ、6発", gun.data.model == Models.HIMARI and gun.ammo == 6 and gun.data.chest_damage == 60.0)
+	check("リボルバーはサブの中で連射がいちばん遅い", Loadout.SIDEARM.all(func(d): return d == gun.data or d.rounds_per_minute > gun.data.rounds_per_minute))
+	await seconds(0.5)
+	shots = 0
+	for i in 240:
+		player.cmd.fire_pressed = i % 4 == 0
+		await ticks(1)
+	player.cmd.fire_pressed = false
+	check("リボルバーは2秒に4発", shots in [3, 4], "%d発" % shots)
+	check("いちばん新しい銃も、相手に正しく伝わる", Snapshot.unpack(player.snapshot().pack(1)).kind == Models.HIMARI
+			and Models.MODELS.size() - 1 == Models.MIDORI)
+	var fake := Snapshot.new()
+	fake.kind = Models.MODELS.size() - 1
+	check("武器の番号の上限が、武器の数と合っている", Snapshot.unpack(fake.pack(1)).kind == Models.MODELS.size() - 1)
+
+
+func swing() -> void:
+	player.cmd.melee = true
+	await ticks(1)
+	player.cmd.melee = false
+
+
+## ロールケーキ: 届く距離、向き、壁、盾
+func _test_melee() -> void:
+	var data: Resource = player.melee
+	var hits: Array = []
+	player.struck.connect(func(s: Dictionary) -> void: hits.append(s))
+	var who := Target.new()
+	who.body = Dummy.Body.ARONA
+	add_child(who)
+	var lane := Vector3(-8, 0, 6.5)
+	for row: Array in [["正面1.5m", Vector3(0, 0, -1.5), true], ["正面1.9m", Vector3(0, 0, -1.9), true], ["3m", Vector3(0, 0, -3.0), false],
+			["真横", Vector3(1.4, 0, 0), false], ["後ろ", Vector3(0, 0, 1.2), false], ["少し斜め", Vector3(0.6, 0, -1.3), true]]:
+		await equip(0, 0)
+		await reset(lane)
+		who.global_position = lane + row[1]
+		who.health = 100.0
+		who.visible = true
+		who.apply_pose()
+		hits.clear()
+		await swing()
+		check("押した瞬間に振り始める", player.swing_progress() >= 0.0 and not player.can_fire()) if row[0] == "正面1.5m" else null
+		await seconds(data.hit_time + 0.02)
+		check("ロールケーキ %s: %s" % [row[0], "当たる" if row[2] else "当たらない"], hits.size() == int(row[2]))
+		if row[2] and hits.size() == 1:
+			check("  1発100ダメージで倒れる", hits[0].damage == 100.0 and hits[0].killed and not who.visible)
+	await seconds(data.swing_time)
+	check("振り終わると撃てる", player.can_fire())
+	# リロードと持ち替えの途中でも振れる
+	await reset(lane)
+	player.weapon.ammo = 3
+	player.weapon.start_reload()
+	await seconds(0.3)
+	await swing()
+	check("リロードをやめてすぐ振る", player.swing_progress() >= 0.0 and not player.weapon.reloading() and player.weapon.ammo == 3)
+	await seconds(data.swing_time + 0.05)
+	hits.clear()
+	player.cmd.melee = true
+	await seconds(data.swing_time * 0.5)
+	check("押し続けても、振り終わるまで次は出ない", player.swing_progress() > 0.3)
+	player.cmd.melee = false
+	# 壁越し: 射撃場の壁(x=-4、厚さ0.4)をはさむ
+	await reset(Vector3(-4.7, 0, -5.0), -PI / 2)
+	who.global_position = Vector3(-3.3, 0, -5.0)
+	who.health = 100.0
+	who.visible = true
+	who.apply_pose()
+	hits.clear()
+	await swing()
+	await seconds(0.3)
+	check("壁の向こうには当たらない", hits.is_empty())
+	# 盾
+	await reset(lane)
+	who.guard = 1.0
+	for front: bool in [true, false]:
+		who.global_position = lane + Vector3(0, 0, -1.6)
+		who.rotation.y = PI if front else 0.0
+		who.health = 100.0
+		who.visible = true
+		who.apply_pose()
+		hits.clear()
+		await swing()
+		await seconds(data.hit_time + 0.15)
+		if front:
+			var eye := player.eye_position()
+			var shot := func() -> String: return who.raycast(eye, (who.parts.chest.global_position - eye).normalized()).get("part", "")
+			check("正面の盾は、のけぞるだけで倒れない", hits.size() == 1 and hits[0].part == "shield_break" and who.health == 100.0)
+			check("のけぞった盾は、胸を守れない", shot.call() not in ["shield", ""], shot.call())
+			await seconds(data.shield_stagger - 0.6)
+			check("その間は開いたまま", shot.call() not in ["shield", ""], shot.call())
+			await seconds(0.7)
+			check("時間が過ぎると構え直す", shot.call() == "shield" and who.pose.knock == 0.0)
+		else:
+			check("後ろからなら盾があっても倒れる", hits.size() == 1 and hits[0].killed)
+	who.free()
+	# 殴られた側
+	await equip(2, 0)
+	player.knock_shield()
+	await seconds(0.2)
+	player.cmd.slot = 1
+	await ticks(1)
+	player.cmd.slot = -1
+	await seconds(0.5)
+	check("のけぞっている間は、拳銃に替えても撃てない", not player.can_fire() and player.pose_knock() > 0.9)
+	var got: RefCounted = Snapshot.unpack(player.snapshot().pack(1))
+	check("のけぞりが相手に伝わる", got.knock > 0.9 and got.swing < 0.0)
+	await seconds(data.shield_stagger - 0.6)
+	check("時間が過ぎると撃てる", player.can_fire() and player.pose_knock() == 0.0)
+	await swing()
+	await seconds(0.2)
+	got = Snapshot.unpack(player.snapshot().pack(1))
+	check("振っている動きが相手に伝わる", got.swing > 0.2 and got.swing < 0.6, "%.2f" % got.swing)
+	await equip(0, 0)
+	player.knock_shield()
+	check("盾を持っていなければ、のけぞらない", player.pose_knock() == 0.0 and player.can_fire())
 
 
 ## 盾を持つ人を、正面・横・後ろから部位ごとに撃つ
@@ -375,6 +521,20 @@ func _test_binds() -> void:
 			twice += int(used.has(code))
 			used[code] = true
 	check("初期設定に重なりがない", twice == 0)
+	# 近接攻撃がなかった頃の設定を引き継ぐ
+	Settings.bind_only("melee", 0, 0)
+	Settings.bind_only("melee", 1, 0)
+	Settings.bind_only("third_person", 0, KEY_V)
+	Settings.bind_only("use", 1, -MOUSE_BUTTON_XBUTTON2)
+	Settings._make_room()
+	check("前の設定からでも、V とサイドボタンで殴れる", Settings.binds == before, str(Settings.binds.melee))
+	Settings.bind_only("melee", 0, 0)
+	Settings.bind_only("melee", 1, 0)
+	Settings.bind_only("third_person", 0, 0)
+	Settings.bind_only("grenade", 0, KEY_V)
+	Settings._make_room()
+	check("自分で V に割り当てた操作は奪わない", Settings.binds.grenade[0] == KEY_V and Settings.binds.melee[0] == 0)
+	Settings.reset_binds()
 	player.third_person = true
 	player.can_third_person = false
 	check("試合が始まると三人称は解除される", not player.third_person)

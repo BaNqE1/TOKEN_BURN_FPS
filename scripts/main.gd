@@ -14,7 +14,7 @@ const Grenades := preload("res://scripts/weapons/grenades.gd")
 @onready var player: Player = $Player
 var map: MapBase
 var map_name := ""
-var shuffle := false      # つないでいる部屋が、ラウンドごとにマップを変えるか
+var pool: Array = []      # つないでいる部屋で使うマップ。1枚なら毎ラウンド同じ
 var _bag: Array = []      # まだ出ていないマップ
 var remotes := {}         # Net.roster の番号 -> 人形。自分は入らない
 var remote: RemotePlayer: # 最初の敵。1対1なら相手
@@ -40,6 +40,7 @@ func _ready() -> void:
 	add_child(grenades)
 	grenades.setup(self)
 	grenades.hit.connect($HUD.show_hit)
+	player.struck.connect($HUD.show_hit)
 	game.felled.connect($HUD.show_kill)
 	grenades.child_exiting_tree.connect(_refill)
 	player.used.connect(_use)
@@ -62,8 +63,7 @@ func _ready() -> void:
 	show_map(_my_map())
 	add_child(lobby)
 	lobby.loadout_changed.connect(apply_loadout)
-	lobby.map_chosen.connect(choose_map)
-	lobby.shuffle_chosen.connect(choose_shuffle)
+	lobby.pool_chosen.connect(choose_pool)
 	lobby.rule_chosen.connect(choose_rule)
 	lobby.handicap_chosen.connect(choose_handicap)
 	lobby.practice_pressed.connect(close_lobby)
@@ -77,7 +77,21 @@ func _ready() -> void:
 
 ## 自分が選んでいるマップ。知らない名前なら本番マップ
 func _my_map() -> String:
-	return Settings.map if Settings.map in Maps.playable() else "arena"
+	var choice := my_pool()
+	return Settings.map if Settings.map in choice else choice[0]
+
+
+## 自分が選んでいる、試合で使うマップの一覧
+func my_pool() -> Array:
+	if not Settings.shuffle:
+		return [Settings.map if Settings.map in Maps.playable() else "arena"]
+	var out := Maps.clean(Settings.pool)
+	return Maps.playable() if out.is_empty() else out
+
+
+## 画面に出す一覧。参加した側では、部屋を作った人の選んだもの
+func shown_pool() -> Array:
+	return my_pool() if can_choose_map() or pool.is_empty() else pool
 
 
 ## 装備の変更。試合中も、その場で替わる
@@ -102,13 +116,21 @@ func choose_map(which: String) -> void:
 	_tell_map()
 
 
-## ラウンドごとにマップを変えるようにする
-func choose_shuffle() -> void:
-	if online() and not Net.is_host:
+## 試合で使うマップをまとめて選ぶ。2枚以上なら、その中からラウンドごとにランダムで変わる
+func choose_pool(names: Array) -> void:
+	names = Maps.clean(names)
+	if names.is_empty() or (online() and not Net.is_host):
+		return
+	if names.size() == 1:
+		choose_map(names[0])
 		return
 	Settings.shuffle = true
+	Settings.pool = names
 	Settings.save()
+	_bag.clear()
 	if _between_matches():
+		if not map_name in names:
+			show_map(_my_map())
 		_tell_map()
 
 
@@ -144,17 +166,17 @@ func _between_matches() -> bool:
 
 
 func _tell_map() -> void:
-	shuffle = Settings.shuffle
+	pool = my_pool()
 	if online():
-		Net.send_event("map", [map_name, shuffle, Settings.tough, Settings.handicap])
+		Net.send_event("map", [map_name, pool, Settings.tough, Settings.handicap])
 
 
-## 次のラウンドのマップ。ホストだけが決める。変える設定なら、全部を1回ずつ使い切るまで同じものは出ない
+## 次のラウンドのマップ。ホストだけが決める。2枚以上選んであれば、全部を1回ずつ使い切るまで同じものは出ない
 func next_map() -> String:
 	if not Settings.shuffle:
 		return _my_map()
 	if _bag.is_empty():
-		_bag = Maps.playable()
+		_bag = my_pool()
 		_bag.shuffle()
 		if _bag.back() == map_name:  # 続けて同じマップにしない
 			_bag.push_front(_bag.pop_back())
@@ -277,8 +299,8 @@ func _change_team(id: int) -> void:
 
 func _on_event(title: String, d: Array, who: int) -> void:
 	if title == "map" and online() and not Net.is_host and d.size() == 4 and d[0] is String and d[0] in Maps.playable() \
-			and d[1] is bool and d[2] is bool and d[3] is int and _between_matches():
-		shuffle = d[1]
+			and not Maps.clean(d[1]).is_empty() and d[2] is bool and d[3] is int and _between_matches():
+		pool = Maps.clean(d[1])
 		Rules.tough = d[2]
 		Rules.handicap = clampi(d[3], 0, Rules.HANDICAPS.size() - 1)
 		if d[0] != map_name:  # 作り直すと一瞬止まるので、同じなら何もしない
@@ -422,7 +444,7 @@ func _on_joined() -> void:
 func _on_someone(id: int) -> void:
 	Sfx.own("zone_open", -4.0)
 	if Net.is_host and remotes.size() > 1:  # 最初の1人には _on_joined で伝えてある
-		Net.send_event_to(id, "map", [map_name, Settings.shuffle, Settings.tough, Settings.handicap])
+		Net.send_event_to(id, "map", [map_name, my_pool(), Settings.tough, Settings.handicap])
 		if game.running():
 			Net.send_event_to(id, "wait", [])
 

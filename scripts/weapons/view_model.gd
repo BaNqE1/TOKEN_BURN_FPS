@@ -4,6 +4,7 @@ extends Node3D
 const GunModels := preload("res://scripts/weapons/gun_models.gd")
 const Weapon := preload("res://scripts/weapons/weapon.gd")
 const Tail := preload("res://scripts/weapons/grenade_model.gd")
+const Melee := preload("res://scripts/weapons/melee.gd")
 const CYCLE_TIME := 0.75
 const SWAP_AT := 0.4  # 持ち替えのこの時点で、画面外で銃が入れ替わる
 
@@ -15,6 +16,7 @@ var _low := 0.0
 var _bob := 0.0
 var _cycle := 0.0  # 狙撃銃のボルトを引く動き。1→0
 var _tail := Tail.new()  # 投げる手に持つグレネード
+var _cake: Node3D         # 殴る手に持つロールケーキ
 
 
 func _ready() -> void:
@@ -28,6 +30,10 @@ func _ready() -> void:
 	_tail.visible = false
 	add_child(_tail)
 	_tail.top_level = true
+	_cake = Melee.make_cake(true)
+	_cake.top_level = true
+	_cake.visible = false
+	add_child(_cake)
 
 
 func _hold(kind: int) -> void:
@@ -54,13 +60,13 @@ func update(delta: float, player: Node) -> void:
 	_flash = maxf(0.0, _flash - delta)
 	# スコープをのぞいている間は、発射の光で相手を隠さない
 	model.flash.visible = _flash > 0.0 and not model.quiet \
-			and not (model in [_models[GunModels.AR], _models[GunModels.SNIPER], _models[GunModels.TSURUGI], _models[GunModels.SCAR], _models[GunModels.KISAKI]] and player.ads > 0.5)
+			and not (_models.find(model) in GunModels.LONG and player.ads > 0.5)
 	model.visible = not (player.weapon.data.scope and player.ads > 0.9)
 	_cycle = maxf(0.0, _cycle - delta / CYCLE_TIME)
 	model.left_hand.visible = player.guard < 0.0 or player.weapon.reloading()  # 盾を持つ間、左手は盾の裏
 	var reload: float = player.weapon.reload_progress()
 	var lowered: bool = (player.sprinting and reload < 0.0) or player.state == player.State.VAULT \
-			or player.throw_progress() >= 0.0
+			or player.throw_progress() >= 0.0 or player.swing_progress() >= 0.0
 	_low = move_toward(_low, 1.0 if lowered else 0.0, delta / 0.16)
 	_bob += delta * player.horizontal_speed() * 1.9
 	var ads := smoothstep(0.0, 1.0, player.ads)
@@ -84,6 +90,7 @@ func update(delta: float, player: Node) -> void:
 		rotation += Vector3(0.05, 0.05, 0.3) * pull
 	_animate_reload(reload)
 	_animate_throw(player.throw_progress())
+	_animate_swing(player.swing_progress())
 
 
 ## 左手でしっぽを持ち上げ、前へ投げる
@@ -93,6 +100,15 @@ func _animate_throw(p: float) -> void:
 		var at := Vector3(-0.2, -0.32, -0.42).lerp(Vector3(-0.12, -0.02, -0.38), smoothstep(0.0, 0.3, p))
 		at += Vector3(0.05, 0.06, -0.4) * smoothstep(0.36, 0.5, p)
 		_tail.global_transform = get_parent().global_transform * Transform3D(Basis(Vector3.BACK, 0.3), at)
+
+
+## 右上から左下へ、ロールケーキを振り抜く
+func _animate_swing(p: float) -> void:
+	_cake.visible = p >= 0.0
+	if p < 0.0:
+		return
+	_cake.global_transform = get_parent().global_transform * Melee.pose(p, Melee.OWN_PATH)
+	position += Vector3(0.05, -0.16, 0.05) * minf(1.0, p * 8.0)  # 振る間、銃は下へよける
 
 
 ## 弾倉を抜く → 新しい弾倉を差し込む → ボルトを引く。音と同じ時刻で動く

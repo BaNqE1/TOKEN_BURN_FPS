@@ -4,6 +4,7 @@ extends Node3D
 
 const BodyPose := preload("res://scripts/player/body_pose.gd")
 const Arona := preload("res://scripts/player/arona.gd")
+const Melee := preload("res://scripts/weapons/melee.gd")
 const GunModels := preload("res://scripts/weapons/gun_models.gd")
 
 ## 部位名 -> [半径, 両端の中心間の長さ]
@@ -27,6 +28,8 @@ var parts := {}
 var gun := GunModels.create(0)
 var gun_kind := 0     # gun_models.gd の番号
 var guard := -1.0     # 盾の構え。1=構える 0=下げる。負なら盾を持っていない
+var swing := -1.0     # 近接攻撃の進み具合 0..1。負なら振っていない
+var _cake: Node3D
 var _shield: Node3D
 var _segments := {}
 var _radius := {}     # 部位名 -> 半径
@@ -94,10 +97,20 @@ func apply_pose() -> void:
 			_shield = preload("res://models/shield.scn").instantiate()
 			add_child(_shield)
 		_shield.transform = plate
+	var look := pose.look_basis()
+	if swing >= 0.0:
+		var at := pose.head()
+		if _cake == null:
+			_cake = Melee.make_cake()
+			add_child(_cake)
+		_cake.transform = Transform3D(look, at) * Melee.pose(swing, Melee.BODY_PATH)
+		pose.right_at = _cake.transform.origin
+	if _cake:
+		_cake.visible = swing >= 0.0
+	gun.visible = swing < 0.0
 	if _shield:
 		_shield.visible = guard >= 0.0
 	_segments = _arona.apply(pose) if _arona else pose.segments()
-	var look := pose.look_basis()
 	gun.transform = Transform3D(look, pose.head() + look * (BodyPose.GUN + pose.reach + gun.held))
 	for part_name in _segments:
 		var from: Vector3 = _segments[part_name][0]

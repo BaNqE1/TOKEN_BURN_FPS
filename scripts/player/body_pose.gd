@@ -21,6 +21,7 @@ var reach := Vector3.ZERO                     # 銃を前へ突き出す量。�
 var left_grip := Vector3(0, -0.14, -0.19)     # 銃から見た左手の位置。武器で変わる
 var left_at := Vector3.INF                    # 手の位置を直接決めるとき(盾を持つ手)。体の座標
 var right_at := Vector3.INF
+var knock := 0.0                              # 盾が弾かれて、横へ開いている度合い 0..1
 var move_dir := Vector2(0, -1)  # 体から見た進行方向 (x, z)
 var lean_angle := deg_to_rad(35.0)
 var hip_shift := 0.1
@@ -68,7 +69,11 @@ const SHIELD := Vector3(0.6765, 0.953, 0.0825)
 func shield(guard: float) -> Transform3D:
 	var at := head()
 	var top := at.y + lerpf(-0.2, 0.2, guard)
-	return Transform3D(Basis(Vector3.BACK, -lean * lean_angle * 0.4), Vector3(at.x, top - SHIELD.y / 2.0, at.z - 0.47))
+	var out := Transform3D(Basis(Vector3.BACK, -lean * lean_angle * 0.4), Vector3(at.x, top - SHIELD.y / 2.0, at.z - 0.47))
+	if knock > 0.0:
+		out.basis = out.basis * Basis(Vector3.UP, 1.25 * knock)
+		out.origin += Vector3(-0.52, 0.08, 0.2) * knock
+	return out
 
 
 ## 部位名 -> [始点, 終点]

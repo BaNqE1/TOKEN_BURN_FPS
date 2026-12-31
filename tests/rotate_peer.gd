@@ -1,7 +1,7 @@
 extends Node
 ## 2つのプロセスで、ラウンドごとのマップ変更が両方の画面で合うか調べる片方。rotate_check.py が起動する。
 ## 引数: 役(host/join) ポート 記録先。どのラウンドも時間切れで終わる。
-## 1〜14:ラウンドごとに変わる 15〜16:ホストが試合中に「本番マップ」と体力300を選び、15でショットガンを撃つ 17:また変わるようにする
+## 1〜14:選んだ7枚の中でラウンドごとに変わる 15〜16:ホストが試合中に「本番マップ」と体力300を選び、15でショットガンを撃つ 17〜18:2枚を選び直す
 
 var main: Node
 var host := false
@@ -20,6 +20,7 @@ func _ready() -> void:
 	Settings.sidearm = 0
 	Settings.map = "lab" if host else "open"
 	Settings.shuffle = host
+	Settings.pool = ["town", "heli", "depot", "lab", "open", "twin", "small"]
 	Settings.tough = false
 	Settings.handicap = 0
 	var c: Resource = load("res://data/match.tres")
@@ -48,7 +49,7 @@ func _ready() -> void:
 
 func _lobby() -> void:
 	await get_tree().create_timer(0.6).timeout
-	line(["lobby", main.map_name, main.shuffle, main.lobby._map.get_item_text(main.lobby._map.selected)])
+	line(["lobby", main.map_name, main.pool.size(), main.lobby._map.text])
 	main._say_ready()
 
 
@@ -81,7 +82,7 @@ func _on_phase(phase: int) -> void:
 			main.choose_map("arena")
 			main.choose_rule(true)
 		elif host and id == 16:
-			main.choose_shuffle()
+			main.choose_pool(["town", "heli", "nowhere"])
 			main.choose_rule(false)
 		elif not host and id == 3:
 			main.choose_map("small")  # 参加側は変えられない

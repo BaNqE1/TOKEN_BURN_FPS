@@ -13,11 +13,13 @@ const Loadout := preload("res://scripts/weapons/loadout.gd")
 const GrenadeData := preload("res://scripts/weapons/grenade_data.gd")
 const Rules := preload("res://scripts/match/rules.gd")
 const Effects := preload("res://scripts/weapons/effects.gd")
+const Melee := preload("res://scripts/weapons/melee.gd")
 
 signal respawn_pressed
 signal used
 signal threw(from: Vector3, velocity: Vector3)
 signal watch_next
+signal struck(shot: Dictionary)  # ロールケーキが誰かに当たった
 signal was_hurt(damage: float, from: Vector3)
 
 const THROW_TIME := 0.6       # 投げ始めてから銃を構え直すまで
@@ -44,6 +46,7 @@ class Command:
 	var slot := -1            # 持ち替える先。-1 はそのまま
 	var lean := 0.0
 	var grenade := false
+	var melee := false
 
 
 @export var config: MovementConfig
@@ -68,6 +71,9 @@ var can_third_person := true:  # 試合中は false。壁の向こうをのぞ�
 var guard := -1.0             # 盾の構え。1=構える 0=下げて頭を出す。負なら盾なし
 var grenade: GrenadeData = preload("res://data/weapons/grenade.tres")
 var grenades := 1
+var melee: Melee.MeleeData = preload("res://data/weapons/melee.tres")
+var _swing := 0.0             # 殴っている間の残り秒数
+var _knock_left := 0.0        # 盾がのけぞっている残り秒数
 var _throw := 0.0             # 投げている間の残り秒数
 var _bolt := 0.0              # 狙撃銃のボルトの音まで
 var _own_shield: Node3D       # 自分の画面の、透けて見える盾
@@ -177,6 +183,8 @@ func snapshot() -> Snapshot:
 	out.state = state
 	out.kind = weapon.data.model
 	out.guard = guard
+	out.swing = swing_progress()
+	out.knock = pose_knock()
 	return out
 
 
@@ -187,6 +195,8 @@ func respawn() -> void:
 	guard = 1.0 if weapon_data.shield else -1.0
 	grenades = grenade.per_round
 	_throw = 0.0
+	_swing = 0.0
+	_knock_left = 0.0
 	_bolt = 0.0
 	health = Rules.max_health(Net.my_team())
 	dead = false
@@ -246,12 +256,50 @@ func hurt(damage: float, killed: bool, from: Vector3) -> void:
 
 func can_fire() -> bool:
 	return not frozen and state != State.VAULT and _fire_block <= 0.0 and not weapon.reloading() and not weapon.switching() \
-			and _throw <= 0.0
+			and _throw <= 0.0 and _swing <= 0.0 and _knock_left <= 0.0
 
 
 ## 0..1。投げていなければ -1
 func throw_progress() -> float:
 	return 1.0 - _throw / THROW_TIME if _throw > 0.0 else -1.0
+
+
+## 0..1。殴っていなければ -1
+func swing_progress() -> float:
+	return 1.0 - _swing / melee.swing_time if _swing > 0.0 else -1.0
+
+
+## 自分の盾がのけぞっている度合い 0..1
+func pose_knock() -> float:
+	return Melee.knock(_knock_left, melee.shield_stagger)
+
+
+## 盾を殴られた。しばらく横へ弾かれ、守れず、撃てない
+func knock_shield() -> void:
+	if guard >= 0.0 and not dead:
+		_knock_left = melee.shield_stagger
+
+
+## 押したらすぐ振る。リロードと持ち替えは待たず、リロードは取りやめになる
+func _update_melee(delta: float) -> void:
+	if cmd.melee and _swing <= 0.0 and _throw <= 0.0 and _knock_left <= 0.0 and state != State.VAULT:
+		_swing = melee.swing_time
+		weapon.reload_left = 0.0
+		Sfx.own("swing", -5.0)
+	if _swing <= 0.0:
+		return
+	var before := melee.swing_time - _swing
+	_swing = maxf(0.0, _swing - delta)
+	if before < melee.hit_time and melee.swing_time - _swing >= melee.hit_time:
+		var shot := Melee.strike(get_world_3d().direct_space_state, get_tree().get_nodes_in_group("targets"),
+				eye_position(), aim_basis() * Vector3.FORWARD, melee)
+		if shot.is_empty():
+			return
+		shot.killed = shot.target.take_hit(shot)
+		Sfx.own("clang" if shot.part == Melee.BLOCKED else "cake", -1.0)
+		if shot.killed:
+			Sfx.own("kill", -5.0)
+		struck.emit(shot)
 
 
 func parts_in_world() -> Array:
@@ -268,7 +316,7 @@ func shield_plate() -> Array:
 
 
 func _update_throw(delta: float) -> void:
-	if cmd.grenade and grenades > 0 and _throw <= 0.0 and state != State.VAULT:
+	if cmd.grenade and grenades > 0 and _throw <= 0.0 and _swing <= 0.0 and state != State.VAULT:
 		_throw = THROW_TIME
 		grenades -= 1
 		weapon.reload_left = 0.0
@@ -346,6 +394,7 @@ func _read_input() -> void:
 	cmd.fire_pressed = Input.is_action_just_pressed("fire")
 	cmd.reload = Input.is_action_just_pressed("reload")
 	cmd.grenade = Input.is_action_just_pressed("grenade")
+	cmd.melee = Input.is_action_just_pressed("melee")
 	cmd.slot = _want_slot
 	_want_slot = -1
 	cmd.lean = _lean_command(Input.is_action_just_pressed("lean_left"),
@@ -396,13 +445,15 @@ func _physics_process(delta: float) -> void:
 	eye_height = move_toward(eye_height, target_eye, eye_rate * delta)
 
 	var want_ads := cmd.ads and not sprinting and state != State.VAULT and state != State.SLIDE \
-			and not weapon.reloading() and not weapon.switching() and _throw <= 0.0 and not weapon.data.shield
+			and not weapon.reloading() and not weapon.switching() and _throw <= 0.0 and _swing <= 0.0 and not weapon.data.shield
 	ads = move_toward(ads, 1.0 if want_ads else 0.0, delta / weapon.data.ads_time)
 	_update_lean(delta)
 	_update_throw(delta)
+	_update_melee(delta)
+	_knock_left = maxf(0.0, _knock_left - delta)
 	weapon.tick(delta, self)
 	if guard >= 0.0:
-		guard = move_toward(guard, 1.0 if weapon.data.shield else 0.0, delta / 0.25)
+		guard = move_toward(guard, 1.0 if weapon.data.shield and _swing <= 0.0 else 0.0, delta / 0.25)  # 殴る間は頭が出る
 	if _bolt > 0.0:
 		_bolt -= delta
 		if _bolt <= 0.0:
@@ -494,6 +545,8 @@ func _ground_velocity(flat: Vector3, wish: Vector3, delta: float) -> Vector3:
 	if wish.length() > 0.01:
 		time = config.sprint_accel_time if sprinting else config.accel_time
 	top *= minf(weapon.data.move_scale, 0.92 if guard >= 0.0 else 1.0)
+	if _knock_left > 0.0:
+		top *= melee.stagger_move_scale
 	return flat.move_toward(wish * top, maxf(top, flat.length()) / time * delta)
 
 
@@ -661,6 +714,7 @@ func _make_pose(eye: float, lean_amount: float) -> BodyPose:
 	pose.set_stance(eye, config)
 	pose.lean = lean_amount
 	pose.pitch = pitch
+	pose.knock = pose_knock()
 	return pose
 
 
@@ -712,6 +766,7 @@ func _process(delta: float) -> void:
 	if _dummy.visible:
 		_dummy.hold(weapon.data.model)
 		_dummy.guard = guard if not dead else -1.0
+		_dummy.swing = swing_progress()
 		pose.phase = _phase
 		pose.set_walk(velocity, yaw, state == State.GROUND)
 		_dummy.global_transform = Transform3D(turn, at)

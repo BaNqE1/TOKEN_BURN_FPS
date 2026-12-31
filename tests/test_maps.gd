@@ -4,6 +4,9 @@ extends "res://tests/test_movement.gd"
 const Ballistics := preload("res://scripts/weapons/ballistics.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const CELL := 0.25
+## 歩いて上がれるはずの高い所
+const HIGH := {"town": [Vector3(-12.5, 2.7, 0), Vector3(-10.2, 2.7, 0)], "heli": [Vector3(0, 1.2, 0), Vector3(-15.8, 2.7, 0)],
+	"depot": [Vector3(-10, 2.8, 2.5), Vector3(-17, 2.8, 8)]}
 const CLIMB := 0.13  # 1マス進む間に上がれる高さ(坂)
 
 var arena: Node3D
@@ -14,6 +17,8 @@ var half := Vector2.ZERO
 func _run() -> void:
 	get_child(0).free()
 	var only := OS.get_cmdline_user_args()
+	if only.is_empty() or "vehicles" in only:
+		await _vehicles()
 	for which: String in Maps.playable():
 		if which in ["arena", "small"] or (not only.is_empty() and not which in only):
 			continue  # この2枚には専用のテストがある
@@ -27,11 +32,39 @@ func _run() -> void:
 		await ticks(1)
 
 
+## 乗り物: 見えている形と、弾が当たる形が合っているか
+func _vehicles() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for each: Array in [["ヘリ", preload("res://models/helicopter.scn"), 2.9], ["バイク", preload("res://models/bike.scn"), 1.3], ["戦車", preload("res://models/tank.scn"), 2.6]]:
+		var it: Node3D = each[1].instantiate()
+		add_child(it)
+		await ticks(2)
+		space = it.get_world_3d().direct_space_state
+		var mesh: MeshInstance3D = it.find_children("*", "MeshInstance3D")[0]
+		var tri := mesh.mesh.generate_triangle_mesh()
+		var box := mesh.mesh.get_aabb()
+		var through := 0  # 見えているのに弾が抜ける
+		var ghost := 0    # 何もない所で弾が止まる
+		for i in 3000:
+			var to := box.position + Vector3(rng.randf() * box.size.x, rng.randf() * each[2], rng.randf() * box.size.z)
+			var from := Vector3(0, rng.randf_range(0.3, 2.5), 0) + Vector3(12, 0, 0).rotated(Vector3.UP, rng.randf() * TAU)
+			var far := to + (to - from).normalized() * 14.0
+			var seen: Dictionary = tri.intersect_segment(from, far)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, far, 1))
+			through += int(not seen.is_empty() and hit.is_empty())
+			ghost += int(seen.is_empty() and not hit.is_empty())
+		check("%s: 見た目と当たる形が合っている" % each[0], through < 60 and ghost < 180, "3000本中 すり抜け%d 見えない壁%d" % [through, ghost])
+		it.free()
+
+
 func _check(which: String) -> void:
 	var wrong := 0
+	var reach_x := maxi(120, ceili(arena.size.x / 2.0 / 0.147))
+	var reach_z := maxi(98, ceili(arena.size.y / 2.0 / 0.147))
 	for y: float in [6.0, 2.4, 1.0]:  # 屋根の上、2階の床の下、低い窓の下から、それぞれ下を見る
-		for ix in range(-120, 121):
-			for iz in range(-98, 99):
+		for ix in range(-reach_x, reach_x + 1):
+			for iz in range(-reach_z, reach_z + 1):
 				if absf(_floor(ix * 0.147, y, iz * 0.147) - _floor(-ix * 0.147, y, -iz * 0.147)) > 0.01:
 					wrong += 1
 	check(which + ": 180度回しても同じ地形", wrong == 0, "不一致 %d" % wrong)
@@ -42,9 +75,11 @@ func _check(which: String) -> void:
 		await _doors(open)
 		var seen := 0
 		var pierced := 0
+		var lines := []
 		var x: float = arena.spawns[0].origin.x
-		for az in range(-13, 14):
-			for bz in range(-13, 14):
+		var rows := maxi(13, floori((arena.size.y / 2.0 - 0.5) / 0.95))
+		for az in range(-rows, rows + 1):
+			for bz in range(-rows, rows + 1):
 				for h: float in [1.05, 1.65, 2.1]:
 					var a := Vector3(x + 0.4, h, az * 0.95)
 					var b := Vector3(-x - 0.4, 1.6, bz * 0.95)
@@ -53,16 +88,18 @@ func _check(which: String) -> void:
 					if _clear(a, b):
 						seen += 1
 						if h == 1.65 and open:
-							print("  見える z=%.1f → z=%.1f" % [a.z, b.z])
+							lines.append("%.1f→%.1f" % [a.z, b.z])
 					if h > 1.5 and h < 2.0 and Ballistics.trace(space, [], a, (b - a).normalized(), sniper).end.x > -x - 1.0:
 						pierced += 1
 		check("%s: 開始位置から相手の陣地が見えない(ドア%s)" % [which, "開" if open else "閉"], seen == 0 and pierced == 0,
-				"見える%d 狙撃銃で抜ける%d" % [seen, pierced])
+				"見える%d 狙撃銃で抜ける%d %s" % [seen, pierced, " ".join(lines.slice(0, 40))])
 
 	# 歩き(坂あり)と乗り越えだけで行ける場所。ドアは開けた状態
 	var reach := _flood(arena.spawns[0].origin)
 	var other := _flood(arena.spawns[1].origin)
 	check(which + ": 相手の陣地まで歩ける", _cost(reach, arena.spawns[1].origin) > 0.0)
+	for spot: Vector3 in HIGH.get(which, []):
+		check("%s: 高い所まで歩いて上がれる %s" % [which, spot], _cost(reach, spot) > 0.0 and _cost(other, spot * Vector3(-1, 1, -1)) > 0.0)
 	var clear := true
 	for side in 2:
 		for index in arena.spread.size():
@@ -83,7 +120,7 @@ func _check(which: String) -> void:
 		var b := _to_site(other, i)
 		text += "%s %.0fm/%.0fm  " % [arena.zone.names[i], a, b]
 		far = maxf(far, maxf(a, b))
-		if arena.zone.sites[i] == Vector3.ZERO:
+		if arena.zone.sites[i] * Vector3(1, 0, 1) == Vector3.ZERO:
 			fair = fair and absf(a - b) < 0.6
 		else:  # 北と南は、互いに入れ替えた形になっていること
 			fair = fair and absf(a - _to_site(other, arena.zone.sites.find(-arena.zone.sites[i]))) < 0.6 and absf(a - b) < 6.0

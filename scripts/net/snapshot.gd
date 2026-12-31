@@ -1,7 +1,7 @@
 extends RefCounted
-## ある瞬間の体の状態。通信ではこの形だけを送る(43バイト)。
+## ある瞬間の体の状態。通信ではこの形だけを送る(45バイト)。
 
-const SIZE := 43
+const SIZE := 45
 
 var time := 0.0
 var position := Vector3.ZERO
@@ -14,6 +14,8 @@ var phase := 0.0
 var state := 0  # player.gd の State と同じ番号
 var kind := 0   # 持っている武器。gun_models.gd の番号
 var guard := -1.0  # 盾の構え。負なら盾なし
+var swing := -1.0  # 近接攻撃の進み具合 0..1。負なら振っていない
+var knock := 0.0   # 盾がのけぞっている度合い 0..1
 
 
 func pack(seq: int) -> PackedByteArray:
@@ -32,6 +34,8 @@ func pack(seq: int) -> PackedByteArray:
 	out.encode_u8(40, state)
 	out.encode_u8(41, kind)
 	out.encode_u8(42, 255 if guard < 0.0 else roundi(guard * 200.0))
+	out.encode_u8(43, 255 if swing < 0.0 else roundi(swing * 200.0))
+	out.encode_u8(44, roundi(knock * 200.0))
 	return out
 
 
@@ -50,8 +54,10 @@ static func unpack(data: PackedByteArray) -> RefCounted:
 	out.lean = clampf(data.decode_half(36), -1.0, 1.0)
 	out.phase = data.decode_half(38)
 	out.state = clampi(data.decode_u8(40), 0, 3)
-	out.kind = clampi(data.decode_u8(41), 0, 10)
+	out.kind = clampi(data.decode_u8(41), 0, 12)
 	out.guard = -1.0 if data.decode_u8(42) > 200 else data.decode_u8(42) / 200.0
+	out.swing = -1.0 if data.decode_u8(43) > 200 else data.decode_u8(43) / 200.0
+	out.knock = minf(data.decode_u8(44) / 200.0, 1.0)
 	if not (is_finite(out.time) and out.position.is_finite() and out.velocity.is_finite()
 			and is_finite(out.yaw) and is_finite(out.phase)):
 		return null
@@ -71,4 +77,6 @@ func mixed(to: RefCounted, f: float) -> RefCounted:
 	out.state = to.state
 	out.kind = to.kind
 	out.guard = lerpf(guard, to.guard, f) if guard >= 0.0 and to.guard >= 0.0 else to.guard
+	out.swing = lerpf(swing, to.swing, f) if swing >= 0.0 and to.swing >= swing else to.swing
+	out.knock = lerpf(knock, to.knock, f)
 	return out

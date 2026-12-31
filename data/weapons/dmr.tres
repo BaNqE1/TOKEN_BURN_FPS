@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "DMR"
+model = 12
+scope = true
+move_scale = 0.95
+chest_damage = 60.0
+belly_damage = 52.0
+falloff_start = 22.0
+falloff_end = 48.0
+falloff_min = 0.85
+max_thickness_cm = 30.0
+automatic = false
+rounds_per_minute = 300.0
+magazine = 20
+reload_time = 2.3
+draw_time = 0.52
+ads_time = 0.3
+ads_zoom = 2.2
+hip_spread = 4.0
+hip_spread_moving = 2.0
+hip_spread_per_shot = 0.8
+hip_spread_shot_max = 2.6
+recoil_pattern = PackedVector2Array(0.25, 2.7, -0.4, 2.6, 0.5, 2.6, -0.3, 2.6, 0.4, 2.6)
+recoil_random = 0.3
+kick_time = 0.045
+recover_delay = 0.12
+recover_rate = 9.0

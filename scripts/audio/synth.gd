@@ -461,3 +461,49 @@ func locked() -> AudioStreamWAV:
 	_clunk(out, 0.0, 0.7, 1.2)
 	_clunk(out, 0.09, 0.5, 1.2)
 	return _finish(out, 0.5)
+
+
+## リボルバー: 太く短い破裂。スライドがないので、機械の音は混ざらない
+func revolver() -> AudioStreamWAV:
+	var out := _blank(0.6)
+	for i in 28:
+		out[i] += 3.2 * (1.0 - i / 14.0)
+	_band(out, 0.0, 1.5, 150.0, 1500.0, 12000.0)
+	_band(out, 0.0003, 1.7, 52.0, 260.0, 2800.0)
+	_band(out, 0.001, 1.6, 26.0, 60.0, 300.0)
+	for i in out.size():
+		out[i] = tanh(out[i] * 0.9) * (1.0 + 1.0 * exp(-280.0 * i / RATE))
+	_reflect(out, [[0.012, 0.3], [0.026, 0.22], [0.05, 0.14], [0.08, 0.08]])
+	return _finish(out, 0.92, 1.0)
+
+
+## DMR: SCARより鋭く、狙撃銃より短い
+func dmr() -> AudioStreamWAV:
+	var out := _blank(0.6)
+	for i in 26:
+		out[i] += 3.3 * (1.0 - i / 13.0)
+	_band(out, 0.0, 1.5, 140.0, 2000.0, 14000.0)
+	_band(out, 0.0003, 1.7, 44.0, 260.0, 3000.0)
+	_band(out, 0.001, 1.5, 24.0, 55.0, 290.0)
+	_band(out, 0.04, 0.13, 110.0, 1700.0, 6500.0)
+	for i in out.size():
+		out[i] = tanh(out[i] * 0.9) * (1.0 + 0.9 * exp(-270.0 * i / RATE))
+	_reflect(out, [[0.013, 0.28], [0.028, 0.2], [0.053, 0.13], [0.088, 0.08]])
+	return _finish(out, 0.93, 1.0)
+
+
+## 振り回す風切り音
+func swing() -> AudioStreamWAV:
+	var out := _blank(0.28)
+	_band(out, 0.0, 0.9, 16.0, 250.0, 1500.0, 0.06)
+	_band(out, 0.03, 0.4, 24.0, 900.0, 3200.0, 0.05)
+	return _finish(out, 0.6)
+
+
+## ロールケーキが当たった: やわらかいのに重い「ボフッ」
+func cake() -> AudioStreamWAV:
+	var out := _blank(0.35)
+	_band(out, 0.0, 1.6, 24.0, 60.0, 260.0, 0.002)
+	_band(out, 0.0, 0.9, 40.0, 250.0, 900.0, 0.002)
+	_band(out, 0.02, 0.35, 30.0, 500.0, 2200.0, 0.01)
+	return _finish(out, 0.9, 1.4)

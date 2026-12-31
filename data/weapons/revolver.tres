@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "リボルバー"
+model = 11
+chest_damage = 60.0
+belly_damage = 52.0
+falloff_start = 18.0
+falloff_end = 34.0
+falloff_min = 0.75
+wall_entry_loss = 0.2
+wall_loss_per_cm = 0.02
+automatic = false
+rounds_per_minute = 105.0
+magazine = 6
+reload_time = 2.2
+draw_time = 0.36
+ads_time = 0.2
+ads_zoom = 1.2
+hip_spread = 2.0
+hip_spread_moving = 1.1
+hip_spread_per_shot = 1.4
+hip_spread_shot_max = 2.6
+recoil_pattern = PackedVector2Array(0.2, 4.2, -0.3, 4.3, 0.3, 4.3, -0.2, 4.3)
+kick_time = 0.05
+recover_delay = 0.12
+recover_rate = 9.0

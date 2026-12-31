@@ -1,4 +1,4 @@
-このゲームは、次の11の3Dモデルを改変して使っています。
+このゲームは、次の17の3Dモデルを改変して使っています。
 This game uses modified versions of the following 3D models.
 
 "[Blue Archive Weapon] - Shokuhou Misaki" (https://skfb.ly/oMONx) by yochan.176 is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
@@ -34,3 +34,22 @@ This game uses modified versions of the following 3D models.
 
 "[Blue Archive Weapon] - Ryuuge Kisaki" (https://skfb.ly/pB8Us) by yochan.176 is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
   改変: 上の筒を弾倉として分離、照準の光る点を追加、大きさと材質を変更
+
+"Roll Cake" (https://skfb.ly/oKI8L) by copycatypo is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  改変: 輪郭用の面を除去、大きさと材質を変更
+
+"[Blue Archive Weapon] - Akeboshi Himari" (https://skfb.ly/oAx9M) by yochan.176 is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  改変: 弾倉を分離、大きさと材質を変更
+
+"[Blue Archive Weapon] - Saiba Midori" (https://skfb.ly/ozCUF) by yochan.176 is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  改変: 弾倉を分離、大きさと材質を変更
+
+"[Blue Archive Vehicle] - Schale Helicopter" (https://skfb.ly/pwDD6) by A-Time is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  改変: 当たり判定を追加、大きさと材質を変更
+
+"[Blue Archive Vehicle] - Yoshino Niko" (https://skfb.ly/pPrtN) by A-Time is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  改変: 荷物を座席の上に移動、当たり判定を追加、大きさと材質を変更
+
+"Toramaru (Rigged) | Blue Archive" (https://skfb.ly/pI7xJ) by VuckyZ is licensed under CC Attribution-NonCommercial-ShareAlike (http://creativecommons.org/licenses/by-nc-sa/4.0/).
+  改変: 骨を除去、当たり判定を追加、大きさと材質を変更
+  改変した models/tank.scn も同じライセンス(CC BY-NC-SA 4.0)で公開しています。

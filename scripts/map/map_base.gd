@@ -14,11 +14,15 @@ const METAL := Color(0.36, 0.44, 0.55)   # コンテナ。撃ち抜けない
 const DECK_COLOR := Color(0.44, 0.45, 0.47)
 const DOOR := Color(0.72, 0.44, 0.2)     # 開け閉めできる木のドア。撃ち抜ける
 const RISER := Color(0.75, 0.62, 0.25)   # スイッチでせり上がる壁
+const HELICOPTER := preload("res://models/helicopter.scn")  # 長さ11m、高さ4m
+const TANK := preload("res://models/tank.scn")              # 長さ6.4m、高さ2.6m
+const BIKE := preload("res://models/bike.scn")              # 長さ1.8m、高さ1.3m
 const USE_REACH := 2.0
 const LOW_HEIGHT := 1.25
 const STEP_HEIGHT := 0.4  # ジャンプ(0.5m)だけで登れる
 
 var title := ""
+var size := Vector2(40, 28)          # 床の広さ
 var target_body := Target.Body.DUMMY  # 練習の的の見た目と当たり判定
 var spawns: Array[Transform3D] = []  # 陣地の中心。0=西 1=東
 var spread: Array[float] = [0.0, 1.3, -1.3, 2.6, -2.6]  # チームの何人目が、中心から右へ何mの所に立つか
@@ -90,8 +94,18 @@ func _pair(x0: float, x1: float, z0: float, z1: float, height: float, color: Col
 	_box(at * Vector3(-1, 1, -1), size, color, true, density)
 
 
+## 乗り物。当たり判定は見た目に沿った形で、撃ち抜けない。turn(度)=0 で前が -Z。反対側にも、180度回した同じものを置く
+func _vehicle(scene: PackedScene, at: Vector3, turn: float) -> void:
+	for side: int in [0, 1]:
+		var each: Node3D = scene.instantiate()
+		each.position = at if side == 0 else at * Vector3(-1, 1, -1)
+		each.rotation.y = deg_to_rad(turn) + PI * side
+		add_child(each)
+
+
 ## 床、外周の壁、開始位置、自陣の色
-func _shell(size: Vector2, wall: float, spawn_x: float, own_depth: float) -> void:
+func _shell(area: Vector2, wall: float, spawn_x: float, own_depth: float) -> void:
+	size = area
 	var half := size / 2.0
 	_box(Vector3(0, -0.25, 0), Vector3(size.x, 0.5, size.y), FLOOR)
 	for side: int in [-1, 1]:

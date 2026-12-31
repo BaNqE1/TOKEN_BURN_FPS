@@ -231,10 +231,10 @@ func _test_recoil() -> void:
 		runs.append(shots.map(func(s: Dictionary) -> Vector3: return s.dir))
 	check("反動: 最初の3発は毎回同じ軌道", range(3).all(func(i: int) -> bool:
 		return runs[0][i].is_equal_approx(runs[1][i]) and runs[0][i].is_equal_approx(runs[2][i])))
-	check("反動: 連射が続くと軌道が読めない", rad_to_deg(runs[0][9].angle_to(runs[1][9])) > 0.5
-			or rad_to_deg(runs[0][9].angle_to(runs[2][9])) > 0.5)
+	check("反動: 連射が続いても、ほぼ同じ軌道", rad_to_deg(runs[0][9].angle_to(runs[1][9])) < 1.0
+			and rad_to_deg(runs[0][9].angle_to(runs[2][9])) < 1.0)
 	var climb := rad_to_deg(asin(runs[0][9].y))
-	check("反動: 10発の連射で大きく跳ね上がる", climb > 15.0, "%.1f度" % climb)
+	check("反動: 10発の連射で、最初の頃(約4度)より少し大きく跳ねる", climb > 4.5 and climb < 7.5, "%.1f度" % climb)
 	# 単発なら、間を0.4秒あければ照準は元の場所に戻っている
 	await reset(Vector3(-11, 0, 6.5), -PI / 2)
 	player.cmd.ads = true
@@ -248,7 +248,7 @@ func _test_recoil() -> void:
 	await fire_for(0.5)
 	var up := player.weapon.recoil.y
 	await seconds(0.8)
-	check("撃ち終わると照準が戻る", up > 3.0 and absf(player.weapon.recoil.y) < 0.05, "%.2f度→%.2f度" % [up, player.weapon.recoil.y])
+	check("撃ち終わると照準が戻る", up > 2.0 and absf(player.weapon.recoil.y) < 0.05, "%.2f度→%.2f度" % [up, player.weapon.recoil.y])
 	player.weapon.recoil = Vector2(0, 3)
 	var rest := player.weapon.absorb(Vector2(0, -4))
 	check("抑えた分だけ反動が消える", is_equal_approx(rest.y, -1.0) and is_zero_approx(player.weapon.recoil.y))

@@ -62,6 +62,19 @@ func _gun(data: Dictionary, work: String) -> Node3D:
 		node.name = title
 		node.mesh = mesh
 		root.add_child(node)
+	if data.has("hulls"):  # 弾と人が当たる形
+		var body := StaticBody3D.new()
+		body.name = "solid"
+		for flat: Array in data.hulls:
+			var points := PackedVector3Array()
+			for i in range(0, flat.size(), 3):
+				points.append(Vector3(flat[i], flat[i + 1], flat[i + 2]))
+			var shape := ConvexPolygonShape3D.new()
+			shape.points = points
+			var collider := CollisionShape3D.new()
+			collider.shape = shape
+			body.add_child(collider)
+		root.add_child(body)
 	return root
 
 

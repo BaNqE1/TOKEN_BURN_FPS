@@ -13,7 +13,7 @@ signal event_received(title: String, data: Array, who: int)
 signal shot_received(who: int, ends: PackedVector3Array, kind: int)
 
 const APP_ID := 480          # Valve のテスト用ID
-const PROTOCOL := 18         # 通信の形を変えたら増やす。違う版同士はつながない
+const PROTOCOL := 19         # 通信の形を変えたら増やす。違う版同士はつながない
 const PORT := 24567
 const MAX_PLAYERS := 8
 const TEAM_SIZE := 5         # 片方のチームの上限。5対3なども可
@@ -451,7 +451,7 @@ func _shot(who: int, ends: PackedVector3Array, kind: int) -> void:
 			if is_host:
 				for id: int in _others(from):
 					_shot.rpc_id(id, from, ends, kind)
-			shot_received.emit(from, ends, clampi(kind, 0, 10)), true)
+			shot_received.emit(from, ends, clampi(kind, 0, 12)), true)
 
 
 ## ホストまでの片道の時間(秒)。処理の引っかかりを除くため、いちばん速かった往復の半分とみなす

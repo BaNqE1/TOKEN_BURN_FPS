@@ -26,21 +26,23 @@ rows = [[l.strip().split(",") for l in open(p, encoding="utf-8")] for p in logs]
 get = lambda side, k: [r[1:] for r in rows[side] if r[0] == k]
 text = "".join(open(l + ".log", encoding="utf-8", errors="replace").read() for l in logs)
 check("エラーなし", "ERROR" not in text, "\n".join(l for l in text.splitlines() if "ERROR" in l or " at:" in l)[:1500])
-check("参加側の待機画面に、変わる設定が出る", get(1, "lobby") == [["lab", "true", "ラウンドごとに変わる"]], str(get(1, "lobby")))
+check("参加側の待機画面に、変わる設定が出る", get(1, "lobby") == [["lab", "7", "ランダム: 選んだ7枚"]], str(get(1, "lobby")))
 h, j = get(0, "start"), get(1, "start")
 maps = [r[1] for r in h]
 check("18ラウンド", len(h) == len(j) == 18, f"{len(h)}, {len(j)}")
 check("毎ラウンド、両方が同じマップ", maps == [r[1] for r in j], " ".join(maps))
 check("7枚を1回ずつ使い切る", len(set(maps[:7])) == len(set(maps[7:14])) == 7)
+POOL = {"town", "heli", "depot", "lab", "open", "twin", "small"}
+check("選んでいないマップは出ない", set(maps[:14]) == POOL, str(set(maps[:14]) ^ POOL))
 check("続けて同じマップにならない", all(a != b for a, b in zip(maps[:14], maps[1:14])))
 check("試合中に選んだマップは次のラウンドから続く", maps[14:16] == ["arena"] * 2 and get(0, "mid")[13][1] == maps[13], str(maps[13:16]))
-check("また変わるように戻せる", len(maps) == 18 and maps[16] != "arena" and maps[17] != maps[16], str(maps[16:]))
+check("試合中に選び直した2枚だけになる", len(maps) == 18 and set(maps[16:]) == {"town", "heli"}, str(maps[16:]))
 check("開始位置が点対称", all(abs(float(a[2]) + float(b[2])) < 0.11 and abs(float(a[3]) + float(b[3])) < 0.11 for a, b in zip(h, j)))
 check("陣地が毎回入れ替わる", all((float(a[2]) > 0) != (float(b[2]) > 0) for a, b in zip(h, h[1:])))
 check("開始の画面にマップ名が出る", all(r[4] == "true" for r in h + j))
 gaps = [abs(float(a[1]) - float(b[1])) * 1000 for a, b in zip(get(0, "live"), get(1, "live"))]
 check("同時に動き出す", gaps and max(gaps) < 60, "ずれms " + " ".join(f"{g:.0f}" for g in gaps))
-check("抜けると、それぞれ自分の選んだマップに戻る", get(0, "back") and get(1, "back") == [["open", "true"]] and get(0, "back")[0] == ["arena", "true"],
+check("抜けると、それぞれ自分の選んだマップに戻る", get(0, "back") and get(1, "back") == [["open", "true"]] and get(0, "back")[0] in (["town", "true"], ["heli", "true"]),
       f"{get(0, 'back')} {get(1, 'back')}")
 want = ["300.0" if i in (14, 15) else "100.0" for i in range(18)]
 check("体力300は、選んだ次のラウンドから両方に効き、戻せる", all([r[5 + k] for r in s] == want for s in (h, j) for k in (0, 1)), " ".join(r[5] for r in j))
