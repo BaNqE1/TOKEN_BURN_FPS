@@ -302,7 +302,7 @@ func _test_twin() -> void:
 	var gun: Node = player.weapon
 	var view: Node = player._view_model
 	view._hold(Models.TOKI)  # テストでは画面の銃が自動では替わらない
-	check("2丁SMGは24ダメージ、60発、近くの胴に5発", gun.data.model == Models.TOKI and gun.ammo == 60 and gun.data.chest_damage == 24.0 and ceili(100.0 / gun.data.final_damage("chest", 5.0, 1.0) - 0.0001) == 5)
+	check("2丁SMGは20ダメージ、60発、近くの胴に5発", gun.data.model == Models.TOKI and gun.ammo == 60 and gun.data.chest_damage == 20.0 and ceili(100.0 / gun.data.final_damage("chest", 5.0, 1.0) - 0.0001) == 5)
 	check("相手にも2丁SMGと伝わる", Snapshot.unpack(player.snapshot().pack(1)).kind == Models.TOKI)
 	await seconds(0.6)
 	var hip: float = gun.spread(player)
@@ -342,7 +342,8 @@ func _test_twin() -> void:
 		await seconds(0.5)
 		check("2丁SMGで%sへ走り撃ち" % row[0], player.sprinting == row[2] and shots >= 8 and (absf(player.horizontal_speed() - pace) < 0.1) == row[2],
 				"%.1f m/s、%d発、散り%.2f度" % [player.horizontal_speed(), shots, gun.spread(player)])
-		check("動きながらでも散りは2.5度まで(%s)" % row[0], gun.spread(player) <= 2.51)
+		var most := 4.0 if row[2] else 2.5
+		check("動きながらの散りは%.1f度まで(%s)" % [most, row[0]], gun.spread(player) <= most + 0.01 and (gun.spread(player) > 3.4) == row[2], "%.2f度" % gun.spread(player))
 	await equip(0, 0)
 	player.cmd.move = Vector2(1, 0)
 	player.cmd.sprint = true

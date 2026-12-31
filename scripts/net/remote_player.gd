@@ -12,6 +12,8 @@ const INTERVAL := 1.0 / 60.0
 const MAX_DELAY := 0.12
 const MAX_PREDICT := 0.06    # 途切れたとき、速度で先を補う上限
 const START_SKIP := 12
+const TAG_SIZE := 0.0011      # 名前の大きさ
+const TAG_DEAD := 0.45       # 倒れた人の名前は、この割合まで小さくする
 const TELEPORT := 2.0        # これ以上離れたら、滑らせずに瞬間移動させる
 
 var config: MovementConfig = preload("res://data/movement.tres")
@@ -46,7 +48,7 @@ func _ready() -> void:
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.no_depth_test = true
 	tag.fixed_size = true
-	tag.pixel_size = 0.0011
+	tag.pixel_size = TAG_SIZE
 	tag.font_size = 38
 	tag.outline_size = 12
 	tag.modulate = Color(0.45, 0.8, 1.0)
@@ -173,6 +175,8 @@ func _show(state: Snapshot) -> void:
 	var turn := Basis(Vector3.UP, state.yaw) * Basis(Vector3.RIGHT, _fall * _fall * PI / 2)  # 倒れたら後ろへ
 	global_transform = Transform3D(turn, state.position + Vector3.UP * 0.17 * _fall)
 	tag.position.y = state.eye_height + 0.62  # 輪より上
+	tag.pixel_size = TAG_SIZE * (TAG_DEAD if dead else 1.0)
+	tag.transparency = 0.4 if dead else 0.0
 	pose.set_stance(state.eye_height, config)
 	pose.lean = state.lean
 	pose.pitch = state.pitch

@@ -117,6 +117,8 @@ func start_reload() -> void:
 func spread(player: Node) -> float:
 	var hip := data.hip_spread + _heat
 	hip += data.hip_spread_moving * clampf(player.horizontal_speed() / 4.0, 0.0, 1.0)
+	if player.sprinting:
+		hip += data.hip_spread_running
 	if player.crouched:
 		hip *= data.hip_crouch_scale
 	var out: float = hip * lerpf(1.0, data.ads_spread, player.ads)

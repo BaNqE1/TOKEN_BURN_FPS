@@ -51,6 +51,7 @@ const Rules := preload("res://scripts/match/rules.gd")
 @export_group("腰だめの拡散 (度・中心からの最大角)")
 @export var hip_spread := 2.2
 @export var hip_spread_moving := 1.4    ## 移動中に足す量
+@export var hip_spread_running := 0.0   ## ダッシュ中に、さらに足す量。走りながら撃てる銃(run_gun)だけに効く
 @export var hip_spread_per_shot := 0.25
 @export var hip_spread_shot_max := 1.8
 @export var hip_crouch_scale := 0.8
