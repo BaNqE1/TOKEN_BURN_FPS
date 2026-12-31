@@ -58,7 +58,7 @@ func _ready_late() -> void:
 	main._say_ready()
 
 
-## 試合中に片方が抜けると、2人とも待機画面に戻り、ホストの部屋は残る
+## 試合中に片方が待機画面へ戻ると、2人とも戻り、通信は切れない
 func _leave_check() -> void:
 	line(["play", main.lobby.visible])
 	await get_tree().create_timer(0.4).timeout

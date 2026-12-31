@@ -21,8 +21,7 @@ func _ready() -> void:
 	spawns = [Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(-11, 0.01, 0)),
 			Transform3D(Basis(Vector3.UP, PI / 2), Vector3(11, 0.01, 0))]
 	# 自陣が分かるように床の色を変える(青=西、赤=東)
-	_box(Vector3(-10.6, 0.003, 0), Vector3(2.8, 0.006, 16), Color(0.24, 0.31, 0.42), false)
-	_box(Vector3(10.6, 0.003, 0), Vector3(2.8, 0.006, 16), Color(0.42, 0.28, 0.26), false)
+	_own_floors(10.6, 2.8, 16)
 	zone = ControlZone.new()
 	add_child(zone)
 	_light()

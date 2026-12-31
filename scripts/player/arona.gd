@@ -20,10 +20,13 @@ const SKIRT := ["SkirtF00", "SkirtF_L_00", "SkirtF_R_00", "SkirtL00", "SkirtR00"
 ## リボンの両端を寝かせる角度 [左右(rad), 前後(rad)]。髪の輪郭からはみ出さず、遮蔽から頭より先に見えない
 const RIBBON := {"Bone079": [1.2, 0.4], "Bone083": [-1.7, -0.5]}
 const SHORTS := Color(0.13, 0.2, 0.36)
+const ENEMY_SHORTS := Color(0.36, 0.08, 0.1)
+const ENEMY_PAINT := {"Object_7": 1.6, "Object_15": 3.2, "Object_17": 1.0}  # 服、髪、輪 -> 赤くする強さ
 
 var halo: Node3D
 var _shorts := {}   # スカートの下にはかせる、不透明なショートパンツ
 var _skeleton: Skeleton3D
+static var _enemy := {}  # 敵の色の材質。全員で使い回す
 var _to_body := Transform3D(TURN.scaled(Vector3.ONE * SCALE), Vector3.ZERO)
 var _index := {}
 var _rest := {}     # 骨の番号 -> 初期姿勢(モデル全体から見た)
@@ -53,6 +56,21 @@ func _init() -> void:
 		_shorts[title] = part
 	for mesh: GeometryInstance3D in scene.find_children("*", "MeshInstance3D"):
 		mesh.extra_cull_margin = 1.0  # しゃがみや倒れた姿で、画面端で消えないように
+
+
+## 敵なら服と髪を赤くする。味方は元の青
+func paint(enemy: bool) -> void:
+	for title: String in ENEMY_PAINT:
+		var mesh: MeshInstance3D = _skeleton.get_node(title)
+		if not _enemy.has(title):
+			var made := ShaderMaterial.new()
+			made.shader = preload("res://shaders/enemy.gdshader")
+			made.set_shader_parameter("paint", mesh.get_active_material(0).albedo_texture)
+			made.set_shader_parameter("gain", ENEMY_PAINT[title])
+			_enemy[title] = made
+		mesh.set_surface_override_material(0, _enemy[title] if enemy else null)
+	for part: MeshInstance3D in _shorts.values():
+		part.mesh.material.albedo_color = ENEMY_SHORTS if enemy else SHORTS
 
 
 ## 姿勢を反映し、部位名 -> [始点, 終点](足元が原点、前が -Z)を返す

@@ -23,9 +23,7 @@ func _ready() -> void:
 	_half()
 	spawns = [Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(-18.5, 0.01, 0)),
 			Transform3D(Basis(Vector3.UP, PI / 2), Vector3(18.5, 0.01, 0))]
-	# 自陣が分かるように床の色を変える(青=西、赤=東)
-	_box(Vector3(-18.15, 0.003, 0), Vector3(3.7, 0.006, 28), Color(0.24, 0.31, 0.42), false)
-	_box(Vector3(18.15, 0.003, 0), Vector3(3.7, 0.006, 28), Color(0.42, 0.28, 0.26), false)
+	_own_floors(18.15, 3.7, 28)
 	zone = ControlZone.new()
 	zone.half_size = ZONE
 	add_child(zone)

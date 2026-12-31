@@ -10,6 +10,7 @@ const MatchConfig := preload("res://scripts/match/match_config.gd")
 enum Phase { IDLE, FREEZE, LIVE, OVER, DONE }
 
 signal phase_changed(phase: Phase)
+signal felled(who: int, victim: int, part: String)  # who == victim なら自爆
 signal round_ended(winner: int, reason: String)  # winner: 0 / 1、引き分けは -1
 
 const REASONS := {"kill": "撃破", "zone": "エリアを制圧", "time": "時間切れ", "both": "相打ち"}
@@ -162,9 +163,11 @@ func _apply_start(id: int, freeze: float, which: String, tough: bool) -> void:
 	var side := (me() + round_id + 1) % 2
 	var order: int = maxi(0, Net.members(me()).find(Net.my_id()))
 	_main.player.spawn_at(_main.map.spawn_spot(side, order))
+	_main.map.paint_sides(side)
 	_main.player.frozen = true
 	for each: Node in _main.remotes.values():
-		each.revive()
+		if not Net.roster[each.id].away:
+			each.revive()
 	_main.grenades.clear()
 	_main.map.reset_doors()
 	if _main.map.zone:
@@ -188,6 +191,8 @@ func _apply_end(winner: int, reason: String) -> void:
 ## 自分の弾かグレネードが敵に当たった
 func report_hit(victim: int, part: String, damage: float, killed: bool) -> void:
 	Net.send_event("hit", [round_id, victim, part, damage, killed])
+	if killed:
+		felled.emit(Net.my_id(), victim, part)
 
 
 ## 自分のグレネードを自分で受けた
@@ -213,12 +218,19 @@ func _on_event(title: String, d: Array, who: int) -> void:
 			var damage := clampf(d[3], 0.0, Rules.max_health())
 			if victim == Net.my_id():
 				var player: Node = _main.player
-				player.hurt(damage, d[4] or player.health - damage <= 0.001, _main.remotes[who].global_position)
+				var down: bool = d[4] or player.health - damage <= 0.001
+				if down and not player.dead:
+					felled.emit(who, victim, d[2])
+				player.hurt(damage, down, _main.remotes[who].global_position)
 			elif _main.remotes.has(victim) and not _main.remotes[victim].dead:
 				_main.remotes[victim].hurt(damage, d[4])
+				if _main.remotes[victim].dead:
+					felled.emit(who, victim, d[2])
 		"start":  # [ラウンド, 動けるまでの秒, 得点, 得点, マップ, 体力300か]
 			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_BOOL]) or not is_finite(d[1]) \
 					or not d[4] in Maps.playable():
+				return
+			if _main.lobby.away or Net.roster[Net.my_id()].away:  # 待機画面にいる
 				return
 			if phase == Phase.IDLE:  # 試合の途中から入った
 				_main.enter_match()
@@ -251,14 +263,6 @@ static func _fits(data: Array, types: Array) -> bool:
 
 # ---- 画面に出す文 ----
 
-func score_text() -> String:
-	var clock := "%d:%02d" % [ceili(time_left) / 60, ceili(time_left) % 60]
-	if _main.duel():
-		return "自分 %d  -  %d 相手      %s" % [score[me()], score[1 - me()], clock]
-	return "味方 %d  -  %d 敵      %s      残り %d 対 %d" % [score[me()], score[1 - me()], clock,
-			_main.living(me()), _main.living(1 - me())]
-
-
 func headline() -> String:
 	match phase:
 		Phase.FREEZE:
@@ -272,5 +276,5 @@ func headline() -> String:
 			var why := "全滅" if last_reason == REASONS.kill and not _main.duel() else last_reason
 			return "%s\n%s" % [result, why]
 		Phase.DONE:
-			return "%s\n%d - %d\n%s でもう一度   Esc から待機画面へ" % ["勝利!" if last_winner == me() else "敗北", score[me()], score[1 - me()], Settings.key_name("respawn")]
+			return "%s   %d - %d\n%s でもう一度   Esc からメニューを開くと待機画面へ戻れます(部屋はそのまま)" % ["勝利!" if last_winner == me() else "敗北", score[me()], score[1 - me()], Settings.key_name("respawn")]
 	return ""

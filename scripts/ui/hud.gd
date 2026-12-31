@@ -7,29 +7,36 @@ const STATE_NAMES := ["地上", "空中", "スライディング", "乗り越え
 const Loadout := preload("res://scripts/weapons/loadout.gd")
 const Rules := preload("res://scripts/match/rules.gd")
 const Maps := preload("res://scripts/map/maps.gd")
+const Look := preload("res://scripts/ui/look.gd")
+const ZONE_BAR := 210.0   # エリアの棒の長さ
+const FEED_TIME := 5.0
 
 @export var player: Player
 
 var _status := Label.new()
 var _play := Control.new()   # 遊んでいる間だけ出すもの
 var _cross := Control.new()
-var _ammo := Label.new()
+var _board := Control.new()  # 得点、エリア、体力、弾、撃破の知らせ
 var _hit := Label.new()
 var _mark := 0.0
 var _killed := false
 var _hit_time := 0.0
 var _show_hitboxes := false
-var _zone := Label.new()
-var _score := Label.new()
-var _headline := Label.new()
-var _health := Label.new()
+var _headline := Label.new()    # 大きい知らせ
+var _subline := Label.new()     # その下の小さい説明
+var _banner := PanelContainer.new()
+var _watch := Label.new()       # 観戦中の相手
 var _pain := 0.0           # 撃たれた直後の赤み
 var _pain_from := Vector3.ZERO
+var _feed: Array[Dictionary] = []  # 撃破の知らせ。新しいものが後ろ
+var _slayer := ""          # 自分を倒した人
+var _menu := Control.new()
+var _tabs := TabContainer.new()
 var _map_choice := OptionButton.new()
-var _map_note := Label.new()
+var _map_note := Look.label("", 15, Look.SOFT)
 var _rule_choice := OptionButton.new()
 var _back: Button
-var _menu := PanelContainer.new()
+var _resume: Button
 var _use_hint := Label.new()
 var _keys := {}              # 操作 -> 割り当てボタン2つ
 var _capture := []           # 入力を待っている [操作, 何番目]
@@ -44,30 +51,40 @@ func _ready() -> void:
 	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cross.draw.connect(_draw_cross)
 	_play.add_child(_cross)
-	for item in [[_status, 20], [_ammo, 36], [_hit, 20], [_zone, 24], [_score, 28],
-			[_headline, 44], [_health, 36], [_use_hint, 22]]:
+	_board.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_board.draw.connect(_draw_board)
+	_play.add_child(_board)
+	for item in [[_status, 15], [_hit, 18], [_headline, 40], [_subline, 20], [_use_hint, 22], [_watch, 22]]:
 		var label: Label = item[0]
 		label.add_theme_font_size_override("font_size", item[1])
-		label.add_theme_constant_override("outline_size", 6)
-		label.add_theme_color_override("font_outline_color", Color.BLACK)
-		_play.add_child(label)
-	_status.position = Vector2(20, 16)
-	_ammo.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 30)
-	_ammo.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_ammo.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		label.add_theme_constant_override("outline_size", 5)
+		label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		if label not in [_headline, _subline]:
+			_play.add_child(label)
+	_status.position = Vector2(20, 14)
+	_status.modulate.a = 0.85
 	_hit.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 120)
 	_hit.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_zone.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 56)
-	_zone.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_score.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
-	_score.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_headline.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 120)
-	_headline.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_headline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_play.add_child(_banner)
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 150)
+	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var lines := VBoxContainer.new()
+	_banner.add_child(lines)
+	for label: Label in [_headline, _subline]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lines.add_child(label)
+	_watch.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 40)
+	_watch.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_watch.add_theme_stylebox_override("normal", Look.flat(Look.SHADE, 8, 10))
+	var band := Look.flat(Look.SHADE, 14, 14)
+	band.content_margin_left = 36
+	band.content_margin_right = 36
+	_banner.add_theme_stylebox_override("panel", band)
 	_use_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 250)
 	_use_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_health.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 30)
-	_health.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_use_hint.add_theme_stylebox_override("normal", Look.flat(Look.SHADE, 8, 8))
 	player.was_hurt.connect(func(_damage: float, from: Vector3) -> void:
 		_pain = 1.0
 		_pain_from = from)
@@ -77,61 +94,28 @@ func _ready() -> void:
 
 
 func _build_menu() -> void:
+	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu.theme = Look.theme()
+	add_child(_menu)
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.06, 0.1, 0.5)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu.add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
-	center.add_child(_menu)
-	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 24)
-	_menu.add_child(margin)
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.1, 0.12, 0.16, 0.96)
-	back.set_corner_radius_all(12)
-	_menu.add_theme_stylebox_override("panel", back)
-	var box := VBoxContainer.new()
-	box.custom_minimum_size.x = 560
-	box.add_theme_constant_override("separation", 12)
-	margin.add_child(box)
-	var outer := box
-	var tabs := TabContainer.new()
-	outer.add_child(tabs)
-	box = _tab(tabs, "設定")
-	_add_number(box, "マウス感度(CSと同じ値)", 0.05, 10.0, 0.01, Settings.sensitivity,
-			func(v: float) -> void: Settings.sensitivity = v)
-	_add_number(box, "音量", 0, 100, 5, Settings.volume,
-			func(v: float) -> void:
-				Settings.volume = v
-				Sfx.apply_volume())
-	var guns := HBoxContainer.new()
-	var guns_title := Label.new()
-	guns_title.text = "銃声(選ぶと鳴ります)"
-	guns_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	guns.add_child(guns_title)
-	var choice := OptionButton.new()
-	for title in ["乾いた", "重い", "室内で響く"]:
-		choice.add_item(title)
-	choice.selected = Settings.gun_sound
-	choice.item_selected.connect(func(index: int) -> void:
-		Settings.gun_sound = index
-		Sfx.change_gun_sound())
-	guns.add_child(choice)
-	box.add_child(guns)
-	_add_number(box, "視野角(水平)", 70, 110, 1, Settings.fov,
-			func(v: float) -> void: Settings.fov = v)
-	_add_switch(box, "リーンをトグル式にする(オフ: 長押し)", Settings.lean_toggle,
-			func(on: bool) -> void: Settings.lean_toggle = on)
-	_add_switch(box, "斜めの乗り越えは進行方向へ(オフ: まっすぐ)", Settings.vault_along_movement,
-			func(on: bool) -> void: Settings.vault_along_movement = on)
-	_build_keys(tabs)
-	box = outer
+	_menu.add_child(center)
+	var panel := PanelContainer.new()
+	center.add_child(panel)
+	var outer := VBoxContainer.new()
+	outer.custom_minimum_size.x = 680
+	outer.add_theme_constant_override("separation", 14)
+	panel.add_child(outer)
+	outer.add_child(Look.label("メニュー", 30, Look.BLUE))
+	outer.add_child(_tabs)
+
+	# ---- 装備とルール。待機画面では、同じものがすでに出ているので隠す
+	var box := _tab(_tabs, "装備とルール")
 	for item: Array in [["主武器", Loadout.PRIMARY_NAMES, "primary"], ["サブ", Loadout.SIDEARM_NAMES, "sidearm"]]:
-		var row := HBoxContainer.new()
-		var title := Label.new()
-		title.text = item[0]
-		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(title)
 		var list := OptionButton.new()
 		for each: String in item[1]:
 			list.add_item(each)
@@ -140,31 +124,53 @@ func _build_menu() -> void:
 			get_parent().apply_loadout()
 			get_parent().lobby.refresh())
 		_gear.append(list)
-		row.add_child(list)
-		box.add_child(row)
+		box.add_child(Look.choice(item[0], list, 110))
+	box.add_child(Look.label("持ち替えはその場で反映されます", 15, Look.SOFT))
+	box.add_child(HSeparator.new())
 	for each: String in Maps.LIST:
-		_map_choice.add_item("マップ: " + Maps.LIST[each][0])
-	_map_choice.add_item("マップ: " + Maps.SHUFFLE)
+		_map_choice.add_item(Maps.LIST[each][0])
+	_map_choice.add_item(Maps.SHUFFLE)
 	_map_choice.item_selected.connect(func(index: int) -> void:
 		if index == Maps.LIST.size():
 			get_parent().choose_shuffle()
 		else:
 			get_parent().choose_map(Maps.LIST.keys()[index]))
 	for each in Rules.NAMES:
-		_rule_choice.add_item("ルール: " + each)
+		_rule_choice.add_item(each)
 	_rule_choice.item_selected.connect(func(index: int) -> void: get_parent().choose_rule(index == 1))
-	_map_note.text = "マップとルールは、次のラウンドから変わります"
-	_map_note.add_theme_font_size_override("font_size", 15)
+	box.add_child(Look.choice("マップ", _map_choice, 110))
+	box.add_child(Look.choice("ルール", _rule_choice, 110))
 	box.add_child(_map_note)
-	box.add_child(_map_choice)
-	box.add_child(_rule_choice)
-	for item in [["閉じる", func() -> void: set_menu(false)], ["待機画面に戻る", func() -> void: get_parent().back_to_lobby()], ["終了", func() -> void: get_tree().quit()]]:
-		var button := Button.new()
-		button.text = item[0]
-		button.pressed.connect(item[1])
-		box.add_child(button)
-		if item[0] == "待機画面に戻る":
-			_back = button
+
+	box = _tab(_tabs, "設定")
+	_add_number(box, "マウス感度(CSと同じ値)", 0.05, 10.0, 0.01, Settings.sensitivity,
+			func(v: float) -> void: Settings.sensitivity = v)
+	_add_number(box, "音量", 0, 100, 5, Settings.volume,
+			func(v: float) -> void:
+				Settings.volume = v
+				Sfx.apply_volume())
+	var choice := OptionButton.new()
+	for title in ["乾いた", "重い", "室内で響く"]:
+		choice.add_item(title)
+	choice.selected = Settings.gun_sound
+	choice.item_selected.connect(func(index: int) -> void:
+		Settings.gun_sound = index
+		Sfx.change_gun_sound())
+	box.add_child(Look.choice("銃声(選ぶと鳴ります)", choice, 260))
+	_add_number(box, "視野角(水平)", 70, 110, 1, Settings.fov,
+			func(v: float) -> void: Settings.fov = v)
+	_add_switch(box, "リーンは1回押すと傾いたまま(オフ: 長押し)", Settings.lean_toggle,
+			func(on: bool) -> void: Settings.lean_toggle = on)
+	_add_switch(box, "斜めの乗り越えは進行方向へ(オフ: まっすぐ)", Settings.vault_along_movement,
+			func(on: bool) -> void: Settings.vault_along_movement = on)
+	_add_switch(box, "速さや姿勢も画面に出す", Settings.details,
+			func(on: bool) -> void: Settings.details = on)
+	_build_keys(_tabs)
+
+	_resume = Look.button("ゲームに戻る", func() -> void: set_menu(false), true)
+	outer.add_child(_resume)
+	_back = Look.button("待機画面に戻る", func() -> void: get_parent().back_to_lobby())
+	outer.add_child(Look.row([_back, Look.button("ゲームを終了", func() -> void: get_tree().quit())]))
 
 
 func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
@@ -238,24 +244,19 @@ func _add_switch(box: Control, title: String, value: bool, changed: Callable) ->
 	button.text = title
 	button.button_pressed = value
 	button.toggled.connect(changed)
+	button.add_theme_font_size_override("font_size", 18)
 	box.add_child(button)
 
 
 func _add_number(box: Control, title: String, low: float, high: float, step: float,
 		value: float, changed: Callable) -> void:
-	var row := HBoxContainer.new()
-	var label := Label.new()
-	label.text = title
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(label)
 	var spin := SpinBox.new()
 	spin.min_value = low
 	spin.max_value = high
 	spin.step = step
 	spin.value = value
 	spin.value_changed.connect(changed)
-	row.add_child(spin)
-	box.add_child(row)
+	box.add_child(Look.choice(title, spin, 260))
 
 
 func _in_lobby() -> bool:
@@ -264,6 +265,10 @@ func _in_lobby() -> bool:
 
 func set_menu(open: bool) -> void:
 	_menu.visible = open
+	_tabs.set_tab_hidden(0, _in_lobby())
+	if open:
+		_tabs.current_tab = 1 if _in_lobby() else 0
+	_resume.text = "閉じる" if _in_lobby() else "ゲームに戻る"
 	_capture = []
 	_show_keys()
 	if not open:
@@ -312,49 +317,201 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	_play.visible = not _in_lobby()
-	_back.visible = _play.visible
-	_back.text = "待機画面に戻る" if not get_parent().online() else "全員で待機画面に戻る" if Net.is_host else "試合をやめて部屋を出る"
-	var pose: String = STATE_NAMES[player.state]
-	if player.state == Player.State.GROUND:
-		pose = "ダッシュ" if player.sprinting else ("しゃがみ" if player.crouched else "立ち")
-	_status.text = "%.1f m/s   %s   %s   %d fps" % [player.horizontal_speed(), pose,
-			"射撃可" if player.can_fire() else "射撃不可", Engine.get_frames_per_second()]
-	if Net.paired():
-		_status.text += "\nping %.0f ms   欠落 %.0f%%   %s" % [Net.ping_ms, Net.loss * 100.0, Net.route]
-	elif Net.status != "":
-		_status.text += "\n" + Net.status
 	var main := get_parent()
 	var game: Node = main.game
-	var zone: Node3D = main.map.zone if main.map else null
-	_zone.text = zone.describe() if zone and (not main.online() or game.phase == game.Phase.LIVE) else ""
-	_score.text = game.score_text() if game.running() else ""
-	_headline.text = game.headline()
-	if game.phase == game.Phase.LIVE and player.dead and is_instance_valid(player.watching):
-		_headline.text = "観戦中: %s\n%s で切り替え" % [Net.name_of(player.watching.id), Settings.key_name("fire")]
-	_health.text = "体力 %d" % ceili(player.health) if game.running() else ""
-	_health.modulate = Color(1, 0.35, 0.3) if player.health <= 0.35 * Rules.max_health() else Color.WHITE
+	_update_menu(main, game)
+	_update_status()
+	var watching: bool = game.running() and player.dead and is_instance_valid(player.watching)
+	_watch.visible = watching
+	if watching:
+		_watch.text = "観戦中  %s     %s で切り替え" % [Net.name_of(player.watching.id), Settings.key_name("fire")]
+	var words: String = _slayer if game.phase == game.Phase.LIVE and player.dead and not watching else game.headline()
+	_banner.visible = words != ""
+	_headline.text = words.get_slice("\n", 0)
+	_subline.text = words.substr(_headline.text.length() + 1)
+	_subline.visible = _subline.text != ""
+	_banner.reset_size()
 	_pain = maxf(0.0, _pain - delta / 0.7)
-	_map_choice.visible = main.can_choose_map() and _play.visible
-	_rule_choice.visible = _map_choice.visible
-	_rule_choice.selected = int(Settings.tough)
-	_map_choice.set_item_disabled(Maps.LIST.keys().find("range"), main.online())
-	_map_choice.set_item_disabled(Maps.LIST.size(), not main.online())
-	_map_choice.selected = Maps.LIST.keys().find(main.map_name) if not main.online() else \
-			Maps.LIST.size() if Settings.shuffle else Maps.LIST.keys().find(Settings.map)
-	_map_note.visible = _map_choice.visible and main.online() and game.running()
-	_gear[0].selected = Settings.primary
-	_gear[1].selected = Loadout.sidearm_for(Settings.primary, Settings.sidearm)
-	_gear[1].disabled = Loadout.PRIMARY[Settings.primary].shield
 	var use: int = main.map.find_use(player.eye_position(), player.aim_basis() * Vector3.FORWARD) if main.map and not player.dead else -1
-	_use_hint.text = "%s  %s" % [Settings.key_name("use"), main.map.use_name(use)] if use >= 0 else ""
+	_use_hint.text = "%s   %s" % [Settings.key_name("use"), main.map.use_name(use)] if use >= 0 else ""
+	_use_hint.visible = use >= 0
 	_mark = maxf(0.0, _mark - delta)
 	_hit_time = maxf(0.0, _hit_time - delta)
 	_hit.visible = _hit_time > 0.0
-	var data: Resource = player.weapon.data
-	_ammo.text = "しっぽ %d\n%s" % [player.grenades, data.display_name]
-	if not data.shield:
-		_ammo.text += "   " + ("リロード中" if player.weapon.reloading() else "%d / %d" % [player.weapon.ammo, data.magazine])
+	for each in _feed:
+		each.left -= delta
+	_feed = _feed.filter(func(each: Dictionary) -> bool: return each.left > 0.0)
 	_cross.queue_redraw()
+	_board.queue_redraw()
+
+
+func _update_menu(main: Node, game: Node) -> void:
+	_back.visible = _play.visible
+	var host_match: bool = main.online() and Net.is_host
+	_back.text = "全員で待機画面に戻る" if host_match else "待機画面に戻る(部屋には残る)" if main.online() else "待機画面に戻る"
+	var free: bool = main.can_choose_map()
+	_map_choice.disabled = not free
+	_rule_choice.disabled = not free
+	_rule_choice.selected = int(Settings.tough if free else Rules.tough)
+	_map_choice.set_item_disabled(Maps.LIST.keys().find("range"), main.online())
+	_map_choice.set_item_disabled(Maps.LIST.size(), not main.online())
+	var shuffle: bool = Settings.shuffle if free else main.shuffle
+	_map_choice.selected = Maps.LIST.size() if main.online() and shuffle else \
+			Maps.LIST.keys().find(Settings.map if host_match else main.map_name)
+	_map_note.text = "部屋を作った人が選びます" if not free else "次のラウンドから変わります" if game.running() else ""
+	_gear[0].selected = Settings.primary
+	_gear[1].selected = Loadout.sidearm_for(Settings.primary, Settings.sidearm)
+	_gear[1].disabled = Loadout.PRIMARY[Settings.primary].shield
+
+
+func _update_status() -> void:
+	_status.text = "%d fps" % Engine.get_frames_per_second()
+	if Net.paired():
+		_status.text += "   ping %.0f ms" % Net.ping_ms
+		if Net.route != "":
+			_status.text += "(%s)" % Net.route
+		if Net.loss >= 0.03:
+			_status.text += "   通信が不安定です(欠落 %.0f%%)" % (Net.loss * 100.0)
+	else:
+		_status.text += "   練習中   %s でやり直し   Esc でメニュー" % Settings.key_name("respawn")
+		if Net.status != "":
+			_status.text += "\n" + Net.status
+	if Settings.details:
+		var pose: String = STATE_NAMES[player.state]
+		if player.state == Player.State.GROUND:
+			pose = "ダッシュ" if player.sprinting else ("しゃがみ" if player.crouched else "立ち")
+		_status.text += "\n%.1f m/s   %s   %s" % [player.horizontal_speed(), pose, "射撃可" if player.can_fire() else "射撃不可"]
+
+
+## 誰が誰を倒したか
+func show_kill(who: int, victim: int, part: String) -> void:
+	var how: String = {"head": "ヘッドショット", "grenade": "グレネード"}.get(part, "撃破")
+	_feed.append({"who": who if who != victim else 0, "victim": victim, "how": "自爆" if who == victim else how, "left": FEED_TIME})
+	if _feed.size() > 5:
+		_feed.pop_front()
+	if victim == Net.my_id():
+		_slayer = "自分のグレネードで倒れた" if who == victim else "%s に倒された" % Net.name_of(who)
+
+
+# ---- 得点、エリア、体力、弾 ----
+
+func _text(at: Vector2, text: String, size: int, color := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT) -> float:
+	var font := _board.get_theme_default_font()
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	at.x -= width * {HORIZONTAL_ALIGNMENT_LEFT: 0.0, HORIZONTAL_ALIGNMENT_CENTER: 0.5, HORIZONTAL_ALIGNMENT_RIGHT: 1.0}[align]
+	_board.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(0, 0, 0, 0.75))
+	_board.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+	return width
+
+
+func _box(rect: Rect2, color: Color, round_by := 8) -> void:
+	_board.draw_style_box(Look.flat(color, round_by, 0), rect)
+
+
+func _draw_board() -> void:
+	var main := get_parent()
+	var game: Node = main.game
+	var middle := _board.size.x / 2
+	if game.running():
+		_draw_score(main, game, middle)
+		if not player.dead:
+			_draw_health()
+	var zone: Node3D = main.map.zone if main.map else null
+	if zone and (not main.online() or game.phase == game.Phase.LIVE):
+		_draw_zone(zone, middle)
+	if not player.dead:
+		_draw_ammo()
+	_draw_feed()
+
+
+func _draw_score(main: Node, game: Node, middle: float) -> void:
+	_box(Rect2(middle - 62, 12, 124, 50), Look.SHADE)
+	var left := ceili(game.time_left)
+	_text(Vector2(middle, 47), "%d:%02d" % [left / 60, left % 60], 28,
+			Look.YELLOW if left <= 10 and game.phase == game.Phase.LIVE else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	for side: int in [-1, 1]:
+		var team: int = game.me() if side < 0 else 1 - game.me()
+		var tint := Look.BLUE if side < 0 else Look.RED
+		_box(Rect2(middle + (66 if side > 0 else -130), 12, 64, 50), Color(tint, 0.9))
+		_text(Vector2(middle + 98 * side, 50), str(game.score[team]), 34, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		var title: String = ["自分", "相手"][int(side > 0)] if main.duel() else ["味方", "敵"][int(side > 0)]
+		_text(Vector2(middle + 142 * side, 34), title, 17, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT if side > 0 else HORIZONTAL_ALIGNMENT_RIGHT)
+		# 1人1つの丸。倒れた人は輪だけになる
+		var count: int = Net.active_members(team).size()
+		for i in count:
+			var at := Vector2(middle + (148 + 18 * i) * side, 51)
+			_board.draw_circle(at, 6.5, Color(0, 0, 0, 0.6))
+			if i < main.living(team):
+				_board.draw_circle(at, 5.0, tint.lightened(0.2))
+			else:
+				_board.draw_arc(at, 4.5, 0, TAU, 20, Color(1, 1, 1, 0.45), 1.5, true)
+
+
+func _draw_zone(zone: Node3D, middle: float) -> void:
+	var stopped: bool = zone.contested()
+	_text(Vector2(middle, 88), zone.describe(), 18, Look.YELLOW if stopped else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	if not zone.open():
+		return
+	for side: int in [-1, 1]:  # 真ん中から外へ伸びる。左が自分たち、右が敵
+		var team: int = zone.mine if side < 0 else 1 - zone.mine
+		var full: float = zone.config.zone_hold_time
+		var part := clampf(zone.progress[team] / full, 0.0, 1.0)
+		var tint := Look.BLUE if side < 0 else Look.RED
+		var from := middle + 3 if side > 0 else middle - 3 - ZONE_BAR
+		_box(Rect2(from, 98, ZONE_BAR, 10), Look.SHADE, 5)
+		if part > 0.0:
+			var wide := maxf(10.0, ZONE_BAR * part)
+			_box(Rect2(middle + 3 if side > 0 else middle - 3 - wide, 98, wide, 10), tint, 5)
+			_text(Vector2(middle + (ZONE_BAR + 12) * side, 109), "%.1f / %.0f秒" % [zone.progress[team], full], 15, Color.WHITE,
+					HORIZONTAL_ALIGNMENT_LEFT if side > 0 else HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func _draw_health() -> void:
+	var y := _board.size.y - 34
+	var part := clampf(player.health / Rules.max_health(), 0.0, 1.0)
+	var low := part <= 0.35
+	var wide := _text(Vector2(30, y - 12), str(ceili(player.health)), 42, Color(1, 0.4, 0.35) if low else Color.WHITE)
+	_text(Vector2(38 + wide, y - 12), "体力", 17, Color(1, 1, 1, 0.8))
+	_box(Rect2(30, y, 260, 12), Look.SHADE, 6)
+	if part > 0.0:
+		_box(Rect2(30, y, maxf(12.0, 260 * part), 12), Color(1, 0.35, 0.3) if low else Color(0.95, 0.98, 1.0), 6)
+
+
+func _draw_ammo() -> void:
+	var data: Resource = player.weapon.data
+	var at := Vector2(_board.size.x - 30, _board.size.y - 30)
+	_text(at - Vector2(0, 52), data.display_name, 19, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)
+	if not data.shield:
+		if player.weapon.reloading():
+			_text(at, "リロード中", 30, Look.YELLOW, HORIZONTAL_ALIGNMENT_RIGHT)
+		else:
+			var few: bool = player.weapon.ammo <= data.magazine * 0.25
+			var wide := _text(at, "/ %d" % data.magazine, 20, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
+			_text(at - Vector2(wide + 8, 0), str(player.weapon.ammo), 42, Look.YELLOW if few else Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	var has: bool = player.grenades > 0
+	_text(at - Vector2(190, 0), "%s  グレネード %d" % [Settings.key_name("grenade"), player.grenades], 17,
+			Color(1, 1, 1, 0.9 if has else 0.4), HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func _draw_feed() -> void:
+	var font := _board.get_theme_default_font()
+	var y := 16.0
+	for each in _feed:
+		var alpha := clampf(each.left / 0.5, 0.0, 1.0)
+		var words := [[Net.name_of(each.victim), each.victim], [each.how, 0]]
+		if each.who != 0:
+			words.append([Net.name_of(each.who), each.who])
+		var width := 0.0
+		for word: Array in words:
+			width += font.get_string_size(word[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14
+		var mine: bool = Net.my_id() in [each.who, each.victim]
+		_box(Rect2(_board.size.x - 24 - width - 8, y, width + 10, 30), Color(Look.SHADE, (0.85 if mine else 0.5) * alpha), 6)
+		var x := _board.size.x - 34.0
+		for word: Array in words:  # 右から: 倒れた人、倒し方、倒した人
+			var tint := Color(0.8, 0.85, 0.9) if word[1] == 0 else \
+					Look.BLUE.lightened(0.35) if Net.team_of(word[1]) == Net.my_team() else Look.RED.lightened(0.3)
+			x -= _text(Vector2(x, y + 21), word[0], 17, Color(tint, alpha), HORIZONTAL_ALIGNMENT_RIGHT) + 14
+		y += 36
 
 
 func _draw_cross() -> void:

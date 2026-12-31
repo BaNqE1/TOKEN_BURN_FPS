@@ -35,7 +35,7 @@ for case, logs, procs in runs:
     find = lambda side, k: next((l.strip() for l in open(logs[side], encoding="utf-8") if l.startswith(k + ",")), "なし")
     check(f"{case[0]}: 2人とも準備するまで始まらない", find(0, "wait") == "wait,true,false,true", find(0, "wait"))
     check(f"{case[0]}: 試合中は待機画面が閉じている", find(0, "play") == find(1, "play") == "play,false")
-    check(f"{case[0]}: 抜けると両方が待機画面に戻る", find(0, "back") == "back,true,false,true,true" and find(1, "back") == "back,true,false,true,false",
+    check(f"{case[0]}: 片方が抜けると、つながったまま両方が待機画面に戻る", find(0, "back") == "back,true,false,false,true" and find(1, "back") == "back,true,false,false,true",
           find(0, "back") + " / " + find(1, "back"))
     text = "".join(open(l + ".log", encoding="utf-8", errors="replace").read() for l in logs)
     check(f"{case[0]}: エラーなし", "ERROR" not in text, "\n".join(l for l in text.splitlines() if "ERROR" in l or " at:" in l)[:1500])

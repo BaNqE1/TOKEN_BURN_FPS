@@ -22,6 +22,7 @@ var title := ""
 var target_body := Target.Body.DUMMY  # 練習の的の見た目と当たり判定
 var spawns: Array[Transform3D] = []  # 陣地の中心。0=西 1=東
 var spread: Array[float] = [0.0, 1.3, -1.3, 2.6, -2.6]  # チームの何人目が、中心から右へ何mの所に立つか
+var _floors: Array[StandardMaterial3D] = []  # 西、東の陣地の床
 var zone: ControlZone                # なければ null
 var doors: Array[Door] = []
 var uses: Array[Dictionary] = []     # 触れるもの: {at: 位置の一覧, doors: 動かすドア, name: 名前}
@@ -98,8 +99,28 @@ func _shell(size: Vector2, wall: float, spawn_x: float, own_depth: float) -> voi
 		_box(Vector3(0, wall / 2, (half.y + 0.25) * side), Vector3(size.x, wall, 0.5), HARD)
 	spawns = [Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(-spawn_x, 0.01, 0)),
 			Transform3D(Basis(Vector3.UP, PI / 2), Vector3(spawn_x, 0.01, 0))]
-	_box(Vector3(-half.x + own_depth / 2, 0.003, 0), Vector3(own_depth, 0.006, size.y), Color(0.24, 0.31, 0.42), false)
-	_box(Vector3(half.x - own_depth / 2, 0.003, 0), Vector3(own_depth, 0.006, size.y), Color(0.42, 0.28, 0.26), false)
+	_own_floors(half.x - own_depth / 2, own_depth, size.y)
+
+
+## 両陣地の床。色は paint_sides で決める
+func _own_floors(x: float, width: float, depth: float) -> void:
+	for side: int in [-1, 1]:
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(width, 0.006, depth)
+		mesh.material = StandardMaterial3D.new()
+		mesh.material.roughness = 1.0
+		var floor_mark := MeshInstance3D.new()
+		floor_mark.mesh = mesh
+		floor_mark.position = Vector3(x * side, 0.003, 0)
+		add_child(floor_mark)
+		_floors.append(mesh.material)
+	paint_sides(0)
+
+
+## 自分たちの陣地を青、敵の陣地を赤にする。陣地はラウンドごとに入れ替わる
+func paint_sides(mine: int) -> void:
+	for i in _floors.size():
+		_floors[i].albedo_color = Color(0.22, 0.32, 0.47) if i == mine else Color(0.46, 0.26, 0.25)
 
 
 ## 制圧エリア。sites を複数にすると同時に開き、rotate を秒数にすると順番に移る

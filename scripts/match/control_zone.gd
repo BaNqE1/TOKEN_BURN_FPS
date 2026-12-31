@@ -179,6 +179,7 @@ func follow(now_time: float, now_progress: Array, now_where: Array) -> void:
 	_paint()
 
 
+## 画面に出す文。貯まった時間は hud.gd が棒で出す
 func describe() -> String:
 	if winner >= 0:
 		return "制圧!" if winner == mine else "制圧された"
@@ -188,9 +189,6 @@ func describe() -> String:
 	if active() >= 0:
 		var left := rotate_every - fmod(time - config.zone_appear_time, rotate_every)
 		title = "エリア: %s(%d秒後に%sへ)" % [names[active()], ceili(left), names[(active() + 1) % sites.size()]]
-	var text := "%s  %s %.1f / %.0f" % [title, "自分" if duel else "味方", progress[mine], config.zone_hold_time]
-	if progress[1 - mine] > 0.0:
-		text += "   %s %.1f" % ["相手" if duel else "敵", progress[1 - mine]]
 	if contested():
-		text += "   %s中にいるので停止中" % ("2人とも" if duel else "両チームが")
-	return text
+		title += "   %s中にいるので停止中" % ("2人とも" if duel else "両チームが")
+	return title

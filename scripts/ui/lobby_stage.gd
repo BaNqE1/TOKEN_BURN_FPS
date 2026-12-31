@@ -108,6 +108,7 @@ func show_opponent(here: bool) -> void:
 		return
 	_paired = here
 	var person := _people[1]
+	person.paint(here)  # 敵は赤
 	for mesh: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
 		if not mesh.name in Dummy.Arona.RADIUS:
 			mesh.material_override = null if here else _shadow

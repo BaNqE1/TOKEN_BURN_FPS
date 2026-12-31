@@ -49,12 +49,15 @@ check("途中で来た人は次のラウンドから入る", got == [["3", "2"]]
 got = every(range(5), "both")
 check("2人で同時に撃っても体力が合う", all(g == got[0] for g in got) and 0 < float(got[0][0].split()[1]) < 70 if got[0] != ["なし"] else False, str(got))
 check("両チームが中にいると止まる", get(0, "held")[-1] == "true" and max(map(float, get(0, "held")[:2])) <= 0.2, str(get(0, "held")))
-got = [r[:5] for r in every(range(5), "end", 2)]
-check("エリアの制圧で勝ち", got == [["2", "1", "zone", "1", "1"]] * 5, str(got))
+check("試合を抜けて待機画面にいても、通信は続く", get(4, "away") == ["true", "false", "true", "true"], str(get(4, "away")))
+same("1人が抜けても、残りは続く", range(4), "left", ["true", "2", "2", "false"])
+got = [r[1:] for r in every(range(5), "start", 3)]
+check("戻った人は次のラウンドから入る", [g[2:] for g in got] == [["3", "2"]] * 5, str(got))
+got = [r[:5] for r in every(range(4), "end", 2)]
+check("エリアの制圧で勝ち", got == [["2", "1", "zone", "1", "1"]] * 4, str(got))
 lives = [[float(get(i, "live", n)[1]) for i in range(4 if n == 1 else 5)] for n in (1, 2, 3) if all(len(g) > 1 for g in every(range(4 if n == 1 else 5), "live", n))]
 gaps = [(max(l) - min(l)) * 1000 for l in lives]
 check("全員が同時に動き出す", len(gaps) == 3 and max(gaps) < 70, "ずれms " + " ".join(f"{g:.0f}" for g in gaps))
 same("1人抜けても続く", (0, 1, 2, 4), "short", ["true", "3", "1", "1"])
-same("片方のチームが全員抜けると、残りは部屋に残って待機画面へ", (0, 2, 4), "back", ["true", "false", "true", "true"])
-check("抜けた人も待機画面へ", get(1, "back") == ["true", "false", "false", "false"], str(get(1, "back")))
+same("片方のチームが全員抜けると、全員がつながったまま待機画面へ", (0, 1, 2, 4), "back", ["true", "false", "true", "true", "small", "true"])
 print(f"失敗: {bad}件")

@@ -67,7 +67,7 @@ func _on_phase(phase: int) -> void:
 		line(["live", id, "%.4f" % Time.get_unix_time_from_system()])
 		if id == 18:
 			if not host:
-				main.back_to_lobby()
+				Net.leave()
 			await get_tree().create_timer(0.8).timeout
 			line(["back", main.map_name, main.lobby.visible])
 			get_tree().quit()

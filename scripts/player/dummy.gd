@@ -109,6 +109,12 @@ func apply_pose() -> void:
 		parts[part_name].transform = Transform3D(basis, (from + to) * 0.5)
 
 
+## 敵か味方かで色を変える(アロナだけ)
+func paint(enemy: bool) -> void:
+	if _arona:
+		_arona.paint(enemy)
+
+
 ## 当たった部位を一瞬だけ白く光らせる
 func flash_part(part_name: String) -> void:
 	if not parts.has(part_name):  # 盾やグレネード

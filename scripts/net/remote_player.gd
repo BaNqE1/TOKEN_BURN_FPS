@@ -61,6 +61,13 @@ func revive() -> void:
 	_fall = 0.0
 
 
+## 試合を抜けて待機画面へ行った
+func sit_out() -> void:
+	playing = false
+	visible = false
+	_states.clear()
+
+
 ## 倒したら true
 func take_hit(shot: Dictionary) -> bool:
 	hurt(shot.damage)

@@ -36,6 +36,7 @@ var sidearm := 0
 var map := "arena"   # 部屋を作ったときのマップ
 var shuffle := false  # true なら、部屋を作ったときにラウンドごとにマップを変える
 var tough := false    # true なら、部屋を作ったときに体力300のルールにする
+var details := false  # true なら、速さや姿勢も画面に出す
 var binds := {}      # 操作 -> [番号, 番号]。0 は空き
 var read_only := false  # テスト用。true なら保存しない
 
@@ -60,6 +61,7 @@ func _enter_tree() -> void:
 		tough = file.get_value("play", "tough", tough) == true
 		gun_sound = clampi(file.get_value("audio", "gun_sound", gun_sound), 0, 2)
 		volume = file.get_value("audio", "volume", volume)
+		details = file.get_value("video", "details", details) == true
 		fov = file.get_value("video", "fov", fov)
 		for action: String in ACTIONS:
 			var saved: Variant = file.get_value("keys", action) if file.has_section_key("keys", action) else null
@@ -74,6 +76,7 @@ func save() -> void:
 	var file := ConfigFile.new()
 	file.set_value("mouse", "sensitivity", sensitivity)
 	file.set_value("video", "fov", fov)
+	file.set_value("video", "details", details)
 	file.set_value("play", "vault_along_movement", vault_along_movement)
 	file.set_value("play", "lean_toggle", lean_toggle)
 	file.set_value("play", "primary", primary)

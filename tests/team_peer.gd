@@ -1,7 +1,7 @@
 extends Node
 ## 5つのプロセスでチーム戦を通すテストの1つ。team_check.py が起動して記録を比べる。
 ## 引数: 番号(0=ホスト) ポート 記録先 遅延ms 揺れms 欠落率。0と2がA、1と3がB、4は1ラウンド目の途中で来る
-## 1:0が1を倒し、0が味方の2を撃ち、2が3を倒す(全滅) 2:0と2が同時に1を撃つ→Bがエリアを取る 3:3が抜けても続き、1も抜けると全員が待機画面へ
+## 1:0が1を倒し、0が味方の2を撃ち、2が3を倒す(全滅) 2:0と2が同時に1を撃つ→4が待機画面へ抜けて戻る→Bがエリアを取る 3:3が退出しても続き、1が待機画面へ戻ると全員が待機画面へ
 
 const NAMES := ["ホスト", "プレイヤー2", "プレイヤー3", "プレイヤー4", "プレイヤー5"]
 var main: Node
@@ -130,6 +130,14 @@ func _on_phase(phase: int) -> void:
 			line(["held", "%.1f" % main.map.zone.progress[0], "%.1f" % main.map.zone.progress[1], main.map.zone.contested()])
 			if me == 0:
 				main.player.global_position = Vector3(-4.5, 0.01, 2.6)
+			if me == 4:  # 待機画面へ抜け、試合に戻る。次のラウンドから入る
+				main.back_to_lobby()
+				await wait(0.3)
+				line(["away", main.lobby.visible, game.running(), Net.paired(), Net.roster[Net.my_id()].away])
+				main.rejoin()
+			else:
+				await wait(0.2)
+				line(["left", game.running(), main.living(0), main.living(1), body(4).visible])
 		3:
 			await wait(0.6)
 			if me == 3:
@@ -138,11 +146,14 @@ func _on_phase(phase: int) -> void:
 				return
 			await wait(0.9)
 			line(["short", game.running(), Net.members(0).size(), Net.members(1).size(), main.living(1)])
+			if me == 0:  # 試合中に選び直した分は、待機画面にも伝わる
+				main.choose_map("small")
+				main.choose_rule(true)
 			await wait(0.3)
 			if me == 1:
 				main.back_to_lobby()
 			await wait(0.9)
-			line(["back", main.lobby.visible, game.running(), Net.paired(), main.online()])
+			line(["back", main.lobby.visible, game.running(), Net.paired(), main.online(), main.map_name, main.Rules.tough])
 			await wait(0.3)
 			get_tree().quit()
 

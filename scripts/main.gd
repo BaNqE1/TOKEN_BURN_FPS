@@ -40,6 +40,7 @@ func _ready() -> void:
 	add_child(grenades)
 	grenades.setup(self)
 	grenades.hit.connect($HUD.show_hit)
+	game.felled.connect($HUD.show_kill)
 	grenades.child_exiting_tree.connect(_refill)
 	player.used.connect(_use)
 	player.watch_next.connect(_watch_next)
@@ -66,6 +67,7 @@ func _ready() -> void:
 	lobby.practice_pressed.connect(close_lobby)
 	lobby.ready_pressed.connect(_say_ready)
 	lobby.team_pressed.connect(_ask_team)
+	lobby.rejoin_pressed.connect(rejoin)
 	lobby.settings_pressed.connect(func() -> void: $HUD.set_menu(true))
 	_fps_limit = Engine.max_fps
 	open_lobby()
@@ -193,14 +195,25 @@ func close_lobby() -> void:
 	$HUD.set_menu(false)
 
 
-## 試合や練習をやめて待機画面へ。試合中は、ホストなら全員を部屋に残したまま戻し、参加者なら自分だけ部屋を出る
+## 試合や練習をやめて待機画面へ。通信は切らない。ホストなら全員で戻り、参加者なら自分だけ抜けて、後から戻れる
 func back_to_lobby() -> void:
 	if online() and Net.is_host and game.running():
 		end_match()
-	elif online():
-		Net.leave()  # _on_left が待機画面を開く
 	else:
+		if online() and game.running():
+			game.stop()
+			grenades.clear()
+			lobby.away = true
+			Net.send_event("away", [true])
 		open_lobby()
+
+
+## 抜けていた試合に戻る。次のラウンドから入る
+func rejoin() -> void:
+	lobby.away = false
+	lobby.waiting_next = true
+	Net.send_event("away", [false])
+	lobby.refresh()
 
 
 ## ホスト: 試合をやめて、全員を待機画面へ
@@ -211,19 +224,26 @@ func end_match() -> void:
 
 func _stop_match() -> void:
 	lobby.waiting_next = false
+	lobby.away = false
 	if game.running():
 		game.stop()
 		grenades.clear()
 		open_lobby()
+	if Net.is_host and online():
+		Rules.tough = Settings.tough  # 試合中に選び直した分を、待機画面にも反映する
+		if not Settings.shuffle and map_name != _my_map():
+			show_map(_my_map())
+		_tell_map()
+		Net.clear_ready()
 	lobby.refresh()
 
 
-func _say_ready() -> void:
+func _say_ready(on := true) -> void:
 	if online():
 		if Net.is_host:
-			Net.set_member(1, "ready", true)
+			Net.set_member(1, "ready", on)
 		else:
-			Net.send_event("ready", [])
+			Net.send_event("ready", [on])
 
 
 func _ask_team() -> void:
@@ -256,8 +276,11 @@ func _on_event(title: String, d: Array, who: int) -> void:
 			and d[0] == game.round_id and d[1] >= 0 and d[1] < map.uses.size():
 		map.set_use(d[1], d[2])
 	elif title == "ready" and Net.is_host:
-		if not game.running():
-			Net.set_member(who, "ready", true)
+		if not game.running() and d.size() == 1 and d[0] is bool:
+			Net.set_member(who, "ready", d[0])
+	elif title == "away" and Net.is_host:
+		if game.running() and d.size() == 1 and d[0] is bool:
+			Net.set_member(who, "away", d[0])
 	elif title == "team" and Net.is_host:
 		_change_team(who)
 	elif title == "begin" and not Net.is_host:
@@ -282,6 +305,7 @@ func _check_ready() -> void:
 
 func enter_match() -> void:
 	lobby.waiting_next = false
+	lobby.away = false
 	close_lobby()
 	game.begin()
 
@@ -300,6 +324,7 @@ func show_map(which: String) -> void:
 		map.zone.captured.connect(_on_captured)
 		map.zone.mine = Net.my_team()
 		map.zone.duel = duel()
+	map.paint_sides(Net.my_team())
 	player.spawn_at(map.spawn_spot(Net.my_team(), maxi(0, Net.members(Net.my_team()).find(Net.my_id()))))
 
 
@@ -349,13 +374,16 @@ func _on_roster() -> void:
 				add_child(each)
 			remotes[id].tag.text = Net.name_of(id) + "\n▼"
 			remotes[id].tag.visible = Net.team_of(id) == Net.my_team()
+			remotes[id].paint(Net.team_of(id) != Net.my_team())
+			if Net.roster[id].away:
+				remotes[id].sit_out()
 	if map and map.zone:
 		map.zone.mine = Net.my_team()
 		map.zone.duel = duel()
 	lobby.refresh()
 	if Net.is_host and online():
-		if game.running() and (Net.members(0).is_empty() or Net.members(1).is_empty()):
-			end_match()  # 片方のチームが全員抜けた
+		if game.running() and (Net.active_members(0).is_empty() or Net.active_members(1).is_empty()):
+			end_match()  # 片方のチームに、試合に出る人がいなくなった
 		_check_ready()
 
 
@@ -386,6 +414,7 @@ func _on_someone(id: int) -> void:
 func _on_left() -> void:
 	game.stop()
 	lobby.waiting_next = false
+	lobby.away = false
 	player.can_third_person = true
 	Rules.tough = Settings.tough
 	show_map(_my_map())
@@ -400,7 +429,7 @@ func _update_watch(delta: float) -> void:
 		_watch_wait = 1.2  # 倒れる様子を見せてから
 		return
 	_watch_wait -= delta
-	if _watch_wait <= 0.0 and (not is_instance_valid(player.watching) or player.watching.dead):
+	if _watch_wait <= 0.0 and (not is_instance_valid(player.watching) or player.watching.dead or not player.watching.playing):
 		_watch_next()
 
 

@@ -13,7 +13,7 @@ signal event_received(title: String, data: Array, who: int)
 signal shot_received(who: int, ends: PackedVector3Array, kind: int)
 
 const APP_ID := 480          # Valve のテスト用ID
-const PROTOCOL := 15         # 通信の形を変えたら増やす。違う版同士はつながない
+const PROTOCOL := 16         # 通信の形を変えたら増やす。違う版同士はつながない
 const PORT := 24567
 const MAX_PLAYERS := 8
 const TEAM_SIZE := 5         # 片方のチームの上限。5対3なども可
@@ -23,7 +23,7 @@ const DIGITS := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 var status := ""
 var is_host := false
-var roster := {}             # 番号 -> {name, team(0か1), ready}。自分も入る
+var roster := {}             # 番号 -> {name, team(0か1), ready, away}。自分も入る。away: 試合を抜けて待機画面にいる
 var ping_ms := 0.0           # ホストでは、いちばん遅い人
 var loss := 0.0              # 届かなかった割合
 var route := ""              # Steam のときだけ: 直接 / 中継
@@ -87,6 +87,11 @@ func my_team() -> int:
 
 func members(team: int) -> Array:
 	return roster.keys().filter(func(id: int) -> bool: return roster[id].team == team)
+
+
+## 試合に出ている(待機画面へ抜けていない)人
+func active_members(team: int) -> Array:
+	return members(team).filter(func(id: int) -> bool: return not roster[id].away)
 
 
 func name_of(id: int) -> String:
@@ -251,7 +256,7 @@ func _use(peer: MultiplayerPeer) -> void:
 		peer.set_no_nagle(true)  # 小さな通信をまとめて遅らせない
 	multiplayer.multiplayer_peer = peer
 	if is_host:
-		roster = {1: {"name": _short(my_name(), "ホスト"), "team": 0, "ready": false}}
+		roster = {1: {"name": _short(my_name(), "ホスト"), "team": 0, "ready": false, "away": false}}
 
 
 func leave(reason := "") -> void:
@@ -331,7 +336,7 @@ func _hello(version: int, title: String) -> void:
 		return
 	var next := roster.duplicate(true)
 	var team := 1 if members(1).size() < members(0).size() else 0  # 少ないほうへ
-	next[id] = {"name": _short(title, "プレイヤー%d" % (roster.size() + 1)), "team": team, "ready": false}
+	next[id] = {"name": _short(title, "プレイヤー%d" % (roster.size() + 1)), "team": team, "ready": false, "away": false}
 	_say("接続しました")
 	_publish(next)
 
@@ -349,18 +354,19 @@ func set_member(id: int, key: String, value: Variant) -> void:
 		_publish(next)
 
 
-## ホスト: 全員の準備を取り消す
+## ホスト: 全員の準備と、待機画面にいる印を取り消す
 func clear_ready() -> void:
 	var next := roster.duplicate(true)
 	for id: int in next:
 		next[id].ready = false
+		next[id].away = false
 	_publish(next)
 
 
 func _publish(next: Dictionary) -> void:
 	var rows := []
 	for id: int in next:
-		rows.append([id, next[id].name, next[id].team, next[id].ready])
+		rows.append([id, next[id].name, next[id].team, next[id].ready, next[id].away])
 	for id: int in next:
 		if id != 1:
 			_roster.rpc_id(id, rows)
@@ -372,7 +378,7 @@ func _roster(rows: Array) -> void:
 	_receive(func() -> void:
 		var next := {}
 		for row: Array in rows:
-			next[row[0]] = {"name": _short(row[1], "?"), "team": clampi(row[2], 0, 1), "ready": row[3] == true}
+			next[row[0]] = {"name": _short(row[1], "?"), "team": clampi(row[2], 0, 1), "ready": row[3] == true, "away": row[4] == true}
 		if next.has(my_id()) and next.has(1):
 			if _waiting > 0.0:
 				_waiting = 0.0
