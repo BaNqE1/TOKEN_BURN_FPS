@@ -103,8 +103,8 @@ func hold(kind: int) -> void:
 	var long: bool = kind in GunModels.LONG
 	pose.reach = Vector3.ZERO if long else Vector3(-0.03, 0.03, -0.1)
 	pose.left_grip = Vector3(0, -0.14, -0.19) if long else Vector3(-0.03, -0.15, 0.08)
-	if kind in GunModels.TWIN:  # 肩幅に開いた両手に1丁ずつ
-		pose.reach = Vector3(0.08, 0.0, -0.08)
+	if kind in GunModels.TWIN:  # 前へ突き出した両手に1丁ずつ
+		pose.reach = Vector3(0.05, 0.02, -0.27)
 		pose.left_grip = Vector3(-TokiModel.APART, -0.13, 0.07)
 	gun.queue_free()
 	gun = GunModels.create(kind)
