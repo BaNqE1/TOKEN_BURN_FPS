@@ -7,6 +7,7 @@ signal settings_pressed
 signal ready_pressed
 signal loadout_changed
 signal map_chosen(which: String)
+signal shuffle_chosen
 
 const Stage := preload("res://scripts/ui/lobby_stage.gd")
 const Loadout := preload("res://scripts/weapons/loadout.gd")
@@ -82,8 +83,12 @@ func _build_panel() -> void:
 	# ---- マップと装備
 	for each: String in Maps.playable():
 		_map.add_item(Maps.LIST[each][0])
+	_map.add_item(Maps.SHUFFLE)
 	_map.item_selected.connect(func(index: int) -> void:
-		map_chosen.emit(Maps.playable()[index])
+		if index == Maps.playable().size():
+			shuffle_chosen.emit()
+		else:
+			map_chosen.emit(Maps.playable()[index])
 		refresh())
 	_map_note.add_theme_font_size_override("font_size", 15)
 	for item: Array in [["主武器", Loadout.PRIMARY_NAMES, "primary"], ["サブ", Loadout.SIDEARM_NAMES, "sidearm"]]:
@@ -184,7 +189,10 @@ func refresh() -> void:
 	var which: String = get_parent().map_name if get_parent() else "arena"
 	_map.selected = Maps.playable().find(which)  # 射撃場にいるときは -1
 	_map.disabled = paired and not Net.is_host
-	_map_note.text = (Maps.LIST[which][2] if Maps.LIST.has(which) else "") + ("\nマップは部屋を作った人が選びます" if _map.disabled else "")
+	var shuffle: bool = get_parent().shuffle if _map.disabled else Settings.shuffle
+	if shuffle:
+		_map.selected = Maps.playable().size()
+	_map_note.text = ("%d枚を順不同で。同じマップは続かない" % Maps.playable().size() if shuffle else Maps.LIST[which][2] if Maps.LIST.has(which) else "") + ("\nマップは部屋を作った人が選びます" if _map.disabled else "")
 	stage.show_loadout(Loadout.PRIMARY[Settings.primary], Loadout.SIDEARM[Settings.sidearm])
 	_ready_state.text = "自分: %s\n相手: %s" % ["準備OK" if _mine else "まだ", "準備OK" if _theirs else "まだ"]
 	_ready_button.disabled = _mine

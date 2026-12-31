@@ -13,6 +13,9 @@ const LIST := {
 }
 
 
+const SHUFFLE := "ラウンドごとに変わる"
+
+
 ## 対戦で選べる名前
 static func playable() -> Array:
 	return LIST.keys().filter(func(k: String) -> bool: return k != "range")

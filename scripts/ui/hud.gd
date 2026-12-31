@@ -25,6 +25,7 @@ var _health := Label.new()
 var _pain := 0.0           # 撃たれた直後の赤み
 var _pain_from := Vector3.ZERO
 var _map_choice := OptionButton.new()
+var _map_note := Label.new()
 var _back: Button
 var _menu := PanelContainer.new()
 var _use_hint := Label.new()
@@ -141,7 +142,15 @@ func _build_menu() -> void:
 		box.add_child(row)
 	for each: String in Maps.LIST:
 		_map_choice.add_item("マップ: " + Maps.LIST[each][0])
-	_map_choice.item_selected.connect(func(index: int) -> void: get_parent().choose_map(Maps.LIST.keys()[index]))
+	_map_choice.add_item("マップ: " + Maps.SHUFFLE)
+	_map_choice.item_selected.connect(func(index: int) -> void:
+		if index == Maps.LIST.size():
+			get_parent().choose_shuffle()
+		else:
+			get_parent().choose_map(Maps.LIST.keys()[index]))
+	_map_note.text = "選び直したマップは、次のラウンドから"
+	_map_note.add_theme_font_size_override("font_size", 15)
+	box.add_child(_map_note)
 	box.add_child(_map_choice)
 	for item in [["閉じる", func() -> void: set_menu(false)], ["待機画面に戻る", func() -> void: get_parent().back_to_lobby()], ["終了", func() -> void: get_tree().quit()]]:
 		var button := Button.new()
@@ -318,7 +327,10 @@ func _process(delta: float) -> void:
 	_pain = maxf(0.0, _pain - delta / 0.7)
 	_map_choice.visible = main.can_choose_map() and _play.visible
 	_map_choice.set_item_disabled(Maps.LIST.keys().find("range"), main.remote != null)
-	_map_choice.selected = Maps.LIST.keys().find(main.map_name)
+	_map_choice.set_item_disabled(Maps.LIST.size(), main.remote == null)
+	_map_choice.selected = Maps.LIST.keys().find(main.map_name) if not main.remote else \
+			Maps.LIST.size() if Settings.shuffle else Maps.LIST.keys().find(Settings.map)
+	_map_note.visible = _map_choice.visible and main.remote and game.running()
 	_gear[0].selected = Settings.primary
 	_gear[1].selected = Settings.sidearm
 	var use: int = main.map.find_use(player.eye_position(), player.aim_basis() * Vector3.FORWARD) if main.map and not player.dead else -1

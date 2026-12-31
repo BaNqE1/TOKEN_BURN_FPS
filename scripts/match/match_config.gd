@@ -6,6 +6,7 @@ extends Resource
 @export var round_time := 60.0        ## 1ラウンドの長さ(秒)。過ぎたら引き分け
 @export var first_freeze_time := 3.0  ## 最初のラウンドで動けるまで
 @export var freeze_time := 1.0        ## 2ラウンド目以降で動けるまで
+@export var map_freeze_time := 2.0    ## マップが変わったラウンドで動けるまで。周りを見る時間
 @export var round_end_time := 2.0     ## 決着から次のラウンドまで
 
 @export_group("中央の制圧")

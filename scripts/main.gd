@@ -13,6 +13,8 @@ const Grenades := preload("res://scripts/weapons/grenades.gd")
 @onready var player: Player = $Player
 var map: MapBase
 var map_name := ""
+var shuffle := false      # つないでいる部屋が、ラウンドごとにマップを変えるか
+var _bag: Array = []      # まだ出ていないマップ
 var remote: RemotePlayer
 var game := Match.new()
 var lobby := Lobby.new()
@@ -47,6 +49,7 @@ func _ready() -> void:
 	add_child(lobby)
 	lobby.loadout_changed.connect(apply_loadout)
 	lobby.map_chosen.connect(choose_map)
+	lobby.shuffle_chosen.connect(choose_shuffle)
 	lobby.practice_pressed.connect(close_lobby)
 	lobby.ready_pressed.connect(_say_ready)
 	lobby.settings_pressed.connect(func() -> void: $HUD.set_menu(true))
@@ -66,19 +69,55 @@ func apply_loadout() -> void:
 		player.respawn()
 
 
-## マップを選ぶ。対戦では部屋を作った側だけが選べて、相手にも伝わる
+## マップを選ぶ。対戦では部屋を作った側だけが選べて、相手にも伝わる。試合中なら次のラウンドから替わる
 func choose_map(which: String) -> void:
-	if not Maps.LIST.has(which) or (remote and (not Net.is_host or not can_choose_map() or which == "range")):
+	if not Maps.LIST.has(which) or (remote and (not Net.is_host or which == "range")):
 		return
 	if which != "range":
 		Settings.map = which
+		if remote or lobby.visible:  # 練習中に場所を替えただけなら、対戦の選び方は変えない
+			Settings.shuffle = false
+		Settings.save()
+	if not _between_matches():
+		return
 	show_map(which)
-	if remote:
-		Net.send_event("map", [which])
+	_tell_map()
+
+
+## ラウンドごとにマップを変えるようにする
+func choose_shuffle() -> void:
+	if remote and not Net.is_host:
+		return
+	Settings.shuffle = true
+	Settings.save()
+	if _between_matches():
+		_tell_map()
 
 
 func can_choose_map() -> bool:
-	return remote == null or (Net.is_host and game.phase in [game.Phase.IDLE, game.Phase.DONE])
+	return remote == null or Net.is_host
+
+
+func _between_matches() -> bool:
+	return game.phase in [game.Phase.IDLE, game.Phase.DONE]
+
+
+func _tell_map() -> void:
+	shuffle = Settings.shuffle
+	if remote:
+		Net.send_event("map", [map_name, shuffle])
+
+
+## 次のラウンドのマップ。ホストだけが決める。変える設定なら、全部を1回ずつ使い切るまで同じものは出ない
+func next_map() -> String:
+	if not Settings.shuffle:
+		return _my_map()
+	if _bag.is_empty():
+		_bag = Maps.playable()
+		_bag.shuffle()
+		if _bag.back() == map_name:  # 続けて同じマップにしない
+			_bag.push_front(_bag.pop_back())
+	return _bag.pop_back()
 
 
 # ---- ドアとスイッチ。開け閉めはホストが決める ----
@@ -147,8 +186,9 @@ func _say_ready() -> void:
 
 
 func _on_event(title: String, d: Array) -> void:
-	if title == "map" and remote and not Net.is_host and d.size() == 1 and d[0] is String and d[0] in Maps.playable() \
-			and game.phase in [game.Phase.IDLE, game.Phase.DONE]:
+	if title == "map" and remote and not Net.is_host and d.size() == 2 and d[0] is String and d[0] in Maps.playable() \
+			and d[1] is bool and _between_matches():
+		shuffle = d[1]
 		show_map(d[0])
 		lobby.refresh()
 	elif title == "use" and remote and Net.is_host and d.size() == 2 and d[0] is int and d[1] is int \
@@ -194,7 +234,8 @@ func _on_joined() -> void:
 	player.can_third_person = false
 	show_map(_my_map() if Net.is_host else "arena")
 	if Net.is_host:
-		Net.send_event("map", [map_name])
+		_bag.clear()
+		_tell_map()
 	_ready_flags = [false, false]
 	if not play_matches:
 		close_lobby()
@@ -211,7 +252,7 @@ func _on_left() -> void:
 		remote.queue_free()
 		remote = null
 		player.can_third_person = true
-		show_map(map_name)
+		show_map(_my_map())
 		_ready_flags = [false, false]
 		open_lobby()
 

@@ -3,6 +3,7 @@ extends Node
 ## 命中は撃った側の画面で決まる。撃った側が相手の残り体力を数え、倒したらホストへ知らせる。
 ## 番号は 0=ホスト 1=参加側。
 
+const Maps := preload("res://scripts/map/maps.gd")
 const MatchConfig := preload("res://scripts/match/match_config.gd")
 
 enum Phase { IDLE, FREEZE, LIVE, OVER, DONE }
@@ -74,9 +75,12 @@ func rematch() -> void:
 # ---- ホストが決めること ----
 
 func _start_round(freeze: float) -> void:
-	var data := [round_id + 1, freeze, score[0], score[1]]
+	var which: String = _main.next_map()
+	if round_id > 0 and which != _main.map_name:
+		freeze = config.map_freeze_time
+	var data := [round_id + 1, freeze, score[0], score[1], which]
 	Net.send_event("start", data)
-	_apply_start(data[0], freeze)
+	_apply_start(data[0], freeze, which)
 
 
 func _end_round(winner: int, reason: String) -> void:
@@ -146,8 +150,10 @@ func _set_phase(next: Phase) -> void:
 	phase_changed.emit(phase)
 
 
-func _apply_start(id: int, freeze: float) -> void:
+func _apply_start(id: int, freeze: float, which: String) -> void:
 	round_id = id
+	if which != _main.map_name:
+		_main.show_map(which)
 	_wait = freeze
 	_kills = [false, false]
 	_decide = 0.0
@@ -216,12 +222,13 @@ func _on_event(title: String, d: Array) -> void:
 				_main.remote.dead = true
 				if Net.is_host:
 					_record_kill(0)
-		"start":  # [ラウンド, 動けるまでの秒, 得点, 得点]
-			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_INT]) or not is_finite(d[1]):
+		"start":  # [ラウンド, 動けるまでの秒, 得点, 得点, マップ]
+			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_INT, TYPE_STRING]) or not is_finite(d[1]) \
+					or not d[4] in Maps.playable():
 				return
 			score = [d[2], d[3]]
 			# 届くまでにかかった時間を引き、両者が同時に動き出すようにする
-			_apply_start(d[0], maxf(0.0, d[1] - Net.one_way()))
+			_apply_start(d[0], maxf(0.0, d[1] - Net.one_way()), d[4])
 		"end":  # [ラウンド, 勝者, 理由, 得点, 得点]
 			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT]) or d[0] != round_id:
 				return
@@ -259,7 +266,7 @@ func headline() -> String:
 				return "相手を待っています"
 			var need: int = config.win_score - 1
 			var point: String = "\nマッチポイント" if maxi(score[0], score[1]) == need else ""
-			return "ラウンド %d%s" % [round_id, point]
+			return "ラウンド %d   %s%s" % [round_id, Maps.LIST[_main.map_name][0], point]
 		Phase.OVER:
 			var result: String = "引き分け" if last_winner < 0 else ("ラウンド獲得" if last_winner == me() else "ラウンド失点")
 			return "%s\n%s" % [result, last_reason]

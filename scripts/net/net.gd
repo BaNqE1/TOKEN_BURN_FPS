@@ -10,7 +10,7 @@ signal event_received(title: String, data: Array)
 signal shot_received(end: Vector3, kind: int)
 
 const APP_ID := 480          # Valve のテスト用ID
-const PROTOCOL := 11         # 通信の形を変えたら増やす。違う版同士はつながない
+const PROTOCOL := 12         # 通信の形を変えたら増やす。違う版同士はつながない
 const PORT := 24567
 const JOIN_TIMEOUT := 20.0
 const DIGITS := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
