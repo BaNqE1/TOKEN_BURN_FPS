@@ -8,5 +8,5 @@ extends Resource
 @export var swing_time := 0.6        ## 押してから、次に撃てるか振れるまで(秒)
 
 @export_group("盾")
-@export var shield_stagger := 1.2    ## 盾をのけぞらせる時間(秒)。この間は盾で守れず、撃てない
+@export var shield_stagger := 2.5    ## 盾をのけぞらせる時間(秒)。この間は盾で守れず、撃てない
 @export_range(0, 1) var stagger_move_scale := 0.6  ## のけぞっている間の移動の速さ

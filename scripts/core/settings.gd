@@ -45,7 +45,7 @@ var shuffle := false  # true なら、部屋を作ったときに pool の中か
 var pool: Array = []  # ランダムで回すマップ。空なら全部
 var handicap := 0      # 部屋を作ったときの、人数が少ない側へのハンデ。rules.gd の HANDICAPS の番号
 var tough := false    # true なら、部屋を作ったときに頭が2倍のルールにする
-var health := 300     # そのときの体力
+var health := 200     # そのときの体力
 var details := false  # true なら、速さや姿勢も画面に出す
 var binds := {}      # 操作 -> [番号, 番号]。0 は空き
 var read_only := false  # テスト用。true なら保存しない
@@ -69,7 +69,10 @@ func _enter_tree() -> void:
 		map = str(file.get_value("play", "map", map))
 		shuffle = file.get_value("play", "shuffle", shuffle) == true
 		pool = file.get_value("play", "pool", pool) if file.get_value("play", "pool", pool) is Array else []
-		health = clampi(file.get_value("play", "health", health), 100, 1000)
+		if file.has_section_key("play", "head2_health"):
+			health = clampi(file.get_value("play", "head2_health"), 100, 1000)
+		elif file.get_value("play", "health", 300) != 300:  # 300 は前の初期値。選んだ値だけ引き継ぐ
+			health = clampi(file.get_value("play", "health"), 100, 1000)
 		tough = file.get_value("play", "tough", tough) == true
 		handicap = clampi(file.get_value("play", "handicap", handicap), 0, 3)
 		gun_sound = clampi(file.get_value("audio", "gun_sound", gun_sound), 0, 4)
@@ -126,7 +129,7 @@ func save() -> void:
 	file.set_value("play", "shuffle", shuffle)
 	file.set_value("play", "pool", pool)
 	file.set_value("play", "tough", tough)
-	file.set_value("play", "health", health)
+	file.set_value("play", "head2_health", health)
 	file.set_value("play", "handicap", handicap)
 	file.set_value("audio", "volume", volume)
 	file.set_value("audio", "gun_sound", gun_sound)

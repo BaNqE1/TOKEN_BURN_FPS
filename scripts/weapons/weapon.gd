@@ -147,7 +147,7 @@ func tick(delta: float, player: Node) -> void:
 		if reload_left <= 0.0:
 			reload_left = 0.0
 			ammo = data.magazine
-	elif player.cmd.reload:
+	elif player.cmd.reload and not player.staggered():
 		start_reload()
 
 	# 端数を持ち越すので、物理フレームの刻みに関係なく連射速度は正確になる

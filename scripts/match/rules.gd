@@ -11,7 +11,7 @@ const HANDICAP_MAX := 2.0  # 3対1より差が開いても、体力は2倍、エ
 const INSTANT := 100.0 * HANDICAP_MAX  # 頭が一撃のルールで、頭に当たったときのダメージ。体力が増えた相手も倒れる
 
 static var tough := false  # true なら、頭は1発にならず2倍
-static var health := 300   # tough のときの体力
+static var health := 200   # tough のときの体力
 static var handicap := 0   # HANDICAPS の番号。1の桁が体力、2の桁がエリア
 static var _health := [1.0, 1.0]  # チームごとの体力の倍率
 static var _hold := [1.0, 1.0]    # チームごとの、エリアを取る秒数の倍率

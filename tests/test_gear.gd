@@ -324,6 +324,7 @@ func _test_new_two() -> void:
 		player.cmd.fire_pressed = i % 4 == 0
 		await ticks(1)
 	player.cmd.fire_pressed = false
+	check("リボルバーの反動は全武器で最大", (Loadout.PRIMARY + Loadout.SIDEARM).all(func(d): return d == gun.data or _first(d) < _first(gun.data)))
 	check("リボルバーは2秒に4〜5発", shots in [4, 5], "%d発" % shots)
 	check("いちばん新しい銃も、相手に正しく伝わる", Snapshot.unpack(player.snapshot().pack(1)).kind == Models.HIMARI
 			and Models.MODELS.size() - 1 == Models.MIDORI)
@@ -428,6 +429,64 @@ func _test_melee() -> void:
 	await seconds(0.2)
 	got = Snapshot.unpack(player.snapshot().pack(1))
 	check("振っている動きが相手に伝わる", got.swing > 0.2 and got.swing < 0.6, "%.2f" % got.swing)
+	# 何かの途中でも、やめさせてのけぞらせる
+	await equip(2, 0)
+	await swing()
+	hits.clear()
+	who = Target.new()
+	who.body = Dummy.Body.ARONA
+	add_child(who)
+	who.global_position = player.global_position + Vector3(0, 0, -1.5)
+	player.knock_shield()
+	await seconds(data.hit_time + 0.1)
+	check("殴りかけていても、当てる前に止まる", player.swing_progress() < 0.0 and hits.is_empty() and player.pose_knock() > 0.9)
+	who.free()
+	await equip(2, 0)
+	var thrown: Array = []
+	var see := func(_a: Vector3, _b: Vector3) -> void: thrown.append(1)
+	player.threw.connect(see)
+	player.cmd.grenade = true
+	await ticks(1)
+	player.cmd.grenade = false
+	check("投げ始めた", player.throw_progress() >= 0.0 and player.grenades == 0)
+	player.knock_shield()
+	await ticks(1)
+	check("投げる途中で止まり、グレネードは戻る", player.throw_progress() < 0.0 and player.grenades == 1)
+	player.cmd.grenade = true
+	await seconds(1.0)
+	player.cmd.grenade = false
+	check("のけぞっている間は投げられない", thrown.is_empty() and player.grenades == 1)
+	player.threw.disconnect(see)
+	await equip(2, 0)
+	await pick(1)
+	await seconds(0.5)
+	player.weapon.ammo = 2
+	player.weapon.start_reload()
+	player.knock_shield()
+	player.cmd.reload = true
+	await seconds(0.3)
+	player.cmd.reload = false
+	check("リロードも止まり、のけぞっている間は始められない", not player.weapon.reloading() and player.weapon.ammo == 2)
+	# 殴る、投げるの途中で盾が下がっている相手を正面から殴る
+	await equip(0, 0)
+	await reset(lane)
+	who = Target.new()
+	who.body = Dummy.Body.ARONA
+	add_child(who)
+	for low: float in [0.0, 0.5]:
+		who.guard = low
+		who.pose.knock = 0.0
+		who._knock_left = 0.0
+		who.global_position = lane + Vector3(0, 0, -1.6)
+		who.rotation.y = PI
+		who.health = 100.0
+		who.swing = 0.3
+		who.apply_pose()
+		hits.clear()
+		await swing()
+		await seconds(data.swing_time + 0.05)
+		check("殴っている途中の盾(構え%.1f)を殴っても、のけぞる" % low, hits.size() == 1 and hits[0].part == "shield_break", str(hits.map(func(h: Dictionary) -> String: return h.part)))
+	who.free()
 	await equip(0, 0)
 	player.knock_shield()
 	check("盾を持っていなければ、のけぞらない", player.pose_knock() == 0.0 and player.can_fire())

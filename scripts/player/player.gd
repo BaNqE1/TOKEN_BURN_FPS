@@ -274,10 +274,22 @@ func pose_knock() -> float:
 	return Melee.knock(_knock_left, melee.shield_stagger)
 
 
-## 盾を殴られた。しばらく横へ弾かれ、守れず、撃てない
+## 盾を殴られた。しばらく横へ弾かれ、守れず、撃てない。
+## 殴り、投げ、リロード、スライディングの途中でも、やめさせる
 func knock_shield() -> void:
-	if guard >= 0.0 and not dead:
-		_knock_left = melee.shield_stagger
+	if guard < 0.0 or dead:
+		return
+	_knock_left = melee.shield_stagger
+	_swing = 0.0
+	if _throw > 0.0 and throw_progress() < THROW_AT:  # まだ手を離れていないグレネードは戻る
+		grenades += 1
+	_throw = 0.0
+	_slide_left = 0.0
+	weapon.reload_left = 0.0
+
+
+func staggered() -> bool:
+	return _knock_left > 0.0
 
 
 ## 押したらすぐ振る。リロードと持ち替えは待たず、リロードは取りやめになる
@@ -314,7 +326,7 @@ func shield_plate() -> Array:
 
 
 func _update_throw(delta: float) -> void:
-	if cmd.grenade and grenades > 0 and _throw <= 0.0 and _swing <= 0.0 and state != State.VAULT:
+	if cmd.grenade and grenades > 0 and _throw <= 0.0 and _swing <= 0.0 and _knock_left <= 0.0 and state != State.VAULT:
 		_throw = THROW_TIME
 		grenades -= 1
 		weapon.reload_left = 0.0
