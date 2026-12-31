@@ -28,7 +28,7 @@ README = """CQB 1v1  対戦版
 【使っている3Dモデル】 作者と改変の内容は CREDITS.txt にあります
 """
 ITEMS = ["play.bat", "project.godot", "addons", "audio", "data", "models", "CREDITS.txt", "scenes", "scripts", "shaders",
-         "tools/godot/Godot_v4.8-stable_win64.exe", "tools/.gdignore",
+         "tools/godot/Godot_v4.8-stable_win64.exe", "tools/.gdignore", "tools/start.bat", "tools/update.ps1",
          ".godot/extension_list.cfg"]  # これがないと、初回にSteamの部品が読み込まれない
 
 
