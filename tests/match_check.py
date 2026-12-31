@@ -33,6 +33,8 @@ def check(name, ok, detail=""):
 
 for case, logs, procs in runs:
     find = lambda side, k: next((l.strip() for l in open(logs[side], encoding="utf-8") if l.startswith(k + ",")), "なし")
+    fell = [sorted(l.strip() for l in open(logs[s], encoding="utf-8") if l.startswith("fell,")) for s in (0, 1)]
+    check(f"{case[0]}: 何で倒したかが、両方の画面で同じ", len(fell[0]) >= 5 and fell[0] == fell[1], f"{fell[0]}" if fell[0] == fell[1] else f"{fell}")
     check(f"{case[0]}: 2人とも準備するまで始まらない", find(0, "wait") == "wait,true,false,true", find(0, "wait"))
     check(f"{case[0]}: 試合中は待機画面が閉じている", find(0, "play") == find(1, "play") == "play,false")
     check(f"{case[0]}: 片方が抜けると、つながったまま両方が待機画面に戻る", find(0, "back") == "back,true,false,false,true" and find(1, "back") == "back,true,false,false,true",

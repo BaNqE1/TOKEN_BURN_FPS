@@ -1,6 +1,7 @@
 extends "res://scripts/player/dummy.gd"
 ## 相手と味方の人形。届いた状態を少しだけ溜め、間をつないで滑らかに動かす。
 
+const KillInfo := preload("res://scripts/match/kill_info.gd")
 const Snapshot := preload("res://scripts/net/snapshot.gd")
 const BodySounds := preload("res://scripts/audio/body_sounds.gd")
 const Effects := preload("res://scripts/weapons/effects.gd")
@@ -21,7 +22,7 @@ var health := Rules.max_health()  # 当たった知らせを全員が同じよ�
 var dead := false
 var playing := false         # このラウンドに参加しているか。途中から来た人は、次のラウンドまで false
 var can_hit := func(_id: int) -> bool: return true  # main が、撃ち合いの間の敵だけ true にする
-var on_hit := func(_id: int, _part: String, _damage: float, _killed: bool) -> void: pass
+var on_hit := func(_id: int, _part: String, _damage: float, _killed: bool, _info: int) -> void: pass
 var tag := Label3D.new()     # 味方の名前。壁越しにも見える
 var _fall := 0.0
 var _states: Array = []
@@ -74,7 +75,7 @@ func sit_out() -> void:
 ## 倒したら true
 func take_hit(shot: Dictionary) -> bool:
 	hurt(shot.damage)
-	on_hit.call(id, shot.part, shot.damage, dead)
+	on_hit.call(id, shot.part, shot.damage, dead, KillInfo.of(shot))
 	return dead
 
 

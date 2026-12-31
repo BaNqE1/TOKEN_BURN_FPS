@@ -5,7 +5,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GODOT = os.path.join(ROOT, "tools", "godot", "Godot_v4.8-stable_win64_console.exe")
 folder = tempfile.mkdtemp()
 logs = [os.path.join(folder, f"{i}.csv") for i in range(3)]
-port = 27400 + os.getpid() % 500
+port = 28600 + os.getpid() % 500
 procs = [subprocess.Popen([GODOT, "--headless", "--path", ROOT, "--max-fps", "144", "res://tests/odd_peer.tscn", "--",
                            str(i), str(port), l, "35", "10", "0.03"],
                           stdin=subprocess.DEVNULL, stdout=open(l + ".log", "wb"), stderr=subprocess.STDOUT)

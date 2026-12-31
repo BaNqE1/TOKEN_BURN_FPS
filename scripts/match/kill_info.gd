@@ -1,0 +1,53 @@
+extends RefCounted
+## 何で、どう倒したか。1つの数にまとめて、命中の知らせと一緒に全員へ送る。
+
+const GunModels := preload("res://scripts/weapons/gun_models.gd")
+const Loadout := preload("res://scripts/weapons/loadout.gd")
+const NOSCOPE := 1 << 8  # スコープ付きの銃を、のぞかずに撃った
+const WALL := 1 << 9     # 壁を撃ち抜いて当てた
+const ALL := 0xFF | NOSCOPE | WALL
+
+
+static func of(shot: Dictionary) -> int:
+	return int(shot.get("kind", 0)) | (NOSCOPE if shot.get("noscope", false) else 0) | (WALL if shot.get("walls", 0) > 0 else 0)
+
+
+## 届いた数が、知っている武器と印だけでできているか
+static func valid(info: int) -> bool:
+	return info >= 0 and info & ~ALL == 0 and (info & 0xFF) < GunModels.MODELS.size()
+
+
+## 武器の名前。グレネードと近接攻撃は、当たった部位の名前で分かる
+static func weapon_name(info: int, part: String) -> String:
+	if part == "grenade":
+		return "グレネード"
+	if part == "melee":
+		return "ロールケーキ"
+	for data: Resource in Loadout.PRIMARY + Loadout.SIDEARM:
+		if data.model == info & 0xFF:
+			return data.display_name
+	return ""
+
+
+static func icon(info: int, part: String) -> Texture2D:
+	return load("res://models/icons/%s.res" % (part if part in ["grenade", "melee"] else str(info & 0xFF)))
+
+
+## 印の一覧。画面に出す順
+static func marks(info: int, part: String) -> Array[String]:
+	var out: Array[String] = []
+	if part in ["grenade", "melee"]:
+		return out
+	if info & NOSCOPE:
+		out.append("noscope")
+	if info & WALL:
+		out.append("wall")
+	if part == "head":
+		out.append("head")
+	return out
+
+
+## 言葉にしたもの。例: ノースコープ 壁抜き ヘッドショット
+static func words(info: int, part: String) -> String:
+	return " ".join(marks(info, part).map(func(m: String) -> String:
+		return {"noscope": "ノースコープ", "wall": "壁抜き", "head": "ヘッドショット"}[m]))

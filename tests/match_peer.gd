@@ -43,6 +43,9 @@ func _ready() -> void:
 	game = main.game
 	game.phase_changed.connect(_on_phase)
 	game.round_ended.connect(_on_end)
+	game.felled.connect(func(who: int, victim: int, part: String, info: int) -> void:
+		log_file.store_line("fell,%d,%d,%d,%s,%d" % [game.round_id, int(who == 1), int(victim == 1), part, info])
+		log_file.flush())
 	main.player.weapon.fired.connect(func(_s: Dictionary) -> void: shots += 1)
 	if host:
 		Net.host_ip(int(a[1]))

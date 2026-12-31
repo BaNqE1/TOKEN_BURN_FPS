@@ -6,12 +6,13 @@ extends Node
 const Rules := preload("res://scripts/match/rules.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const Melee := preload("res://scripts/weapons/melee.gd")
+const KillInfo := preload("res://scripts/match/kill_info.gd")
 const MatchConfig := preload("res://scripts/match/match_config.gd")
 
 enum Phase { IDLE, FREEZE, LIVE, OVER, DONE }
 
 signal phase_changed(phase: Phase)
-signal felled(who: int, victim: int, part: String)  # who == victim なら自爆
+signal felled(who: int, victim: int, part: String, info: int)  # who == victim なら自爆。info は kill_info.gd
 signal round_ended(winner: int, reason: String)  # winner: 0 / 1、引き分けは -1
 
 const REASONS := {"kill": "撃破", "zone": "エリアを制圧", "time": "時間切れ", "both": "相打ち"}
@@ -194,10 +195,10 @@ func _apply_end(winner: int, reason: String) -> void:
 
 
 ## 自分の弾かグレネードが敵に当たった
-func report_hit(victim: int, part: String, damage: float, killed: bool) -> void:
-	Net.send_event("hit", [round_id, victim, part, damage, killed])
+func report_hit(victim: int, part: String, damage: float, killed: bool, info := 0) -> void:
+	Net.send_event("hit", [round_id, victim, part, damage, killed, info])
 	if killed:
-		felled.emit(Net.my_id(), victim, part)
+		felled.emit(Net.my_id(), victim, part, info)
 
 
 ## 自分のグレネードを自分で受けた
@@ -213,8 +214,8 @@ func _on_event(title: String, d: Array, who: int) -> void:
 	if phase == Phase.IDLE and title != "start":
 		return
 	match title:
-		"hit":  # who の弾が当たった。自分のグレネードなら victim は who。[ラウンド, 当たった人, 部位, ダメージ, 倒したか]
-			if not _fits(d, [TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_FLOAT, TYPE_BOOL]) or d[0] != round_id \
+		"hit":  # who の弾が当たった。自分のグレネードなら victim は who。[ラウンド, 当たった人, 部位, ダメージ, 倒したか, 武器と倒し方]
+			if not _fits(d, [TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_FLOAT, TYPE_BOOL, TYPE_INT]) or not KillInfo.valid(d[5]) or d[0] != round_id \
 					or not phase in [Phase.FREEZE, Phase.LIVE] or not is_finite(d[3]):
 				return
 			var victim: int = d[1]
@@ -225,14 +226,14 @@ func _on_event(title: String, d: Array, who: int) -> void:
 				var player: Node = _main.player
 				var down: bool = d[4] or player.health - damage <= 0.001
 				if down and not player.dead:
-					felled.emit(who, victim, d[2])
+					felled.emit(who, victim, d[2], d[5])
 				player.hurt(damage, down, _main.remotes[who].global_position)
 				if d[2] == Melee.BLOCKED:
 					player.knock_shield()
 			elif _main.remotes.has(victim) and not _main.remotes[victim].dead:
 				_main.remotes[victim].hurt(damage, d[4])
 				if _main.remotes[victim].dead:
-					felled.emit(who, victim, d[2])
+					felled.emit(who, victim, d[2], d[5])
 		"start":  # [ラウンド, 動けるまでの秒, 得点, 得点, マップ, 体力300か, ハンデ, 人数, 人数]
 			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_BOOL, TYPE_INT, TYPE_INT, TYPE_INT]) or not is_finite(d[1]) \
 					or not d[4] in Maps.playable() or d[6] < 0 or d[6] >= Rules.HANDICAPS.size():

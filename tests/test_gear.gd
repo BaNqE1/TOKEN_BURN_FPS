@@ -21,6 +21,7 @@ func _run() -> void:
 	await _test_refit()
 	await _test_new_two()
 	_test_balance()
+	await _test_kill_info()
 	await _test_shield()
 	await _test_melee()
 	await _test_grenade()
@@ -164,6 +165,45 @@ func _test_new_guns() -> void:
 	for data: Resource in Loadout.PRIMARY + Loadout.SIDEARM:
 		check("鳴らす音がある: " + data.display_name, Sfx.streams.has(Models.SOUNDS[data.model]))
 	check("名前の数が装備と同じ", Loadout.PRIMARY_NAMES.size() == Loadout.PRIMARY.size() and Loadout.SIDEARM_NAMES.size() == Loadout.SIDEARM.size())
+
+
+## キルログに載せる、武器と倒し方
+func _test_kill_info() -> void:
+	const Info := preload("res://scripts/match/kill_info.gd")
+	await equip(1, 5)
+	var gun: Node = player.weapon
+	var got: Array[Dictionary] = []
+	var see := func(shot: Dictionary) -> void: got.append(shot)
+	gun.fired.connect(see)
+	for ads: bool in [false, true]:
+		await reset(Vector3(0, 0, 6.5))
+		await seconds(0.8)
+		player.cmd.ads = ads
+		await seconds(0.7)
+		var who := Target.new()
+		add_child(who)
+		who.global_position = player.global_position + Vector3(0, 0, -1.6)
+		player.pitch = -0.35
+		await ticks(2)
+		got.clear()
+		player.cmd.fire_pressed = true
+		await ticks(1)
+		player.cmd.fire_pressed = false
+		var info: int = Info.of(got[0]) if not got.is_empty() else -1
+		check("スナイパー %s: 武器とノースコープが伝わる" % ("のぞく" if ads else "のぞかない"), not got.is_empty() and got[0].has("target") and info & 0xFF == Models.SNIPER
+				and bool(info & Info.NOSCOPE) != ads and not info & Info.WALL, str(info))
+		await seconds(0.2)  # 光った部位が元に戻るのを待つ
+		who.free()
+	player.cmd.ads = false
+	gun.fired.disconnect(see)
+	var all: int = Info.of({"kind": Models.SNIPER, "noscope": true, "walls": 2})
+	check("印は3つとも出る", Info.marks(all, "head") == ["noscope", "wall", "head"] and Info.words(all, "head") == "ノースコープ 壁抜き ヘッドショット")
+	check("グレネードには銃の印が付かない", Info.marks(all, "grenade").is_empty() and Info.weapon_name(all, "grenade") == "グレネード")
+	check("おかしな番号は受け取らない", Info.valid(all) and not Info.valid(-1) and not Info.valid(1 << 10) and not Info.valid(Models.MODELS.size()))
+	for data: Resource in Loadout.PRIMARY + Loadout.SIDEARM:
+		if not data.shield:
+			check("ログの絵と名前がある: " + data.display_name, Info.icon(data.model, "chest") != null and Info.weapon_name(data.model, "chest") == data.display_name)
+	check("ログの絵がある: グレネードとロールケーキ", Info.icon(0, "grenade") != null and Info.icon(0, "melee") != null)
 
 
 ## 強さのそろい方。胸に当て続けて倒すまでの秒数と、火力と連射の釣り合い

@@ -31,7 +31,7 @@ func _ready() -> void:
 	main.auto_ready = true
 	add_child(main)
 	main.game.phase_changed.connect(_on_phase)
-	main.game.felled.connect(func(who: int, victim: int, part: String) -> void:
+	main.game.felled.connect(func(who: int, victim: int, part: String, info: int) -> void:
 		if part == "melee":
 			line(["cake", who == Net.my_id(), victim == Net.my_id()]))
 	main.game.round_ended.connect(func(winner: int, reason: String) -> void:

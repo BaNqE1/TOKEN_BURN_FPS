@@ -14,6 +14,7 @@ const GOLD := Color(1.0, 0.78, 0.25)  # 頭に当たった印
 const MARK_TIME := 0.22
 const KILL_TIME := 0.9
 const STREAK_TIME := 10.0  # この間に続けて倒すと、連続撃破に数える
+const KillInfo := preload("res://scripts/match/kill_info.gd")
 const ZONE_BAR := 210.0   # エリアの棒の長さ
 const FEED_TIME := 5.0
 
@@ -367,9 +368,13 @@ func _show_down(shot: Dictionary, count: int) -> void:
 	_streak = count if _streak_left <= 0.0 else _streak + count
 	_streak_left = STREAK_TIME
 	_kill = KILL_TIME
-	_kill_text = "ヘッドショット" if _mark_head else {"grenade": "グレネード", "melee": "ロールケーキ"}.get(shot.part, "撃破")
-	if _mark_wall:
-		_kill_text = "壁抜き " + _kill_text
+	var info := KillInfo.of(shot)
+	_kill_text = KillInfo.words(info, shot.part)
+	if not _mark_head:
+		_kill_text = (_kill_text + " " + {"grenade": "グレネード", "melee": "ロールケーキ"}.get(shot.part, "撃破")).strip_edges()
+	if not get_parent().online():  # 練習でも、ログの見え方を試せる
+		for i in count:
+			_add_feed(["自分", Look.BLUE.lightened(0.35)], ["練習の的", Look.RED.lightened(0.3)], shot.part, info, 1)
 	if _streak > 1:
 		_kill_text += "  ×%d" % _streak
 	Sfx.kill(_mark_head, _streak)
@@ -453,14 +458,25 @@ func _update_status() -> void:
 		_status.text += "\n%.1f m/s   %s   %s" % [player.horizontal_speed(), pose, "射撃可" if player.can_fire() else "射撃不可"]
 
 
-## 誰が誰を倒したか
-func show_kill(who: int, victim: int, part: String) -> void:
-	var how: String = {"head": "ヘッドショット", "grenade": "グレネード", "melee": "ロールケーキ"}.get(part, "撃破")
-	_feed.append({"who": who if who != victim else 0, "victim": victim, "how": "自爆" if who == victim else how, "left": FEED_TIME})
+## 誰が誰を、何でどう倒したか
+func show_kill(who: int, victim: int, part: String, info: int) -> void:
+	_add_feed([Net.name_of(who), _tint_of(who)] if who != victim else [], [Net.name_of(victim), _tint_of(victim)], part, info,
+			1 if who == Net.my_id() and who != victim else -1 if victim == Net.my_id() else 0)
+	if victim == Net.my_id():
+		var how := "   ".join([KillInfo.weapon_name(info, part), KillInfo.words(info, part)]).strip_edges()
+		_slayer = "自分のグレネードで倒れた" if who == victim else "%s に倒された\n%s" % [Net.name_of(who), how]
+
+
+func _tint_of(id: int) -> Color:
+	return Look.BLUE.lightened(0.35) if Net.team_of(id) == Net.my_team() else Look.RED.lightened(0.3)
+
+
+## killer と victim は [名前, 色]。自爆なら killer は空。mine: 1=自分が倒した -1=自分が倒れた
+func _add_feed(killer: Array, victim: Array, part: String, info: int, mine: int) -> void:
+	_feed.append({"killer": killer, "victim": victim, "icon": KillInfo.icon(info, part), "gun": KillInfo.weapon_name(info, part),
+			"marks": KillInfo.marks(info, part), "mine": mine, "left": FEED_TIME})
 	if _feed.size() > 5:
 		_feed.pop_front()
-	if victim == Net.my_id():
-		_slayer = "自分のグレネードで倒れた" if who == victim else "%s に倒された" % Net.name_of(who)
 
 
 # ---- 得点、エリア、体力、弾 ----
@@ -564,25 +580,63 @@ func _draw_ammo() -> void:
 	_text(at - Vector2(190, 28), "%s  ロールケーキ" % Settings.key_name("melee"), 17, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)
 
 
+## キルログ。左から: 倒した人、武器の絵と名前、倒し方の印、倒れた人。自分が関わったものは縁取る
 func _draw_feed() -> void:
+	const GAP := 10.0
+	const HIGH := 34.0
 	var font := _board.get_theme_default_font()
+	var wide := func(text: String, size: int) -> float: return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var y := 16.0
 	for each in _feed:
 		var alpha := clampf(each.left / 0.5, 0.0, 1.0)
-		var words := [[Net.name_of(each.victim), each.victim], [each.how, 0]]
-		if each.who != 0:
-			words.append([Net.name_of(each.who), each.who])
-		var width := 0.0
-		for word: Array in words:
-			width += font.get_string_size(word[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14
-		var mine: bool = Net.my_id() in [each.who, each.victim]
-		_box(Rect2(_board.size.x - 24 - width - 8, y, width + 10, 30), Color(Look.SHADE, (0.85 if mine else 0.5) * alpha), 6)
-		var x := _board.size.x - 34.0
-		for word: Array in words:  # 右から: 倒れた人、倒し方、倒した人
-			var tint := Color(0.8, 0.85, 0.9) if word[1] == 0 else \
-					Look.BLUE.lightened(0.35) if Net.team_of(word[1]) == Net.my_team() else Look.RED.lightened(0.3)
-			x -= _text(Vector2(x, y + 21), word[0], 17, Color(tint, alpha), HORIZONTAL_ALIGNMENT_RIGHT) + 14
-		y += 36
+		var picture: Vector2 = each.icon.get_size() * 0.5
+		var width: float = GAP * 4 + picture.x + 6 + wide.call(each.gun, 13) + wide.call(each.victim[0], 17) + each.marks.size() * 33.0
+		if not each.killer.is_empty():
+			width += wide.call(each.killer[0], 17) + GAP
+		var rect := Rect2(_board.size.x - 24 - width, y, width, HIGH)
+		var back := Look.flat(Color(Look.SHADE, (0.88 if each.mine != 0 else 0.55) * alpha), 6, 0)
+		if each.mine != 0:
+			back.set_border_width_all(2)
+			back.border_color = Color(Look.BLUE.lightened(0.2) if each.mine > 0 else Look.RED, alpha)
+		_board.draw_style_box(back, rect)
+		var x := rect.position.x + GAP
+		if not each.killer.is_empty():
+			x += _text(Vector2(x, y + 23), each.killer[0], 17, Color(each.killer[1], alpha)) + GAP
+		_board.draw_texture_rect(each.icon, Rect2(Vector2(x, y + (HIGH - picture.y) / 2), picture), false, Color(1, 1, 1, alpha))
+		x += picture.x + 6
+		x += _text(Vector2(x, y + 22), each.gun, 13, Color(0.8, 0.85, 0.9, alpha)) + GAP
+		for mark: String in each.marks:
+			_draw_badge(mark, Vector2(x + 13, y + HIGH / 2), alpha)
+			x += 33.0
+		_text(Vector2(x, y + 23), each.victim[0], 17, Color(each.victim[1], alpha))
+		y += HIGH + 5
+
+
+## 倒し方の印。直径およそ22
+func _draw_badge(mark: String, c: Vector2, alpha: float) -> void:
+	var white := Color(1, 1, 1, alpha)
+	var dark := Color(0.05, 0.08, 0.12, alpha)
+	match mark:
+		"head":  # 頭と肩。左から来た弾が頭に当たる
+			var gold := Color(GOLD, alpha)
+			_board.draw_circle(c + Vector2(5, -3), 7.0, gold, true, -1.0, true)
+			_board.draw_colored_polygon(PackedVector2Array([c + Vector2(-5, 11), c + Vector2(-2, 5.5), c + Vector2(12, 5.5), c + Vector2(15, 11)]), gold)
+			_board.draw_line(c + Vector2(-14, -3), c + Vector2(-5, -3), white, 2.4, true)
+			_board.draw_colored_polygon(PackedVector2Array([c + Vector2(-6, -7.5), c + Vector2(1.5, -3), c + Vector2(-6, 1.5)]), dark)
+			_board.draw_colored_polygon(PackedVector2Array([c + Vector2(-6, -6.5), c + Vector2(0, -3), c + Vector2(-6, 0.5)]), white)
+		"wall":  # 板を矢印が抜ける
+			var wood := Color(0.85, 0.58, 0.32, alpha)
+			for i in 3:
+				_board.draw_rect(Rect2(c + Vector2(-5, -11 + i * 7.6), Vector2(10, 6.6)), wood)
+			_board.draw_line(c + Vector2(-13, 0), c + Vector2(13, 0), dark, 5.0)
+			_board.draw_line(c + Vector2(-13, 0), c + Vector2(8, 0), white, 2.2, true)
+			_board.draw_colored_polygon(PackedVector2Array([c + Vector2(7, -4.5), c + Vector2(14, 0), c + Vector2(7, 4.5)]), white)
+		"noscope":  # スコープの円と十字に、斜めの線
+			_board.draw_arc(c, 9.0, 0, TAU, 32, white, 2.0, true)
+			for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				_board.draw_line(c + d * 2.5, c + d * 9, white, 1.5)
+			_board.draw_line(c + Vector2(-9.5, 9.5), c + Vector2(9.5, -9.5), dark, 6.0)
+			_board.draw_line(c + Vector2(-9.5, 9.5), c + Vector2(9.5, -9.5), Color(1, 0.36, 0.3, alpha), 3.0, true)
 
 
 func _draw_cross() -> void:
