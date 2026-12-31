@@ -54,7 +54,7 @@ func update(delta: float, player: Node) -> void:
 	_flash = maxf(0.0, _flash - delta)
 	# スコープをのぞいている間は、発射の光で相手を隠さない
 	model.flash.visible = _flash > 0.0 and not model.quiet \
-			and not (model in [_models[GunModels.AR], _models[GunModels.SNIPER], _models[GunModels.TSURUGI], _models[GunModels.SCAR]] and player.ads > 0.5)
+			and not (model in [_models[GunModels.AR], _models[GunModels.SNIPER], _models[GunModels.TSURUGI], _models[GunModels.SCAR], _models[GunModels.KISAKI]] and player.ads > 0.5)
 	model.visible = not (player.weapon.data.scope and player.ads > 0.9)
 	_cycle = maxf(0.0, _cycle - delta / CYCLE_TIME)
 	model.left_hand.visible = player.guard < 0.0 or player.weapon.reloading()  # 盾を持つ間、左手は盾の裏
@@ -120,13 +120,13 @@ func _animate_reload(p: float) -> void:
 	position += Vector3(0, 0.022 * knock, 0.03 * tug)
 	rotation.x += 0.06 * knock - 0.05 * tug
 
-	const DROP := Vector3(-0.09, -0.34, 0.1)          # 画面の外
+	var drop_to := model.mag_drop
 	if p < out:
 		model.left_hand.position = model.at_mag * smoothstep(0.0, out, p)
 	elif p < seat:
 		var gone := smoothstep(out, out + 0.16, p) * (1.0 - smoothstep(seat - 0.2, seat, p))
-		model.mag.position = DROP * gone
-		model.left_hand.position = model.at_mag + DROP * gone
+		model.mag.position = drop_to * gone
+		model.left_hand.position = model.at_mag + drop_to * gone
 	elif p < bolt:
 		model.left_hand.position = model.at_mag.lerp(model.at_bolt, smoothstep(seat + 0.03, bolt, p))
 	else:

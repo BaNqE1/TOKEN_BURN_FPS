@@ -13,6 +13,7 @@ var hip := Vector3.ZERO          # 腰だめで構える位置(カメラから)
 var aim := Vector3.ZERO          # ADSの位置
 var held := Vector3.ZERO         # 人形に持たせるときのずらし。握りを手に合わせる
 var at_mag := Vector3.ZERO       # リロード: 左手が弾倉をつかむまでの移動
+var mag_drop := Vector3(-0.09, -0.34, 0.1)  # リロード: 弾倉を持っていく先。画面の外
 var at_bolt := Vector3.ZERO      # リロード: 左手がボルト(スライド)をつかむまでの移動
 var flash: MeshInstance3D
 var mag := Node3D.new()          # 弾倉。リロードで動かす

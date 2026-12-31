@@ -3,9 +3,9 @@ extends Node
 ## own: 自分の音・画面の音。 at: その場所から聞こえる音。reach(m)より遠いと聞こえない。
 
 const Synth := preload("res://scripts/audio/synth.gd")
-const VARIANTS := {"step": 5, "gun": 3, "pistol": 3, "magnum": 2, "shotgun": 2, "scar": 3, "clang": 3, "bounce": 2, "impact": 3, "hit": 3, "head": 3,
+const VARIANTS := {"step": 5, "gun": 3, "pistol": 3, "magnum": 2, "shotgun": 2, "scar": 3, "smg": 3, "revolver": 2, "clang": 3, "bounce": 2, "impact": 3, "hit": 3, "head": 3,
 	"mag_out": 3, "mag_in": 3, "bolt": 3}  # 同じ音の繰り返しに聞こえないように
-const NAMES := ["gun", "pistol", "sniper", "silenced", "magnum", "shotgun", "scar", "clang", "pin", "throw", "bounce", "burst", "door", "locked", "draw", "hit", "head", "kill", "impact", "step", "land", "slide", "vault",
+const NAMES := ["gun", "pistol", "sniper", "silenced", "magnum", "shotgun", "scar", "smg", "revolver", "clang", "pin", "throw", "bounce", "burst", "door", "locked", "draw", "hit", "head", "kill", "impact", "step", "land", "slide", "vault",
 	"mag_out", "mag_in", "bolt", "zone_open", "zone_tick", "zone_done"]
 
 var streams := {}

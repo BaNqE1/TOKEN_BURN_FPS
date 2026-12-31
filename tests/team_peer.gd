@@ -137,6 +137,11 @@ func _on_phase(phase: int) -> void:
 				main.rejoin()
 			else:
 				await wait(0.2)
+				# 抜ける前に送られた位置の知らせが、遅れて届いた場合
+				var late := preload("res://scripts/net/snapshot.gd").new()
+				late.time = Net.now() + 1.0
+				Net.state_received.emit(body(4).id, late.pack(1), Net.now())
+				await wait(0.05)
 				line(["left", game.running(), main.living(0), main.living(1), body(4).visible])
 		3:
 			await wait(0.6)

@@ -333,6 +333,35 @@ func scar() -> AudioStreamWAV:
 	return _finish(out, 0.9, 1.0)
 
 
+## 短機関銃: 軽く短い「タタタ」。連射が速いので、響きはすぐ消える
+func smg() -> AudioStreamWAV:
+	var out := _blank(0.3)
+	for i in 18:
+		out[i] += 2.2 * (1.0 - i / 9.0)
+	_band(out, 0.0, 0.8, 210.0, 1500.0, 8000.0)
+	_band(out, 0.0003, 1.7, 80.0, 330.0, 2400.0)
+	_band(out, 0.001, 1.3, 48.0, 75.0, 340.0)
+	_band(out, 0.024, 0.22, 140.0, 900.0, 4200.0)  # ボルトの往復
+	for i in out.size():
+		out[i] = tanh(out[i] * 0.95) * (1.0 + 0.7 * exp(-320.0 * i / RATE))
+	_reflect(out, [[0.01, 0.2], [0.023, 0.11]])
+	return _finish(out, 0.85, 1.0)
+
+
+## リボルバー: 大口径の拳銃よりさらに太く、響きも長い。機械の往復の音はない
+func revolver() -> AudioStreamWAV:
+	var out := _blank(0.7)
+	for i in 28:
+		out[i] += 3.2 * (1.0 - i / 14.0)
+	_band(out, 0.0, 1.3, 140.0, 1600.0, 11000.0)
+	_band(out, 0.0003, 1.8, 44.0, 230.0, 2300.0)
+	_band(out, 0.001, 1.8, 24.0, 48.0, 270.0)
+	for i in out.size():
+		out[i] = tanh(out[i] * 0.95) * (1.0 + 0.9 * exp(-250.0 * i / RATE))
+	_reflect(out, [[0.013, 0.32], [0.029, 0.24], [0.055, 0.16], [0.09, 0.08]])
+	return _finish(out, 0.92, 1.0)
+
+
 ## 大口径の拳銃: 拳銃より低く、胸に響く破裂
 func magnum() -> AudioStreamWAV:
 	var out := _blank(0.55)

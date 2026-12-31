@@ -161,7 +161,20 @@ scar = [glb_part("mag" if i in {1, 23, 36} else "body", "weapon", *q[2:], np.arr
         for i, q in enumerate(B.split(parts[0])) if i not in {8, 28, 32}]  # 後ろの照準器。穴がなく、狙うと相手を隠すので外す
 scar_images = {"weapon": glb_picture(images[0], "scar")}
 
-json.dump({"scar": {"parts": scar, "images": scar_images}, "rio": {"parts": rio, "images": rio_images}, "tsurugi": {"parts": tsurugi, "images": tsurugi_images},
+# ---- 天雨アコの拳銃。前が -X。原点は照星のてっぺんの高さ。撃つと、銃身から上がまとめて下がる
+parts, mats, images = glb("*amau_ako*.glb")
+AKO_SLIDE = {2, 3, 4, 5, 6, 7, 9, 15, 17, 22, 23, 24, 26, 29}
+ako = [glb_part("slide" if i in AKO_SLIDE else "mag" if i in {14, 25} else "body", "weapon", *q[2:], np.array([0, 0.088, -0.001]), 1.05, turn)
+       for i, q in enumerate(B.split(parts[0]))]
+ako_images = {"weapon": glb_picture(images[0], "ako")}
+
+# ---- 竜華キサキの短機関銃。前が -X。原点は前の照準器の輪の中心。上に載っている筒を弾倉として動かす
+parts, mats, images = glb("*ryuuge_kisaki*.glb")
+kisaki = [glb_part("mag" if i == 11 else "body", "weapon", *q[2:], np.array([0, 0.0865, 0]), 1.15, turn)
+          for i, q in enumerate(B.split(parts[0]))]
+kisaki_images = {"weapon": glb_picture(images[0], "kisaki")}
+
+json.dump({"ako": {"parts": ako, "images": ako_images}, "kisaki": {"parts": kisaki, "images": kisaki_images}, "scar": {"parts": scar, "images": scar_images}, "rio": {"parts": rio, "images": rio_images}, "tsurugi": {"parts": tsurugi, "images": tsurugi_images},
            "aru": {"parts": sniper, "images": sniper_images}, "shield": {"parts": shield, "images": hoshino_images},
            "hoshino": {"parts": small, "images": hoshino_images}, "hk": {"parts": quiet, "images": {}, "tints": quiet_tints},
            "shiroko": {"parts": rifle, "images": colors},

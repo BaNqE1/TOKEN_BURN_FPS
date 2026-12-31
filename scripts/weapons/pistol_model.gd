@@ -19,10 +19,15 @@ func _init() -> void:
 	at_bolt = Vector3(0.014, 0.075, 0.01)  # スライドの後ろ
 
 
+## 握りの傾き(度)
+func _mag_tilt() -> float:
+	return -20.0
+
+
 func _build() -> void:
 	_use(_scene)
 	# 握りの中に隠れている弾倉の胴。元のモデルにはないので足す
-	_box(_mag_at, Vector3(0.017, 0.08, 0.03), METAL, -20, mag)
+	_box(_mag_at, Vector3(0.017, 0.08, 0.03), METAL, _mag_tilt(), mag)
 	var dot := SphereMesh.new()
 	dot.radius = _dot_size
 	dot.height = _dot_size * 2.0

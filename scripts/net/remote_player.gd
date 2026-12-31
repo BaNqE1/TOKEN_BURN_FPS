@@ -27,6 +27,7 @@ var _fall := 0.0
 var _states: Array = []
 var _sounds := BodySounds.new()
 var _effects := Effects.new()
+var _out := false            # 待機画面へ抜けた。遅れて届いた位置の知らせで、また現れないようにする
 var _flash := 0.0
 var _gaps: Array[float] = []  # 直近2秒ぶんの「届いた時刻 - 相手が送った時刻」
 var _arrived := 0            # 届いた数
@@ -58,12 +59,14 @@ func revive() -> void:
 	health = Rules.max_health()
 	dead = false
 	playing = true
+	_out = false
 	_fall = 0.0
 
 
 ## 試合を抜けて待機画面へ行った
 func sit_out() -> void:
 	playing = false
+	_out = true
 	visible = false
 	_states.clear()
 
@@ -90,7 +93,7 @@ func raycast(from: Vector3, dir: Vector3) -> Dictionary:
 
 
 func _on_state(who: int, data: PackedByteArray, at: float) -> void:
-	if who != id:
+	if who != id or _out:
 		return
 	var state: Snapshot = Snapshot.unpack(data)
 	if state == null or (not _states.is_empty() and state.time <= _states[-1].time):
