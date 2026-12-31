@@ -177,6 +177,30 @@ static func row(items: Array, gap := 8) -> HBoxContainer:
 
 
 ## 左に名前、右に操作する部品
+## ルールの一覧と、頭が2倍のときだけ出る体力の欄を並べる
+static func rule_row(list: OptionButton, health: SpinBox, changed: Callable) -> HBoxContainer:
+	health.min_value = 100
+	health.max_value = 1000
+	health.step = 50
+	health.prefix = "体力"
+	health.custom_minimum_size.x = 130
+	health.value_changed.connect(func(v: float) -> void: changed.call(int(v)))
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.clip_text = true
+	var out := HBoxContainer.new()
+	out.add_child(list)
+	out.add_child(health)
+	return out
+
+
+static func show_rule(list: OptionButton, health: SpinBox, tough: bool, value: int) -> void:
+	list.selected = int(tough)
+	health.visible = tough
+	health.editable = not list.disabled
+	if not health.get_line_edit().has_focus():  # 数字を打っている途中で書き換えない
+		health.set_value_no_signal(value)
+
+
 static func choice(title: String, part: Control, title_width := 80.0) -> HBoxContainer:
 	var name_label := label(title, 18)
 	name_label.custom_minimum_size.x = title_width

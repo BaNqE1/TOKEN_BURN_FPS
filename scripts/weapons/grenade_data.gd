@@ -3,7 +3,7 @@ extends Resource
 
 @export var per_round := 1          ## 1ラウンドに持てる数
 @export var fuse := 2.0             ## 投げてから爆発まで(秒)
-@export var throw_speed := 13.0     ## m/s
+@export var throw_speed := 19.0     ## m/s
 @export var throw_lift_deg := 10.0  ## 視線より上へ投げる角度
 @export var gravity := 14.0
 @export var bounce := 0.42          ## 跳ね返りで残る速さ

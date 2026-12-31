@@ -54,6 +54,7 @@ var _pool_row: Control
 var _picker := MapPicker.new()
 var _map_note := Look.label("", 15, Look.SOFT)
 var _rule_choice := OptionButton.new()
+var _health := SpinBox.new()
 var _handicap_choice := OptionButton.new()
 var _back: Button
 var _resume: Button
@@ -168,7 +169,7 @@ func _build_menu() -> void:
 	box.add_child(_map_row)
 	_pool_row = Look.choice("マップ", _pool_button, 110)
 	box.add_child(_pool_row)
-	box.add_child(Look.choice("ルール", _rule_choice, 110))
+	box.add_child(Look.choice("ルール", Look.rule_row(_rule_choice, _health, func(v: int) -> void: get_parent().choose_health(v)), 110))
 	for each in Rules.HANDICAPS:
 		_handicap_choice.add_item(each)
 	_handicap_choice.item_selected.connect(func(index: int) -> void: get_parent().choose_handicap(index))
@@ -455,7 +456,7 @@ func _update_menu(main: Node, game: Node) -> void:
 	_rule_choice.disabled = not free
 	_handicap_choice.disabled = not free
 	_handicap_choice.selected = Settings.handicap if free else Rules.handicap
-	_rule_choice.selected = int(Settings.tough if free else Rules.tough)
+	Look.show_rule(_rule_choice, _health, Settings.tough if free else Rules.tough, Settings.health if free else Rules.health)
 	_map_row.visible = not main.online()
 	_pool_row.visible = main.online()
 	_pool_button.disabled = not free

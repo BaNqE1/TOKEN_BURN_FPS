@@ -44,7 +44,8 @@ var map := "arena"   # 部屋を作ったときのマップ
 var shuffle := false  # true なら、部屋を作ったときに pool の中からラウンドごとにマップを変える
 var pool: Array = []  # ランダムで回すマップ。空なら全部
 var handicap := 0      # 部屋を作ったときの、人数が少ない側へのハンデ。rules.gd の HANDICAPS の番号
-var tough := false    # true なら、部屋を作ったときに体力300のルールにする
+var tough := false    # true なら、部屋を作ったときに頭が2倍のルールにする
+var health := 300     # そのときの体力
 var details := false  # true なら、速さや姿勢も画面に出す
 var binds := {}      # 操作 -> [番号, 番号]。0 は空き
 var read_only := false  # テスト用。true なら保存しない
@@ -68,6 +69,7 @@ func _enter_tree() -> void:
 		map = str(file.get_value("play", "map", map))
 		shuffle = file.get_value("play", "shuffle", shuffle) == true
 		pool = file.get_value("play", "pool", pool) if file.get_value("play", "pool", pool) is Array else []
+		health = clampi(file.get_value("play", "health", health), 100, 1000)
 		tough = file.get_value("play", "tough", tough) == true
 		handicap = clampi(file.get_value("play", "handicap", handicap), 0, 3)
 		gun_sound = clampi(file.get_value("audio", "gun_sound", gun_sound), 0, 4)
@@ -104,6 +106,11 @@ func _yield_key(action: String) -> void:
 			bind_only(action, i, 0)
 
 
+## rules.gd の use() に渡す数
+func rule() -> int:
+	return health if tough else 0
+
+
 func save() -> void:
 	if read_only:
 		return
@@ -119,6 +126,7 @@ func save() -> void:
 	file.set_value("play", "shuffle", shuffle)
 	file.set_value("play", "pool", pool)
 	file.set_value("play", "tough", tough)
+	file.set_value("play", "health", health)
 	file.set_value("play", "handicap", handicap)
 	file.set_value("audio", "volume", volume)
 	file.set_value("audio", "gun_sound", gun_sound)

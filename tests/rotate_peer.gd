@@ -1,7 +1,7 @@
 extends Node
 ## 2つのプロセスで、ラウンドごとのマップ変更が両方の画面で合うか調べる片方。rotate_check.py が起動する。
 ## 引数: 役(host/join) ポート 記録先。どのラウンドも時間切れで終わる。
-## 1〜14:選んだ7枚の中でラウンドごとに変わる 15〜16:ホストが試合中に「本番マップ」と体力300を選び、15でショットガンを撃つ 17〜18:2枚を選び直す
+## 1〜14:選んだ7枚の中でラウンドごとに変わる 15〜16:ホストが試合中に「本番マップ」と体力350を選び、15でショットガンを撃つ 17〜18:2枚を選び直す
 
 var main: Node
 var host := false
@@ -22,6 +22,7 @@ func _ready() -> void:
 	Settings.shuffle = host
 	Settings.pool = ["town", "heli", "depot", "lab", "open", "twin", "small"]
 	Settings.tough = false
+	Settings.health = 350 if host else 300
 	Settings.handicap = 0
 	var c: Resource = load("res://data/match.tres")
 	c.round_time = 0.5

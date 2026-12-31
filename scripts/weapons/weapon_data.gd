@@ -16,7 +16,7 @@ const Rules := preload("res://scripts/match/rules.gd")
 @export var belly_damage := 32.0
 @export_range(0, 1) var limb_scale := 0.6  ## 腕と脚は、胸のダメージのこの倍率
 
-@export var head_kills := true           ## 頭に当たれば1発で倒す。体力300のルールでは効かない
+@export var head_kills := true           ## 頭に当たれば1発で倒す。頭が2倍のルールでは効かない
 
 @export_group("散弾")
 @export var pellets := 1                 ## 1発で飛ぶ粒の数。ダメージは1粒ごと

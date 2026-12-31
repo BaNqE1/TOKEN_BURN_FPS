@@ -89,10 +89,10 @@ func _start_round(freeze: float) -> void:
 	var which: String = _main.next_map()
 	if round_id > 0 and which != _main.map_name:
 		freeze = config.map_freeze_time
-	var data := [round_id + 1, freeze, score[0], score[1], which, Settings.tough,
+	var data := [round_id + 1, freeze, score[0], score[1], which, Settings.rule(),
 			Settings.handicap, Net.active_members(0).size(), Net.active_members(1).size()]
 	Net.send_event("start", data)
-	_apply_start(data[0], freeze, which, Settings.tough, Settings.handicap, data[7], data[8])
+	_apply_start(data[0], freeze, which, Settings.rule(), Settings.handicap, data[7], data[8])
 
 
 func _end_round(winner: int, reason: String) -> void:
@@ -158,9 +158,9 @@ func _set_phase(next: Phase) -> void:
 	phase_changed.emit(phase)
 
 
-func _apply_start(id: int, freeze: float, which: String, tough: bool, handicap := 0, count_a := 1, count_b := 1) -> void:
+func _apply_start(id: int, freeze: float, which: String, rule: int, handicap := 0, count_a := 1, count_b := 1) -> void:
 	round_id = id
-	Rules.tough = tough
+	Rules.use(rule)
 	Rules.handicap = handicap
 	Rules.balance(handicap, count_a, count_b)  # 体力を入れ直す前に決める
 	if which != _main.map_name:
@@ -237,9 +237,9 @@ func _on_event(title: String, d: Array, who: int) -> void:
 				_main.remotes[victim].hurt(damage, d[4])
 				if _main.remotes[victim].dead:
 					felled.emit(who, victim, d[2], d[5])
-		"start":  # [ラウンド, 動けるまでの秒, 得点, 得点, マップ, 体力300か, ハンデ, 人数, 人数]
-			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_BOOL, TYPE_INT, TYPE_INT, TYPE_INT]) or not is_finite(d[1]) \
-					or not d[4] in Maps.playable() or d[6] < 0 or d[6] >= Rules.HANDICAPS.size():
+		"start":  # [ラウンド, 動けるまでの秒, 得点, 得点, マップ, 頭が2倍なら体力(一撃なら0), ハンデ, 人数, 人数]
+			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT]) or not is_finite(d[1]) \
+					or not d[4] in Maps.playable() or not Rules.valid(d[5]) or d[6] < 0 or d[6] >= Rules.HANDICAPS.size():
 				return
 			if _main.lobby.away or Net.roster[Net.my_id()].away:  # 待機画面にいる
 				return

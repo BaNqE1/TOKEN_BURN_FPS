@@ -10,6 +10,7 @@ signal team_pressed
 signal loadout_changed
 signal pool_chosen(pool: Array)
 signal rule_chosen(tough: bool)
+signal health_chosen(value: int)
 signal handicap_chosen(kind: int)
 
 const Stage := preload("res://scripts/ui/lobby_stage.gd")
@@ -47,6 +48,7 @@ var _map: Button           # 押すとマップを選ぶ画面が開く
 var picker := MapPicker.new()
 var _map_note := Label.new()
 var _rule := OptionButton.new()
+var _health := SpinBox.new()
 var _handicap := OptionButton.new()
 var _handicap_row: Control  # 2人以上いるときだけ出す
 var _intro: Label
@@ -122,7 +124,7 @@ func _build_panel() -> void:
 	_rule.item_selected.connect(func(index: int) -> void:
 		rule_chosen.emit(index == 1)
 		refresh())
-	box.add_child(Look.choice("ルール", _rule))
+	box.add_child(Look.choice("ルール", Look.rule_row(_rule, _health, health_chosen.emit)))
 	for each in Rules.HANDICAPS:
 		_handicap.add_item(each)
 	_handicap.item_selected.connect(func(index: int) -> void:
@@ -260,7 +262,7 @@ func refresh() -> void:
 	_handicap.selected = Rules.handicap if _map.disabled else Settings.handicap
 	_handicap_row.visible = paired
 	_intro.visible = not paired and not _other.visible  # 一覧が全部入るように
-	_rule.selected = int(Rules.tough if _rule.disabled else Settings.tough)
+	Look.show_rule(_rule, _health, Rules.tough if _rule.disabled else Settings.tough, Rules.health if _rule.disabled else Settings.health)
 	if _map.disabled:
 		picker.hide()
 	_map_note.text = (Maps.LIST[pool[0]][2] if pool.size() == 1 else "、".join(pool.map(func(k: String) -> String: return Maps.LIST[k][0])) if pool.size() <= 3 else "ラウンドごとに変わります。同じマップは続きません") + ("\nマップとルールは部屋を作った人が選びます" if _map.disabled else "")

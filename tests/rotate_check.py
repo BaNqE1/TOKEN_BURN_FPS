@@ -44,9 +44,9 @@ gaps = [abs(float(a[1]) - float(b[1])) * 1000 for a, b in zip(get(0, "live"), ge
 check("同時に動き出す", gaps and max(gaps) < 60, "ずれms " + " ".join(f"{g:.0f}" for g in gaps))
 check("抜けると、それぞれ自分の選んだマップに戻る", get(0, "back") and get(1, "back") == [["open", "true"]] and get(0, "back")[0] in (["town", "true"], ["heli", "true"]),
       f"{get(0, 'back')} {get(1, 'back')}")
-want = ["300.0" if i in (14, 15) else "100.0" for i in range(18)]
-check("体力300は、選んだ次のラウンドから両方に効き、戻せる", all([r[5 + k] for r in s] == want for s in (h, j) for k in (0, 1)), " ".join(r[5] for r in j))
+want = ["350.0" if i in (14, 15) else "100.0" for i in range(18)]
+check("体力350は、選んだ次のラウンドから両方に効き、戻せる", all([r[5 + k] for r in s] == want for s in (h, j) for k in (0, 1)), " ".join(r[5] for r in j))
 check("ショットガンの粒が全部相手に届く", get(1, "shot") == [["12", "7"]], str(get(1, "shot")))
 a, b = get(0, "hurt"), get(1, "hurt")
-check("9mで1発100以上、体力300なら倒れず、両方で同じ残り", a == b and len(a) == 1 and a[0][1] == "false" and 0 < float(a[0][0]) <= 200, f"{a} {b}")
+check("9mで1発100以上、体力350なら倒れず、両方で同じ残り", a == b and len(a) == 1 and a[0][1] == "false" and 0 < float(a[0][0]) <= 250, f"{a} {b}")
 print(f"失敗: {bad}件")

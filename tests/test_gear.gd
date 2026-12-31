@@ -114,12 +114,19 @@ func _test_new_guns() -> void:
 		Rules.tough = false
 		check("通常 %s: 頭は%s" % [data.display_name, "1発" if data.head_kills else "1粒2倍"],
 				data.final_damage("head", 30.0, 0.5) >= 100.0 if data.head_kills else data.final_damage("head", 5.0, 1.0) == data.chest_damage * 2.0)
-	Rules.tough = true
+	Rules.use(300)
 	await reset(Vector3(0, 0, 6.5))
 	check("体力300で始まる", player.health == 300.0)
 	player.hurt(200.0, false, Vector3.ZERO)
 	check("200受けても倒れない", player.health == 100.0 and not player.dead)
-	Rules.tough = false
+	for hp: int in [100, 650, 1000]:
+		Rules.use(hp)
+		await reset(Vector3(0, 0, 6.5))
+		check("体力%dで始まり、頭は一撃にならない" % hp, player.health == hp and not Loadout.PRIMARY[1].instant_head())
+	check("おかしな体力は受け取らない", Rules.valid(0) and Rules.valid(450) and not Rules.valid(-5) and not Rules.valid(50) and not Rules.valid(5000))
+	Rules.use(0)
+	await reset(Vector3(0, 0, 6.5))
+	check("頭が一撃のルールは体力100", player.health == 100.0)
 	who.free()
 	await equip(0, 3)
 	await pick(1)
@@ -216,7 +223,8 @@ func _test_balance() -> void:
 		var took := func(at: float) -> float: return (ceilf(100.0 / data.final_damage("chest", at, 1.0) - 0.0001) - 1.0) * 60.0 / data.rounds_per_minute
 		var side: bool = data in Loadout.SIDEARM
 		var near_by: float = took.call(5.0)
-		check("5mで倒すまで: %s" % data.display_name, near_by >= (0.36 if side else 0.23) and near_by <= (0.47 if side else 0.28), "%.2f秒 / 25mなら%.2f秒" % [near_by, took.call(25.0)])
+		var quick: float = 0.19 if data.model == Models.SCAR else 0.36 if side else 0.23  # SCARだけは、わざと速い
+		check("5mで倒すまで: %s" % data.display_name, near_by >= quick and near_by <= (0.47 if side else 0.28), "%.2f秒 / 25mなら%.2f秒" % [near_by, took.call(25.0)])
 	var guns := Loadout.SIDEARM.duplicate()
 	guns.erase(Loadout.SIDEARM[1])  # 消音拳銃は、静かな分だけ遅い
 	guns.sort_custom(func(a: Resource, b: Resource) -> bool: return a.chest_damage < b.chest_damage)
@@ -226,7 +234,7 @@ func _test_balance() -> void:
 	check("サブは、1発が重いほど連射が遅い", falling, str(guns.map(func(d: Resource) -> String: return "%d→%d" % [d.chest_damage, d.rounds_per_minute])))
 	check("消音拳銃は拳銃より遅い", Loadout.SIDEARM[1].rounds_per_minute < Loadout.SIDEARM[0].rounds_per_minute)
 	# 新しいマップの薄い板。まっすぐ撃って、何発で倒せるか
-	for row: Array in [[0, 5], [1, 1], [4, 4], [6, 3]]:
+	for row: Array in [[0, 5], [1, 1], [4, 3], [6, 3]]:
 		var data: Resource = Loadout.PRIMARY[row[0]]
 		var need := ceili(100.0 / data.final_damage("chest", 8.0, data.wall_factor(5.0, 1.0)) - 0.0001)
 		check("薄い板越しの胸: %s は%d発" % [data.display_name, row[1]], need == row[1], "%d発" % need)
@@ -245,14 +253,14 @@ func _climb(data: Resource) -> float:
 func _test_refit() -> void:
 	await equip(4, 1)
 	var gun: Node = player.weapon
-	check("SCARは44ダメージ、26発", gun.data.model == Models.SCAR and gun.ammo == 26 and gun.data.chest_damage == 44.0)
+	check("SCARは48ダメージ、26発", gun.data.model == Models.SCAR and gun.ammo == 26 and gun.data.chest_damage == 48.0)
 	check("SCARは胴に3発", ceili(100.0 / gun.data.final_damage("chest", 12.0, 1.0)) == 3)
 	check("SCARはARより連射が遅い", gun.data.rounds_per_minute < Loadout.PRIMARY[0].rounds_per_minute)
 	shots = 0
 	player.cmd.fire = true
 	await seconds(1.0)
 	player.cmd.fire = false
-	check("SCARは1秒に7〜8発", shots in [7, 8], "%d発" % shots)
+	check("SCARは1秒に10発", shots in [10, 11], "%d発" % shots)
 	var left: int = gun.ammo
 	player.global_position.x += 1.0
 	player.hurt(30.0, false, Vector3.ZERO)
@@ -529,7 +537,7 @@ func _test_grenade() -> void:
 		each.data = player.grenade
 		each.mine = false
 		each.fuse = 30.0
-		each.velocity = Vector3.FORWARD.rotated(Vector3.UP, i * 0.7) * (8.0 + i * 0.3) + Vector3.UP * (i % 9 - 3)
+		each.velocity = Vector3.FORWARD.rotated(Vector3.UP, i * 0.7) * (8.0 + i * 0.45) + Vector3.UP * (i % 9 - 3)
 		each.name = "try%d" % i
 		add_child(each)
 		each.global_position = Vector3(8.5, 1.5, 5.5) if i % 2 else Vector3(0, 1.5, 6.0)
