@@ -20,6 +20,7 @@ func _run() -> void:
 	await _test_new_guns()
 	await _test_refit()
 	await _test_new_two()
+	await _test_twin()
 	_test_balance()
 	await _test_kill_info()
 	await _test_shield()
@@ -154,7 +155,7 @@ func _test_new_guns() -> void:
 	await seconds(1.0)
 	player.cmd.fire = false
 	check("SMGは1秒に15発前後", shots in [15, 16], "%d発" % shots)
-	check("SMGは最も連射が速く、初弾の跳ねも連射の跳ねもARより大きい", Loadout.PRIMARY.all(func(d): return d.shield or d.rounds_per_minute <= gun.data.rounds_per_minute)
+	check("SMGは2丁SMGの次に連射が速く、初弾の跳ねも連射の跳ねもARより大きい", Loadout.PRIMARY.all(func(d): return d.shield or d.model == Models.TOKI or d.rounds_per_minute <= gun.data.rounds_per_minute)
 			and _first(gun.data) > _first(Loadout.PRIMARY[0]) * 3.0 and _first(gun.data) > gun.data.recoil_pattern[1].y * gun.data.recoil_scale * 1.5
 			and _climb(gun.data) > _climb(Loadout.PRIMARY[0]) * 1.5, "1秒の跳ね %.1f / AR %.1f" % [_climb(gun.data), _climb(Loadout.PRIMARY[0])])
 	await pick(1)
@@ -294,6 +295,55 @@ func _test_refit() -> void:
 	check("次のラウンドで替わる", gun.data.model == Models.SNIPER and gun.ammo == 5)
 
 
+## 2丁SMGと、体力が多いときのSMGの反動
+func _test_twin() -> void:
+	const Rules := preload("res://scripts/match/rules.gd")
+	await equip(7, 0)
+	var gun: Node = player.weapon
+	var view: Node = player._view_model
+	view._hold(Models.TOKI)  # テストでは画面の銃が自動では替わらない
+	check("2丁SMGは20ダメージ、60発、近くの胴に5発", gun.data.model == Models.TOKI and gun.ammo == 60 and ceili(100.0 / gun.data.final_damage("chest", 5.0, 1.0) - 0.0001) == 5)
+	check("相手にも2丁SMGと伝わる", Snapshot.unpack(player.snapshot().pack(1)).kind == Models.TOKI)
+	await seconds(0.6)
+	var hip: float = gun.spread(player)
+	player.cmd.ads = true
+	await seconds(0.4)
+	var aimed: float = gun.spread(player)
+	check("狙うと散りが半分に狭まるが、0にはならない", player.ads == 1.0 and is_equal_approx(aimed, hip * 0.5), "%.2f度 → %.2f度" % [hip, aimed])
+	check("狙っても拡大しない", gun.data.ads_zoom == 1.0 and not gun.data.scope)
+	var sides: Array[float] = []
+	var spy := func(_s: Dictionary) -> void: sides.append(signf(view.model.muzzle.x))
+	gun.fired.connect(spy)
+	player.cmd.fire = true
+	await seconds(1.0)
+	player.cmd.fire = false
+	gun.fired.disconnect(spy)
+	var turns := range(1, sides.size()).all(func(i: int) -> bool: return sides[i] != 0.0 and sides[i] == -sides[i - 1])
+	check("1秒に17発前後、左右交互に撃つ", sides.size() in [16, 17, 18] and turns, "%d発" % sides.size())
+	check("撃ち続けると少し広がる", gun.spread(player) > aimed)
+	player.cmd.ads = false
+	player.cmd.reload = true
+	await ticks(1)
+	player.cmd.reload = false
+	await seconds(2.8)
+	view.model.animate(0.01, 0.3)
+	var fell: bool = view.model.mags.all(func(m: Node3D) -> bool: return m.position.y < -0.1)
+	view.model.animate(0.01, -1.0)
+	check("リロードで弾倉が落ち、60発と弾倉が戻る", fell and gun.ammo == 60 and view.model.mags.all(func(m: Node3D) -> bool: return m.visible and m.position == Vector3.ZERO))
+
+	# キサキのSMGだけ、頭が2倍で体力200以上のとき反動が半分になる
+	var smg: Resource = Loadout.PRIMARY[5]
+	var base: float = smg.recoil_scale
+	for row: Array in [[0, 1.0], [100, 1.0], [150, 1.0], [200, 0.5], [1000, 0.5]]:
+		Rules.use(row[0])
+		check("SMGの反動 %s" % ("頭は一撃" if row[0] == 0 else "体力%d" % row[0]), is_equal_approx(smg.recoil(), base * row[1]))
+	check("ほかの銃の反動は変わらない", (Loadout.PRIMARY + Loadout.SIDEARM).all(func(d): return d == smg or d.recoil() == d.recoil_scale))
+	await equip(5, 0)
+	gun.add_recoil()
+	check("実際の跳ねも半分", is_equal_approx(gun._kick.y, smg.recoil_pattern[0].y * base * 0.5), "%.2f度" % gun._kick.y)
+	Rules.use(0)
+
+
 ## DMR とリボルバー
 func _test_new_two() -> void:
 	await equip(6, 5)
@@ -327,7 +377,7 @@ func _test_new_two() -> void:
 	check("リボルバーの反動は全武器で最大", (Loadout.PRIMARY + Loadout.SIDEARM).all(func(d): return d == gun.data or _first(d) < _first(gun.data)))
 	check("リボルバーは2秒に4〜5発", shots in [4, 5], "%d発" % shots)
 	check("いちばん新しい銃も、相手に正しく伝わる", Snapshot.unpack(player.snapshot().pack(1)).kind == Models.HIMARI
-			and Models.MODELS.size() - 1 == Models.MIDORI)
+			and Models.MODELS.size() - 1 == Models.TOKI)
 	var fake := Snapshot.new()
 	fake.kind = Models.MODELS.size() - 1
 	check("武器の番号の上限が、武器の数と合っている", Snapshot.unpack(fake.pack(1)).kind == Models.MODELS.size() - 1)

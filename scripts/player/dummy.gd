@@ -6,6 +6,7 @@ const BodyPose := preload("res://scripts/player/body_pose.gd")
 const Figure := preload("res://scripts/player/figure.gd")
 const Characters := preload("res://scripts/player/characters.gd")
 const Melee := preload("res://scripts/weapons/melee.gd")
+const TokiModel := preload("res://scripts/weapons/toki_model.gd")
 const GunModels := preload("res://scripts/weapons/gun_models.gd")
 
 ## 部位名 -> [半径, 両端の中心間の長さ]
@@ -102,6 +103,9 @@ func hold(kind: int) -> void:
 	var long: bool = kind in GunModels.LONG
 	pose.reach = Vector3.ZERO if long else Vector3(-0.03, 0.03, -0.1)
 	pose.left_grip = Vector3(0, -0.14, -0.19) if long else Vector3(-0.03, -0.15, 0.08)
+	if kind in GunModels.TWIN:  # 肩幅に開いた両手に1丁ずつ
+		pose.reach = Vector3(0.08, 0.0, -0.08)
+		pose.left_grip = Vector3(-TokiModel.APART, -0.13, 0.07)
 	gun.queue_free()
 	gun = GunModels.create(kind)
 	add_child(gun)

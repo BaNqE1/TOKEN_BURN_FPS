@@ -144,6 +144,7 @@ func _process(delta: float) -> void:
 func _on_shot(who: int, ends: PackedVector3Array, kind: int) -> void:
 	if who != id or not visible:
 		return
+	gun.shoot()
 	var muzzle := gun.to_global(gun.muzzle)
 	if not gun.quiet:  # 消音拳銃は、光も弾の線も出ない
 		_flash = 0.03

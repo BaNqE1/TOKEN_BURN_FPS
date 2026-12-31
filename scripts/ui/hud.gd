@@ -692,7 +692,7 @@ func _draw_cross() -> void:
 	_draw_marks(c)  # 相打ちでも見えるように、倒れていても出す
 	if player.dead:
 		return
-	if (player.ads > 0.6 or player.weapon.data.shield) and not player.third_person:
+	if (player.ads > 0.6 and player.weapon.data.ads_spread == 0.0 or player.weapon.data.shield) and not player.third_person:
 		return  # 銃のサイトで狙う。盾は撃てない
 	var gap := maxf(4.0, tan(deg_to_rad(player.weapon.spread(player) + player.weapon.data.pellet_spread)) * scale)
 	var color := Color(0.2, 1, 0.4) if player.can_fire() else Color(1, 0.35, 0.3, 0.6)

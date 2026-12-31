@@ -66,7 +66,7 @@ func _enter_tree() -> void:
 		sensitivity = file.get_value("mouse", "sensitivity", sensitivity)
 		vault_along_movement = file.get_value("play", "vault_along_movement", vault_along_movement)
 		lean_toggle = file.get_value("play", "lean_toggle", lean_toggle)
-		primary = clampi(file.get_value("play", "primary", primary), 0, 6)
+		primary = clampi(file.get_value("play", "primary", primary), 0, 7)
 		sidearm = clampi(file.get_value("play", "sidearm", sidearm), 0, 5)
 		map = str(file.get_value("play", "map", map))
 		character = str(file.get_value("play", "character", character))

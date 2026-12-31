@@ -437,6 +437,21 @@ func smg() -> AudioStreamWAV:
 	return _finish(out, 0.85, 1.0)
 
 
+## 2丁の短機関銃: キサキのSMGより丸く、少し低い「トトト」。いちばん連射が速いので、とても短い
+func twin() -> AudioStreamWAV:
+	var out := _blank(0.26)
+	for i in 18:
+		out[i] += 1.9 * (1.0 - i / 9.0)
+	_band(out, 0.0, 0.6, 230.0, 1200.0, 6000.0)
+	_band(out, 0.0003, 1.7, 88.0, 280.0, 1900.0)
+	_band(out, 0.001, 1.5, 54.0, 80.0, 320.0)
+	_band(out, 0.02, 0.18, 150.0, 800.0, 3600.0)  # ボルトの往復
+	for i in out.size():
+		out[i] = tanh(out[i] * 0.95) * (1.0 + 0.7 * exp(-320.0 * i / RATE))
+	_reflect(out, [[0.01, 0.18], [0.021, 0.1]])
+	return _finish(out, 0.82, 1.0)
+
+
 ## ルガー: 拳銃より芯のある、短く締まった破裂
 func luger() -> AudioStreamWAV:
 	var out := _blank(0.45)

@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "2丁SMG"
+move_scale = 1.05
+model = 13
+chest_damage = 20.0
+belly_damage = 20.0
+falloff_start = 7.0
+falloff_end = 16.0
+falloff_min = 0.55
+wall_entry_loss = 0.4
+wall_loss_per_cm = 0.035
+rounds_per_minute = 1000.0
+magazine = 60
+reload_time = 2.7
+draw_time = 0.45
+ads_time = 0.15
+ads_zoom = 1.0
+ads_spread = 0.5
+hip_spread = 2.2
+hip_spread_moving = 0.7
+hip_spread_per_shot = 0.08
+hip_spread_shot_max = 1.0
+recoil_pattern = PackedVector2Array(0.25, 0.7, -0.25, 0.6, 0.3, 0.55, -0.3, 0.55, 0.35, 0.5, -0.35, 0.5)
+recoil_scale = 0.8
+recoil_random = 0.3
+kick_time = 0.035
+recover_rate = 12.0

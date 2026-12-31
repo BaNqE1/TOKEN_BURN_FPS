@@ -44,6 +44,7 @@ const Rules := preload("res://scripts/match/rules.gd")
 @export_group("ADS")
 @export var ads_time := 0.22
 @export var ads_zoom := 1.25
+@export_range(0, 1) var ads_spread := 0.0  ## 狙ったときに残る拡散の割合。0 なら照準どおりに飛ぶ。0 より大きい銃は、のぞき込まず十字で狙う
 
 @export_group("腰だめの拡散 (度・中心からの最大角)")
 @export var hip_spread := 2.2
@@ -64,6 +65,7 @@ const Rules := preload("res://scripts/match/rules.gd")
 	Vector2(-0.22, 0.26), Vector2(-0.18, 0.26), Vector2(-0.08, 0.26), Vector2(0.06, 0.26), Vector2(0.12, 0.26)])
 @export var recoil_random := 0.0        ## 連射が続くと加わる、読めない揺れ(度)。最初の2発には付かない
 @export var recoil_scale := 1.0         ## 全体の強さ。まずここを動かす
+@export_range(0, 1) var tough_recoil := 1.0  ## 頭が2倍で、体力が Rules.TOUGH_HEALTH 以上のときの反動の倍率
 @export var kick_time := 0.04
 @export var recover_delay := 0.1
 @export var recover_rate := 9.0         ## 大きいほど早く元へ戻る
@@ -85,6 +87,11 @@ func part_damage(part: String) -> float:
 ## 頭に当たったら、残り体力に関係なく倒すか
 func instant_head() -> bool:
 	return head_kills and not Rules.tough
+
+
+## いまの決まりでの、反動全体の強さ
+func recoil() -> float:
+	return recoil_scale * (tough_recoil if Rules.tough and Rules.health >= Rules.TOUGH_HEALTH else 1.0)
 
 
 ## 粒の飛ぶ向き。狙いの中心からのずれ(1m先でのm)。中心に1つ、内側に4つ、残りは外側の輪

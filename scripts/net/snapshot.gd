@@ -54,7 +54,7 @@ static func unpack(data: PackedByteArray) -> RefCounted:
 	out.lean = clampf(data.decode_half(36), -1.0, 1.0)
 	out.phase = data.decode_half(38)
 	out.state = clampi(data.decode_u8(40), 0, 3)
-	out.kind = clampi(data.decode_u8(41), 0, 12)
+	out.kind = clampi(data.decode_u8(41), 0, 13)
 	out.guard = -1.0 if data.decode_u8(42) > 200 else data.decode_u8(42) / 200.0
 	out.swing = -1.0 if data.decode_u8(43) > 200 else data.decode_u8(43) / 200.0
 	out.knock = minf(data.decode_u8(44) / 200.0, 1.0)

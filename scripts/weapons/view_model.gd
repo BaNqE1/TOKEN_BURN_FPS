@@ -46,8 +46,13 @@ func muzzle() -> Vector3:
 	return model.to_global(model.muzzle)
 
 
+func _twin() -> bool:
+	return _models.find(model) in GunModels.TWIN
+
+
 func on_fired(_shot: Dictionary) -> void:
-	_back = 1.0
+	model.shoot()
+	_back = 0.0 if _twin() else 1.0  # 2丁の銃は、撃った側だけが跳ねる
 	_flash = 0.03
 	_cycle = 1.0
 
@@ -88,7 +93,9 @@ func update(delta: float, player: Node) -> void:
 		var pull := _pulse(1.0 - _cycle, 0.55, 0.35) if _cycle > 0.0 else 0.0
 		position += Vector3(-0.02, -0.02, 0.05) * pull
 		rotation += Vector3(0.05, 0.05, 0.3) * pull
-	_animate_reload(reload)
+	model.animate(delta, reload)
+	if not _twin():
+		_animate_reload(reload)
 	_animate_throw(player.throw_progress())
 	_animate_swing(player.swing_progress())
 

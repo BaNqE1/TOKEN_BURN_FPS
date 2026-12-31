@@ -113,13 +113,13 @@ func start_reload() -> void:
 		reload_left = data.reload_time
 
 
-## いまの拡散(度)。ADSが完了していれば地上では0
+## いまの拡散(度)。ADSが完了していれば地上では0(2丁の銃は狭まるだけ)
 func spread(player: Node) -> float:
 	var hip := data.hip_spread + _heat
 	hip += data.hip_spread_moving * clampf(player.horizontal_speed() / 4.0, 0.0, 1.0)
 	if player.crouched:
 		hip *= data.hip_crouch_scale
-	var out: float = hip * (1.0 - player.ads)
+	var out: float = hip * lerpf(1.0, data.ads_spread, player.ads)
 	if player.state == player.State.AIR:
 		out += data.air_spread
 	return out
@@ -194,7 +194,7 @@ func add_recoil() -> void:
 	var wild := data.recoil_random * clampf((_index - 1) / 4.0, 0.0, 1.0)
 	var kick := data.recoil_pattern[mini(_index, data.recoil_pattern.size() - 1)]
 	kick += Vector2(rng.randf_range(-1, 1), rng.randf_range(-0.4, 0.4)) * wild
-	_kick += kick * data.recoil_scale
+	_kick += kick * data.recoil()
 	_index += 1
 
 

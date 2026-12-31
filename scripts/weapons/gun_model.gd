@@ -48,8 +48,18 @@ func _own_view(source: StandardMaterial3D) -> Material:
 	return material
 
 
+## 1発撃った。2丁の銃は、ここで撃つ側を替える
+func shoot() -> void:
+	pass
+
+
+## 銃ごとの動き。reload はリロードの進み具合 0..1、負ならしていない
+func animate(_delta: float, _reload: float) -> void:
+	pass
+
+
 ## 変換済みのモデルを取り付ける。mag と slide は動く部品へ付ける
-func _use(scene: PackedScene) -> void:
+func _use(scene: PackedScene, body: Node3D = self, clip: Node3D = mag) -> void:
 	var model: Node3D = scene.instantiate()
 	for part: MeshInstance3D in model.get_children():
 		model.remove_child(part)
@@ -58,7 +68,7 @@ func _use(scene: PackedScene) -> void:
 		if first_person:
 			for i in part.mesh.get_surface_count():
 				part.set_surface_override_material(i, _own_view(part.mesh.surface_get_material(i)))
-		var into: Node3D = {"mag": mag, "slide": slide}.get(String(part.name), self)
+		var into: Node3D = {"mag": clip, "slide": slide}.get(String(part.name), body)
 		into.add_child(part)
 	model.free()
 
