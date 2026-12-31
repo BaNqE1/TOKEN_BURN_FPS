@@ -56,7 +56,7 @@ func _ready() -> void:
 
 
 func revive() -> void:
-	health = Rules.max_health()
+	health = Rules.max_health(Net.team_of(id))
 	dead = false
 	playing = true
 	_out = false

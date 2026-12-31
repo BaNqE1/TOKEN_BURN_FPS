@@ -188,7 +188,7 @@ func respawn() -> void:
 	grenades = grenade.per_round
 	_throw = 0.0
 	_bolt = 0.0
-	health = Rules.max_health()
+	health = Rules.max_health(Net.my_team())
 	dead = false
 	_fall = 0.0
 	yaw = _spawn.basis.get_euler().y

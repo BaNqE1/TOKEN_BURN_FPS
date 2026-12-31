@@ -21,6 +21,7 @@ func _ready() -> void:
 	Settings.map = "lab" if host else "open"
 	Settings.shuffle = host
 	Settings.tough = false
+	Settings.handicap = 0
 	var c: Resource = load("res://data/match.tres")
 	c.round_time = 0.5
 	c.first_freeze_time = 0.6

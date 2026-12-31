@@ -41,7 +41,7 @@ func _run() -> void:
 	await pick(1)
 	check("残弾は銃ごとに残る", gun.ammo == left and left < 15)
 	var data: Resource = gun.data
-	check("拳銃の威力", data.final_damage("head", 30.0, 0.3) == 100.0 and data.final_damage("chest", 5.0, 1.0) * 4.0 >= 100.0
+	check("拳銃の威力", data.final_damage("head", 30.0, 0.3) >= 100.0 and data.final_damage("chest", 5.0, 1.0) * 4.0 >= 100.0
 			and data.final_damage("chest", 5.0, 1.0) * 3.0 < 100.0)
 
 	await reset(Vector3(0, 0, 6.5))

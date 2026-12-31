@@ -56,6 +56,7 @@ func _ready() -> void:
 		else:
 			restart_practice())
 	Net.event_received.connect(_on_event)
+	Rules.handicap = Settings.handicap
 	Rules.tough = Settings.tough
 	apply_loadout()
 	show_map(_my_map())
@@ -64,6 +65,7 @@ func _ready() -> void:
 	lobby.map_chosen.connect(choose_map)
 	lobby.shuffle_chosen.connect(choose_shuffle)
 	lobby.rule_chosen.connect(choose_rule)
+	lobby.handicap_chosen.connect(choose_handicap)
 	lobby.practice_pressed.connect(close_lobby)
 	lobby.ready_pressed.connect(_say_ready)
 	lobby.team_pressed.connect(_ask_team)
@@ -122,6 +124,17 @@ func choose_rule(tough: bool) -> void:
 		_tell_map()
 
 
+## 人数が少ない側へのハンデを選ぶ。試合中なら次のラウンドから変わる
+func choose_handicap(kind: int) -> void:
+	if online() and not Net.is_host:
+		return
+	Settings.handicap = kind
+	Settings.save()
+	if _between_matches():
+		Rules.handicap = kind
+		_tell_map()
+
+
 func can_choose_map() -> bool:
 	return not online() or Net.is_host
 
@@ -133,7 +146,7 @@ func _between_matches() -> bool:
 func _tell_map() -> void:
 	shuffle = Settings.shuffle
 	if online():
-		Net.send_event("map", [map_name, shuffle, Settings.tough])
+		Net.send_event("map", [map_name, shuffle, Settings.tough, Settings.handicap])
 
 
 ## 次のラウンドのマップ。ホストだけが決める。変える設定なら、全部を1回ずつ使い切るまで同じものは出ない
@@ -230,6 +243,7 @@ func _stop_match() -> void:
 		grenades.clear()
 		open_lobby()
 	if Net.is_host and online():
+		Rules.handicap = Settings.handicap
 		Rules.tough = Settings.tough  # 試合中に選び直した分を、待機画面にも反映する
 		if not Settings.shuffle and map_name != _my_map():
 			show_map(_my_map())
@@ -262,10 +276,11 @@ func _change_team(id: int) -> void:
 
 
 func _on_event(title: String, d: Array, who: int) -> void:
-	if title == "map" and online() and not Net.is_host and d.size() == 3 and d[0] is String and d[0] in Maps.playable() \
-			and d[1] is bool and d[2] is bool and _between_matches():
+	if title == "map" and online() and not Net.is_host and d.size() == 4 and d[0] is String and d[0] in Maps.playable() \
+			and d[1] is bool and d[2] is bool and d[3] is int and _between_matches():
 		shuffle = d[1]
 		Rules.tough = d[2]
+		Rules.handicap = clampi(d[3], 0, Rules.HANDICAPS.size() - 1)
 		if d[0] != map_name:  # 作り直すと一瞬止まるので、同じなら何もしない
 			show_map(d[0])
 		lobby.refresh()
@@ -391,6 +406,7 @@ func _on_joined() -> void:
 	player.can_third_person = false
 	show_map(_my_map() if Net.is_host else "arena")
 	if Net.is_host:
+		Rules.handicap = Settings.handicap
 		Rules.tough = Settings.tough
 		_bag.clear()
 		_tell_map()
@@ -406,7 +422,7 @@ func _on_joined() -> void:
 func _on_someone(id: int) -> void:
 	Sfx.own("zone_open", -4.0)
 	if Net.is_host and remotes.size() > 1:  # 最初の1人には _on_joined で伝えてある
-		Net.send_event_to(id, "map", [map_name, Settings.shuffle, Settings.tough])
+		Net.send_event_to(id, "map", [map_name, Settings.shuffle, Settings.tough, Settings.handicap])
 		if game.running():
 			Net.send_event_to(id, "wait", [])
 
@@ -416,6 +432,7 @@ func _on_left() -> void:
 	lobby.waiting_next = false
 	lobby.away = false
 	player.can_third_person = true
+	Rules.handicap = Settings.handicap
 	Rules.tough = Settings.tough
 	show_map(_my_map())
 	open_lobby()

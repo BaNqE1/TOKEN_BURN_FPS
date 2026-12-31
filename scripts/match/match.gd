@@ -65,6 +65,7 @@ func begin() -> void:
 
 func stop() -> void:
 	phase = Phase.IDLE
+	Rules.balance(0, 1, 1)
 	_main.player.frozen = false
 
 
@@ -84,9 +85,10 @@ func _start_round(freeze: float) -> void:
 	var which: String = _main.next_map()
 	if round_id > 0 and which != _main.map_name:
 		freeze = config.map_freeze_time
-	var data := [round_id + 1, freeze, score[0], score[1], which, Settings.tough]
+	var data := [round_id + 1, freeze, score[0], score[1], which, Settings.tough,
+			Settings.handicap, Net.active_members(0).size(), Net.active_members(1).size()]
 	Net.send_event("start", data)
-	_apply_start(data[0], freeze, which, Settings.tough)
+	_apply_start(data[0], freeze, which, Settings.tough, Settings.handicap, data[7], data[8])
 
 
 func _end_round(winner: int, reason: String) -> void:
@@ -151,9 +153,11 @@ func _set_phase(next: Phase) -> void:
 	phase_changed.emit(phase)
 
 
-func _apply_start(id: int, freeze: float, which: String, tough: bool) -> void:
+func _apply_start(id: int, freeze: float, which: String, tough: bool, handicap := 0, count_a := 1, count_b := 1) -> void:
 	round_id = id
 	Rules.tough = tough
+	Rules.handicap = handicap
+	Rules.balance(handicap, count_a, count_b)  # 体力を入れ直す前に決める
 	if which != _main.map_name:
 		_main.show_map(which)
 	_wait = freeze
@@ -215,7 +219,7 @@ func _on_event(title: String, d: Array, who: int) -> void:
 			var victim: int = d[1]
 			if victim != who and Net.team_of(victim) == Net.team_of(who):
 				return
-			var damage := clampf(d[3], 0.0, Rules.max_health())
+			var damage := clampf(d[3], 0.0, Rules.max_health(Net.team_of(victim)))
 			if victim == Net.my_id():
 				var player: Node = _main.player
 				var down: bool = d[4] or player.health - damage <= 0.001
@@ -226,9 +230,9 @@ func _on_event(title: String, d: Array, who: int) -> void:
 				_main.remotes[victim].hurt(damage, d[4])
 				if _main.remotes[victim].dead:
 					felled.emit(who, victim, d[2])
-		"start":  # [ラウンド, 動けるまでの秒, 得点, 得点, マップ, 体力300か]
-			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_BOOL]) or not is_finite(d[1]) \
-					or not d[4] in Maps.playable():
+		"start":  # [ラウンド, 動けるまでの秒, 得点, 得点, マップ, 体力300か, ハンデ, 人数, 人数]
+			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_BOOL, TYPE_INT, TYPE_INT, TYPE_INT]) or not is_finite(d[1]) \
+					or not d[4] in Maps.playable() or d[6] < 0 or d[6] >= Rules.HANDICAPS.size():
 				return
 			if _main.lobby.away or Net.roster[Net.my_id()].away:  # 待機画面にいる
 				return
@@ -236,7 +240,7 @@ func _on_event(title: String, d: Array, who: int) -> void:
 				_main.enter_match()
 			score = [d[2], d[3]]
 			# 届くまでにかかった時間を引き、両者が同時に動き出すようにする
-			_apply_start(d[0], maxf(0.0, d[1] - Net.one_way()), d[4], d[5])
+			_apply_start(d[0], maxf(0.0, d[1] - Net.one_way()), d[4], d[5], d[6], d[7], d[8])
 		"end":  # [ラウンド, 勝者, 理由, 得点, 得点]
 			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT]) or d[0] != round_id:
 				return
@@ -270,7 +274,8 @@ func headline() -> String:
 				return "まもなく始まります"
 			var need: int = config.win_score - 1
 			var point: String = "\nマッチポイント" if maxi(score[0], score[1]) == need else ""
-			return "ラウンド %d   %s%s" % [round_id, Maps.LIST[_main.map_name][0], point]
+			var help: String = Rules.describe(me(), config.zone_hold_time)
+			return "ラウンド %d   %s%s%s" % [round_id, Maps.LIST[_main.map_name][0], point, "\n" + help if help != "" else ""]
 		Phase.OVER:
 			var result: String = "引き分け" if last_winner < 0 else ("ラウンド獲得" if last_winner == me() else "ラウンド失点")
 			var why := "全滅" if last_reason == REASONS.kill and not _main.duel() else last_reason

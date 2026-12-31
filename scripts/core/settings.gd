@@ -35,6 +35,7 @@ var primary := 0     # loadout.gd の番号
 var sidearm := 0
 var map := "arena"   # 部屋を作ったときのマップ
 var shuffle := false  # true なら、部屋を作ったときにラウンドごとにマップを変える
+var handicap := 0      # 部屋を作ったときの、人数が少ない側へのハンデ。rules.gd の HANDICAPS の番号
 var tough := false    # true なら、部屋を作ったときに体力300のルールにする
 var details := false  # true なら、速さや姿勢も画面に出す
 var binds := {}      # 操作 -> [番号, 番号]。0 は空き
@@ -59,6 +60,7 @@ func _enter_tree() -> void:
 		map = str(file.get_value("play", "map", map))
 		shuffle = file.get_value("play", "shuffle", shuffle) == true
 		tough = file.get_value("play", "tough", tough) == true
+		handicap = clampi(file.get_value("play", "handicap", handicap), 0, 3)
 		gun_sound = clampi(file.get_value("audio", "gun_sound", gun_sound), 0, 2)
 		volume = file.get_value("audio", "volume", volume)
 		details = file.get_value("video", "details", details) == true
@@ -84,6 +86,7 @@ func save() -> void:
 	file.set_value("play", "map", map)
 	file.set_value("play", "shuffle", shuffle)
 	file.set_value("play", "tough", tough)
+	file.set_value("play", "handicap", handicap)
 	file.set_value("audio", "volume", volume)
 	file.set_value("audio", "gun_sound", gun_sound)
 	for action: String in binds:

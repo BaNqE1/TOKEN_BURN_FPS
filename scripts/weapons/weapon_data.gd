@@ -113,4 +113,4 @@ func wall_factor(path_cm: float, density: float) -> float:
 
 ## 即死の頭は、距離や壁に関係しない
 func final_damage(part: String, distance: float, wall: float) -> float:
-	return 100.0 if part == "head" and instant_head() else part_damage(part) * falloff(distance) * wall
+	return Rules.INSTANT if part == "head" and instant_head() else part_damage(part) * falloff(distance) * wall

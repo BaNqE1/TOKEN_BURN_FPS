@@ -33,6 +33,7 @@ func _ready() -> void:
 	Settings.map = "arena"
 	Settings.shuffle = false
 	Settings.tough = false
+	Settings.handicap = 0
 	main = load("res://scenes/main.tscn").instantiate()
 	main.get_node("Player").local_input = false
 	main.auto_ready = not host

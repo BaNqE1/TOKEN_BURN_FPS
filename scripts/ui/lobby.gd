@@ -11,6 +11,7 @@ signal loadout_changed
 signal map_chosen(which: String)
 signal shuffle_chosen
 signal rule_chosen(tough: bool)
+signal handicap_chosen(kind: int)
 
 const Stage := preload("res://scripts/ui/lobby_stage.gd")
 const Loadout := preload("res://scripts/weapons/loadout.gd")
@@ -45,6 +46,10 @@ var _gear: Array[OptionButton] = []
 var _map := OptionButton.new()
 var _map_note := Label.new()
 var _rule := OptionButton.new()
+var _handicap := OptionButton.new()
+var _handicap_row: Control  # 2人以上いるときだけ出す
+var _intro: Label
+var _other: Control  # Steamでつながらないときの欄
 
 
 func _ready() -> void:
@@ -87,6 +92,7 @@ func _build_panel() -> void:
 	var intro := Look.label("%d本先取。相手を全滅させるか、%d秒後に開くエリアを\n累計%d秒踏むとラウンド獲得(両チームが中にいる間は停止)" % [
 			_config.win_score, _config.zone_appear_time, _config.zone_hold_time], 17)
 	box.add_child(intro)
+	_intro = intro
 	box.add_child(HSeparator.new())
 
 	# ---- マップと装備
@@ -119,6 +125,13 @@ func _build_panel() -> void:
 		rule_chosen.emit(index == 1)
 		refresh())
 	box.add_child(Look.choice("ルール", _rule))
+	for each in Rules.HANDICAPS:
+		_handicap.add_item(each)
+	_handicap.item_selected.connect(func(index: int) -> void:
+		handicap_chosen.emit(index)
+		refresh())
+	_handicap_row = Look.choice("人数差", _handicap)
+	box.add_child(_handicap_row)
 	box.add_child(HSeparator.new())
 
 	# ---- まだつないでいない
@@ -131,6 +144,7 @@ func _build_panel() -> void:
 	_start.add_child(Look.row([_join, Look.button("参加", _join_room)]))
 	var other := VBoxContainer.new()
 	other.visible = false
+	_other = other
 	other.add_theme_constant_override("separation", 8)
 	_start.add_child(Look.button("Steamでつながらないとき", func() -> void:
 		other.visible = not other.visible
@@ -243,6 +257,10 @@ func refresh() -> void:
 	_map.selected = Maps.playable().find(which)  # 射撃場にいるときは -1
 	_map.disabled = paired and not Net.is_host
 	_rule.disabled = _map.disabled
+	_handicap.disabled = _map.disabled
+	_handicap.selected = Rules.handicap if _map.disabled else Settings.handicap
+	_handicap_row.visible = paired
+	_intro.visible = not paired and not _other.visible  # 一覧が全部入るように
 	_rule.selected = int(Rules.tough if _rule.disabled else Settings.tough)
 	var shuffle: bool = get_parent().shuffle if _map.disabled else Settings.shuffle
 	if shuffle:

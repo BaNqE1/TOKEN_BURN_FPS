@@ -107,7 +107,7 @@ func _test_new_guns() -> void:
 		near("体力300 %s: 頭は胸の2倍" % data.display_name, data.final_damage("head", 5.0, 1.0), data.final_damage("chest", 5.0, 1.0) * 2.0, 0.001)
 		Rules.tough = false
 		check("通常 %s: 頭は%s" % [data.display_name, "1発" if data.head_kills else "1粒2倍"],
-				data.final_damage("head", 30.0, 0.5) == 100.0 if data.head_kills else data.final_damage("head", 5.0, 1.0) == data.chest_damage * 2.0)
+				data.final_damage("head", 30.0, 0.5) >= 100.0 if data.head_kills else data.final_damage("head", 5.0, 1.0) == data.chest_damage * 2.0)
 	Rules.tough = true
 	await reset(Vector3(0, 0, 6.5))
 	check("体力300で始まる", player.health == 300.0)
@@ -126,6 +126,13 @@ func _test_new_guns() -> void:
 		await ticks(1)
 	player.cmd.fire_pressed = false
 	check("リオの拳銃は連打しても遅い", shots in [4, 5], "2秒に%d発" % shots)
+	for row: Array in [[0, 2, 1, 100, 100, 1.0], [1, 2, 1, 100, 200, 1.0], [2, 2, 1, 100, 100, 0.5], [3, 1, 2, 200, 100, 0.5],
+			[1, 3, 2, 100, 150, 1.0], [3, 5, 1, 100, 200, 0.5], [3, 2, 2, 100, 100, 1.0], [3, 2, 0, 100, 100, 1.0]]:
+		Rules.balance(row[0], row[1], row[2])
+		check("ハンデ「%s」 %d対%d" % [Rules.HANDICAPS[row[0]], row[1], row[2]], Rules.max_health(0) == row[3] and Rules.max_health(1) == row[4]
+				and minf(Rules.hold_scale(0), Rules.hold_scale(1)) == row[5], "体力 %.0f/%.0f" % [Rules.max_health(0), Rules.max_health(1)])
+	check("体力が2倍でも、頭は1発", Loadout.PRIMARY[0].final_damage("head", 30.0, 1.0) >= 200.0)
+	Rules.balance(0, 1, 1)
 	await equip(5, 4)
 	check("SMGは24ダメージ、50発", gun.data.model == Models.KISAKI and gun.ammo == 50 and gun.data.chest_damage == 24.0)
 	check("SMGは近くの胴に5発", ceili(100.0 / gun.data.final_damage("chest", 8.0, 1.0)) == 5)

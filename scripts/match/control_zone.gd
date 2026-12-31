@@ -8,6 +8,7 @@ extends Node3D
 
 signal captured(who: int)
 
+const Rules := preload("res://scripts/match/rules.gd")
 const MatchConfig := preload("res://scripts/match/match_config.gd")
 
 var config: MatchConfig = preload("res://data/match.tres")
@@ -106,6 +107,11 @@ func contains(at: Vector3) -> bool:
 	return site_at(at) >= 0
 
 
+## そのチームがエリアを取るのに必要な秒数。人数差のハンデで短くなる
+func hold_time(who: int) -> float:
+	return config.zone_hold_time * Rules.hold_scale(who)
+
+
 func contested() -> bool:
 	return where[0] & where[1] != 0
 
@@ -130,11 +136,12 @@ func tick(delta: float, spots: Array) -> void:
 			continue
 		var before: float = progress[who]
 		progress[who] += delta
-		if floorf(before) != floorf(progress[who]) and progress[who] < config.zone_hold_time:
+		if floorf(before) != floorf(progress[who]) and progress[who] < hold_time(who):
 			Sfx.own("zone_tick", -8.0)  # 1秒ごと。相手が踏んでいるときも鳴る
-	# 別々のエリアで同時に貯まりきったら、多いほう。まったく同じなら差がつくまで続ける
-	if maxf(progress[0], progress[1]) >= config.zone_hold_time and progress[0] != progress[1]:
-		winner = 0 if progress[0] > progress[1] else 1
+	# 別々のエリアで同時に貯まりきったら、必要な秒数を多く超えたほう。まったく同じなら差がつくまで続ける
+	var part := [progress[0] / hold_time(0), progress[1] / hold_time(1)]
+	if maxf(part[0], part[1]) >= 1.0 and part[0] != part[1]:
+		winner = 0 if part[0] > part[1] else 1
 		Sfx.own("zone_done", -4.0)
 		captured.emit(winner)
 	_paint()

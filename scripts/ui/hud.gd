@@ -35,6 +35,7 @@ var _tabs := TabContainer.new()
 var _map_choice := OptionButton.new()
 var _map_note := Look.label("", 15, Look.SOFT)
 var _rule_choice := OptionButton.new()
+var _handicap_choice := OptionButton.new()
 var _back: Button
 var _resume: Button
 var _use_hint := Label.new()
@@ -140,6 +141,10 @@ func _build_menu() -> void:
 	_rule_choice.item_selected.connect(func(index: int) -> void: get_parent().choose_rule(index == 1))
 	box.add_child(Look.choice("マップ", _map_choice, 110))
 	box.add_child(Look.choice("ルール", _rule_choice, 110))
+	for each in Rules.HANDICAPS:
+		_handicap_choice.add_item(each)
+	_handicap_choice.item_selected.connect(func(index: int) -> void: get_parent().choose_handicap(index))
+	box.add_child(Look.choice("人数差ハンデ", _handicap_choice, 110))
 	box.add_child(_map_note)
 
 	box = _tab(_tabs, "設定")
@@ -352,6 +357,8 @@ func _update_menu(main: Node, game: Node) -> void:
 	var free: bool = main.can_choose_map()
 	_map_choice.disabled = not free
 	_rule_choice.disabled = not free
+	_handicap_choice.disabled = not free
+	_handicap_choice.selected = Settings.handicap if free else Rules.handicap
 	_rule_choice.selected = int(Settings.tough if free else Rules.tough)
 	_map_choice.set_item_disabled(Maps.LIST.keys().find("range"), main.online())
 	_map_choice.set_item_disabled(Maps.LIST.size(), not main.online())
@@ -454,7 +461,7 @@ func _draw_zone(zone: Node3D, middle: float) -> void:
 		return
 	for side: int in [-1, 1]:  # 真ん中から外へ伸びる。左が自分たち、右が敵
 		var team: int = zone.mine if side < 0 else 1 - zone.mine
-		var full: float = zone.config.zone_hold_time
+		var full: float = zone.hold_time(team)
 		var part := clampf(zone.progress[team] / full, 0.0, 1.0)
 		var tint := Look.BLUE if side < 0 else Look.RED
 		var from := middle + 3 if side > 0 else middle - 3 - ZONE_BAR
@@ -462,13 +469,13 @@ func _draw_zone(zone: Node3D, middle: float) -> void:
 		if part > 0.0:
 			var wide := maxf(10.0, ZONE_BAR * part)
 			_box(Rect2(middle + 3 if side > 0 else middle - 3 - wide, 98, wide, 10), tint, 5)
-			_text(Vector2(middle + (ZONE_BAR + 12) * side, 109), "%.1f / %.0f秒" % [zone.progress[team], full], 15, Color.WHITE,
+			_text(Vector2(middle + (ZONE_BAR + 12) * side, 109), "%.1f / %s秒" % [zone.progress[team], String.num(full, 1).trim_suffix(".0")], 15, Color.WHITE,
 					HORIZONTAL_ALIGNMENT_LEFT if side > 0 else HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _draw_health() -> void:
 	var y := _board.size.y - 34
-	var part := clampf(player.health / Rules.max_health(), 0.0, 1.0)
+	var part := clampf(player.health / Rules.max_health(Net.my_team()), 0.0, 1.0)
 	var low := part <= 0.35
 	var wide := _text(Vector2(30, y - 12), str(ceili(player.health)), 42, Color(1, 0.4, 0.35) if low else Color.WHITE)
 	_text(Vector2(38 + wide, y - 12), "体力", 17, Color(1, 1, 1, 0.8))
