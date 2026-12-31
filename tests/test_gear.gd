@@ -260,7 +260,7 @@ func _test_refit() -> void:
 	player.cmd.fire = true
 	await seconds(1.0)
 	player.cmd.fire = false
-	check("SCARは1秒に8発", shots in [8, 9], "%d発" % shots)
+	check("SCARは1秒に9発", shots in [9, 10], "%d発" % shots)
 	var left: int = gun.ammo
 	player.global_position.x += 1.0
 	player.hurt(30.0, false, Vector3.ZERO)
