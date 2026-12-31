@@ -112,6 +112,15 @@ func sample(title: String) -> void:
 	hot = before
 
 
+## 音量を変えたときの試し聴き。その種類の代表の音を鳴らす
+func sample_level(kind: String) -> void:
+	var before := hot
+	var each: Array = {"gun": ["gun", -4.0], "gun_other": ["gun", -4.0], "step": ["step", -9.0], "step_other": ["step", -3.0],
+		"hit": ["hit", -1.0], "reload": ["mag_in", -5.0], "gear": ["burst", -4.0], "zone": ["zone_open", -4.0]}[kind]
+	own(each[0], each[1], 0.0, kind)
+	hot = before
+
+
 func wait_tasks() -> void:
 	for id in tasks:
 		WorkerThreadPool.wait_for_task_completion(id)
@@ -193,15 +202,28 @@ func _note(title: String, reach: float) -> void:
 		log.pop_front()
 
 
-func _gun_db(title: String) -> float:
-	return linear_to_db(maxf(Settings.gun_volume / 70.0, 0.0001)) if title in GUNS else 0.0
+## どの音量の設定が効くか。placed は、場所のある音(ほかの人の銃と足音)
+static func group(title: String, placed: bool) -> String:
+	if title in GUNS:
+		return "gun_other" if placed else "gun"
+	if title in ["step", "land", "slide", "vault"]:
+		return "step_other" if placed else "step"
+	if title in ["hit", "head", "kill"]:
+		return "hit"
+	if title in ["mag_out", "mag_in", "bolt", "draw"]:
+		return "reload"
+	return "zone" if title.begins_with("zone_") else "gear"
 
 
-func own(title: String, db := 0.0, pitch := 0.0) -> void:
+func _level_db(kind: String) -> float:
+	return linear_to_db(maxf(Settings.levels[kind] / Settings.LEVEL, 0.0001))
+
+
+func own(title: String, db := 0.0, pitch := 0.0, kind := group(title, false)) -> void:
 	var player := _flat[_flat_next]
 	_flat_next = (_flat_next + 1) % _flat.size()
 	player.stream = _pick(title)
-	player.volume_db = db + _gun_db(title)
+	player.volume_db = db + _level_db(kind)
 	player.pitch_scale = pitch if pitch > 0.0 else randf_range(0.97, 1.03)
 	player.play()
 	_note(title, 0.0)
@@ -215,7 +237,7 @@ func at(title: String, where: Vector3, reach: float, db := 0.0) -> AudioStreamPl
 	player.stream = _pick(title)
 	player.global_position = where
 	player.max_distance = reach
-	player.volume_db = db + _gun_db(title)
+	player.volume_db = db + _level_db(group(title, true))
 	player.pitch_scale = randf_range(0.97, 1.03)
 	player.bus = "Muffled" if behind_wall(where) else "Master"
 	player.play()

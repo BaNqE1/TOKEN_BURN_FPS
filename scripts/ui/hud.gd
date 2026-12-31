@@ -48,6 +48,8 @@ var _feed: Array[Dictionary] = []  # 撃破の知らせ。新しいものが後�
 var _slayer := ""          # 自分を倒した人
 var _menu := Control.new()
 var _tabs := TabContainer.new()
+var _levels: Array[Callable] = []  # 音量のつまみを、いまの設定に合わせ直す
+var _tried := 0  # 最後に試し聴きした時刻(ミリ秒)
 var _map_choice := OptionButton.new()  # 練習中: その場で移る
 var _map_row: Control
 var _pool_button: Button               # 対戦中: 次からのラウンドで使うマップ
@@ -185,30 +187,6 @@ func _build_menu() -> void:
 	box = _tab(_tabs, "設定")
 	_add_number(box, "マウス感度(CSと同じ値)", 0.05, 10.0, 0.01, Settings.sensitivity,
 			func(v: float) -> void: Settings.sensitivity = v)
-	_add_number(box, "全体の音量", 0, 100, 5, Settings.volume,
-			func(v: float) -> void:
-				Settings.volume = v
-				Sfx.apply_volume())
-	_add_choice(box, "銃声(選ぶと鳴ります)", Synth.STYLES, Settings.gun_sound, func(index: int) -> void:
-		Settings.gun_sound = index
-		Sfx.change_gun_sound())
-	_add_number(box, "銃声の音量", 0, 100, 5, Settings.gun_volume,
-			func(v: float) -> void:
-				Settings.gun_volume = v
-				Sfx.sample("gun"))
-	_add_choice(box, "撃破音(選ぶと鳴ります)", Synth.KILLS + ["なし"], Settings.kill_sound, func(index: int) -> void:
-		Settings.kill_sound = index
-		Sfx.change_kill_sound())
-	_bgm_switch = _add_switch(box, "背景音(BGM)", Settings.bgm, _set_bgm)
-	_add_switch(box, "試合中と撃ち合いの間は、激しい曲に変える", Settings.battle_music,
-			func(on: bool) -> void: Settings.battle_music = on)
-	_add_choice(box, "ふだんの曲", Sfx.MUSIC, Settings.music, func(index: int) -> void:
-		Settings.music = index
-		Sfx.play_music())
-	_add_number(box, "背景音の音量", 0, 100, 5, Settings.music_volume,
-			func(v: float) -> void:
-				Settings.music_volume = v
-				Sfx.apply_volume())
 	_add_number(box, "視野角(水平)", 70, 110, 1, Settings.fov,
 			func(v: float) -> void: Settings.fov = v)
 	_add_switch(box, "リーンは1回押すと傾いたまま(オフ: 長押し)", Settings.lean_toggle,
@@ -217,6 +195,7 @@ func _build_menu() -> void:
 			func(on: bool) -> void: Settings.vault_along_movement = on)
 	_add_switch(box, "速さや姿勢も画面に出す", Settings.details,
 			func(on: bool) -> void: Settings.details = on)
+	_build_sound(_tabs)
 	_build_keys(_tabs)
 
 	_resume = Look.button("ゲームに戻る", func() -> void: set_menu(false), true)
@@ -235,8 +214,81 @@ func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 10)
-	scroll.add_child(box)
+	var margin := MarginContainer.new()  # スクロールの棒と重ならないように
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_child(box)
+	scroll.add_child(margin)
 	return box
+
+
+# ---- 音の設定 ----
+
+func _build_sound(tabs: TabContainer) -> void:
+	var box := _tab(tabs, "音")
+	_add_level(box, "全体", func() -> float: return Settings.volume, func(v: float) -> void:
+		Settings.volume = v
+		Sfx.apply_volume()
+		_try_level("gun"))
+	_add_level(box, "背景音(BGM)", func() -> float: return Settings.music_volume, func(v: float) -> void:
+		Settings.music_volume = v
+		Sfx.apply_volume())
+	for kind: String in Settings.LEVELS:
+		_add_level(box, Settings.LEVELS[kind], func() -> float: return Settings.levels[kind], func(v: float) -> void:
+			Settings.levels[kind] = v
+			_try_level(kind))
+	box.add_child(Look.button("種類ごとの音量を初期値に戻す", func() -> void:
+		Settings.reset_levels()
+		_show_levels()))
+	box.add_child(HSeparator.new())
+	_add_choice(box, "銃声(選ぶと鳴ります)", Synth.STYLES, Settings.gun_sound, func(index: int) -> void:
+		Settings.gun_sound = index
+		Sfx.change_gun_sound())
+	_add_choice(box, "撃破音(選ぶと鳴ります)", Synth.KILLS + ["なし"], Settings.kill_sound, func(index: int) -> void:
+		Settings.kill_sound = index
+		Sfx.change_kill_sound())
+	_bgm_switch = _add_switch(box, "背景音(BGM)", Settings.bgm, _set_bgm)
+	_add_switch(box, "試合中と撃ち合いの間は、激しい曲に変える", Settings.battle_music,
+			func(on: bool) -> void: Settings.battle_music = on)
+	_add_choice(box, "ふだんの曲", Sfx.MUSIC, Settings.music, func(index: int) -> void:
+		Settings.music = index
+		Sfx.play_music())
+
+
+## 名前、つまみ、数字の1行
+func _add_level(box: Control, title: String, now: Callable, changed: Callable) -> void:
+	var slider := HSlider.new()
+	slider.max_value = 100
+	slider.step = 5
+	slider.scrollable = false  # ホイールは一覧を動かすのに使う
+	slider.custom_minimum_size.y = 28
+	var number := Look.label("", 18)
+	number.custom_minimum_size.x = 44
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	slider.value_changed.connect(func(v: float) -> void:
+		number.text = str(int(v))
+		changed.call(v))
+	_levels.append(func() -> void:
+		slider.set_value_no_signal(now.call())
+		number.text = str(int(slider.value)))
+	_levels[-1].call()
+	var row := Look.choice(title, slider, 230)
+	row.add_theme_constant_override("separation", 12)
+	row.add_child(number)
+	box.add_child(row)
+
+
+func _show_levels() -> void:
+	for show: Callable in _levels:
+		show.call()
+
+
+## つまみを動かしている間、鳴りすぎないように間を空けて試し聴きする
+func _try_level(kind: String) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _tried >= 160:
+		_tried = now
+		Sfx.sample_level(kind)
 
 
 # ---- キー設定 ----

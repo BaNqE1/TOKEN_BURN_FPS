@@ -50,6 +50,11 @@ static func theme() -> Theme:
 	for state in ["", "_hover", "_pressed", "_disabled"]:
 		out.set_icon("up" + state, "SpinBox", _arrow(true))
 		out.set_icon("down" + state, "SpinBox", _arrow(false))
+	# 音量のつまみ。左から値までを青く塗る
+	for part: Array in [["slider", Color(0.8, 0.87, 0.93)], ["grabber_area", BLUE], ["grabber_area_highlight", BLUE]]:
+		out.set_stylebox(part[0], "HSlider", flat(part[1], 4, 4))
+	for icon in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		out.set_icon(icon, "HSlider", _knob())
 	out.set_icon("arrow", "OptionButton", _arrow(false))
 	out.set_constant("arrow_margin", "OptionButton", 12)
 	for state in ["", "_disabled"]:
@@ -101,6 +106,15 @@ static func _dot(color: Color) -> ImageTexture:
 	for x in 16:
 		for y in 16:
 			image.set_pixel(x, y, Color(color, color.a * clampf(5.5 - Vector2(x - 7.5, y - 7.5).length(), 0.0, 1.0)))
+	return ImageTexture.create_from_image(image)
+
+
+static func _knob() -> ImageTexture:
+	var image := Image.create_empty(24, 24, false, Image.FORMAT_RGBA8)
+	for x in 24:
+		for y in 24:
+			var off := Vector2(x - 11.5, y - 11.5).length()
+			image.set_pixel(x, y, Color(BLUE.lerp(Color.WHITE, clampf(8.5 - off, 0.0, 1.0)), clampf(11.5 - off, 0.0, 1.0)))
 	return ImageTexture.create_from_image(image)
 
 

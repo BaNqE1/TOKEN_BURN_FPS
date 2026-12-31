@@ -59,6 +59,30 @@ func _run() -> void:
 	Sfx._mix(3.0)
 	check("終わると静かな曲へ戻る", Sfx.battle == 0.0)
 	Sfx.set_process(true)
+	# ---- 種類ごとの音量
+	check("どの音にも、音量の種類がある", Sfx.NAMES.all(func(t: String) -> bool: return Settings.LEVELS.has(Sfx.group(t, true)) and Settings.LEVELS.has(Sfx.group(t, false))))
+	for row: Array in [["gun", "gun", "gun_other"], ["silenced", "gun", "gun_other"], ["step", "step", "step_other"], ["slide", "step", "step_other"],
+			["kill", "hit", "hit"], ["mag_in", "reload", "reload"], ["burst", "gear", "gear"], ["door", "gear", "gear"], ["zone_tick", "zone", "zone"]]:
+		var loud := func(placed: bool) -> float:
+			if placed:
+				return Sfx.at(row[0], ear + Vector3(1, 0, 0), 20.0).volume_db
+			Sfx.own(row[0])
+			return Sfx._flat[posmod(Sfx._flat_next - 1, Sfx._flat.size())].volume_db
+		var fine: bool = loud.call(false) == 0.0 and loud.call(true) == 0.0
+		for kind: String in Settings.LEVELS:  # 1つだけ半分にして、効くべき音だけが小さくなるか
+			Settings.levels[kind] = 35.0
+			fine = fine and is_equal_approx(loud.call(false), linear_to_db(0.5) if kind == row[1] else 0.0)
+			fine = fine and is_equal_approx(loud.call(true), linear_to_db(0.5) if kind == row[2] else 0.0)
+			Settings.reset_levels()
+		check("音量は、その種類の音だけに効く: " + row[0], fine)
+	Settings.levels.step = 0.0
+	Sfx.own("step")
+	check("0 にすると聞こえない", Sfx._flat[posmod(Sfx._flat_next - 1, Sfx._flat.size())].volume_db < -75.0)
+	Settings.reset_levels()
+	Sfx.hot = 0.0
+	for kind: String in Settings.LEVELS:
+		Sfx.sample_level(kind)
+	check("音量の試し聴きでは曲が変わらない", Sfx.hot == 0.0)
 	Settings.gun_sound = 3
 	Sfx.change_gun_sound()
 	Sfx.wait_tasks()

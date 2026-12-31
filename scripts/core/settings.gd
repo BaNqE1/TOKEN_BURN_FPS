@@ -4,6 +4,12 @@ extends Node
 const Characters := preload("res://scripts/player/characters.gd")
 const PATH := "user://settings.cfg"
 const DEG_PER_COUNT := 0.022  # CSと同じ換算。CSの感度をそのまま使える
+const LEVEL := 70.0  # 種類ごとの音量の初期値。この値で、音は元の大きさのまま
+## 種類ごとの音量 -> 画面に出す名前。どの音がどれに入るかは sfx.gd の group()
+const LEVELS := {
+	"gun": "自分の銃声", "gun_other": "ほかの人の銃声", "step": "自分の足音", "step_other": "ほかの人の足音",
+	"hit": "命中と撃破の音", "reload": "リロードと持ち替え", "gear": "爆発、近接、着弾、ドア", "zone": "エリアと合図の音",
+}
 const SLOTS := 2              # 1つの操作に割り当てられる数
 
 ## 操作 -> [画面に出す名前, 初期の割り当て]。正の数はキー、負の数はマウスのボタン
@@ -32,12 +38,12 @@ var vault_along_movement := true  # false なら遮蔽に対してまっすぐ�
 var lean_toggle := false  # true なら1回押すと傾いたままになる
 var volume := 70.0  # 0..100
 var gun_sound := 0   # 銃声の種類。synth.gd の STYLES の番号
-var gun_volume := 70.0  # 0..100
 var kill_sound := 0  # 撃破音の種類。synth.gd の KILLS の番号。最後の次は「なし」
 var bgm := true      # 背景音を流す
 var music := 0       # 背景音の種類。sfx.gd の MUSIC の番号
 var battle_music := true  # 試合中と撃ち合いの間は、激しい曲に変える
 var music_volume := 35.0  # 0..100
+var levels := {}     # LEVELS の名前 -> 0..100
 var fov := 90.0  # 水平視野角(16:9基準)
 var primary := 0     # loadout.gd の番号
 var sidearm := 0
@@ -60,6 +66,7 @@ func _enter_tree() -> void:
 	for action: String in ACTIONS:
 		InputMap.add_action(action)
 	reset_binds()
+	reset_levels()
 
 	var file := ConfigFile.new()
 	if file.load(PATH) == OK:
@@ -81,7 +88,10 @@ func _enter_tree() -> void:
 		tough = file.get_value("play", "tough", tough) == true
 		handicap = clampi(file.get_value("play", "handicap", handicap), 0, 3)
 		gun_sound = clampi(file.get_value("audio", "gun_sound", gun_sound), 0, 4)
-		gun_volume = clampf(file.get_value("audio", "gun_volume", gun_volume), 0.0, 100.0)
+		for each: String in LEVELS:
+			# 銃声の音量が1つだった頃の設定は、自分とほかの人の両方に引き継ぐ
+			var old_level: Variant = file.get_value("audio", "gun_volume", LEVEL) if each.begins_with("gun") else LEVEL
+			levels[each] = clampf(file.get_value("audio", "level_" + each, old_level), 0.0, 100.0)
 		kill_sound = clampi(file.get_value("audio", "kill_sound", kill_sound), 0, 5)
 		if file.has_section_key("audio", "bgm"):
 			bgm = file.get_value("audio", "bgm") == true
@@ -139,7 +149,8 @@ func save() -> void:
 	file.set_value("play", "handicap", handicap)
 	file.set_value("audio", "volume", volume)
 	file.set_value("audio", "gun_sound", gun_sound)
-	file.set_value("audio", "gun_volume", gun_volume)
+	for each: String in LEVELS:
+		file.set_value("audio", "level_" + each, levels[each])
 	file.set_value("audio", "kill_sound", kill_sound)
 	file.set_value("audio", "bgm", bgm)
 	file.set_value("audio", "calm_music", music)
@@ -148,6 +159,11 @@ func save() -> void:
 	for action: String in binds:
 		file.set_value("keys", action, binds[action])
 	file.save(PATH)
+
+
+func reset_levels() -> void:
+	for each: String in LEVELS:
+		levels[each] = LEVEL
 
 
 # ---- キー割り当て ----
