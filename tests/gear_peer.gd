@@ -98,7 +98,12 @@ func _on_phase(phase: int) -> void:
 			main.grenades._on_threw(player.global_position + Vector3(0.0, 0.5, 0.5), Vector3.ZERO)
 	else:
 		line(["done", main.game.score[0], main.game.score[1], player.health, main.remote.health])
-		await wait(0.5)
+		# 試合中に、ホストはSCARへ、参加側は盾をやめてショットガンへ
+		Settings.primary = 4 if host else 3
+		main.apply_loadout()
+		await wait(1.0)
+		line(["refit", player.weapon.data.model, main.remote.gun_kind, main.remote.guard < 0.0])
+		await wait(0.4)
 		get_tree().quit()
 
 

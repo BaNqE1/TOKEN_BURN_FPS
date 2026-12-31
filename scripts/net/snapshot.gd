@@ -50,7 +50,7 @@ static func unpack(data: PackedByteArray) -> RefCounted:
 	out.lean = clampf(data.decode_half(36), -1.0, 1.0)
 	out.phase = data.decode_half(38)
 	out.state = clampi(data.decode_u8(40), 0, 3)
-	out.kind = clampi(data.decode_u8(41), 0, 7)
+	out.kind = clampi(data.decode_u8(41), 0, 8)
 	out.guard = -1.0 if data.decode_u8(42) > 200 else data.decode_u8(42) / 200.0
 	if not (is_finite(out.time) and out.position.is_finite() and out.velocity.is_finite()
 			and is_finite(out.yaw) and is_finite(out.phase)):

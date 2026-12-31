@@ -19,6 +19,7 @@ var reload_left := 0.0
 var recoil := Vector2.ZERO  # 視点に足す角度(度)。x=右, y=上
 var rng := RandomNumberGenerator.new()
 
+var _kept := {}              # 外した武器 -> 残弾。選び直しても弾が戻らないように覚えておく
 var _ammos: Array[int] = []  # 持っていない間の残弾
 var _cooldown := 0.0
 var _click := 0.0
@@ -39,6 +40,7 @@ func reset() -> void:
 	slot = 0
 	data = slots[0]
 	switch_left = 0.0
+	_kept.clear()
 	_ammos.clear()
 	for each in slots:
 		_ammos.append(each.magazine)
@@ -53,12 +55,30 @@ func reset() -> void:
 	_heat = 0.0
 
 
+## 装備をその場で入れ替える。手に持っている銃が変われば、構え直す時間がかかる
+func refit(primary: WeaponData, sidearm: WeaponData) -> void:
+	_ammos[slot] = ammo
+	for i in slots.size():
+		_kept[slots[i]] = _ammos[i]
+	slots = [primary, sidearm]
+	_ammos.clear()
+	for each in slots:
+		_ammos.append(_kept.get(each, each.magazine))
+	if slots[slot] == data:
+		return
+	_draw()
+
+
 ## 持ち替える。リロードは中断し、残弾は銃ごとに覚えておく
 func select(next: int) -> void:
 	if next == slot or next < 0 or next >= slots.size():
 		return
 	_ammos[slot] = ammo
 	slot = next
+	_draw()
+
+
+func _draw() -> void:
 	data = slots[slot]
 	ammo = _ammos[slot]
 	reload_left = 0.0

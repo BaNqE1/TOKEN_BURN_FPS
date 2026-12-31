@@ -318,6 +318,21 @@ func sniper() -> AudioStreamWAV:
 	return _finish(out, 0.95, 1.0)
 
 
+## SCAR: ARより重く、腹に響く破裂。連射で重なるので、響きは短め
+func scar() -> AudioStreamWAV:
+	var out := _blank(0.5)
+	for i in 26:
+		out[i] += 3.0 * (1.0 - i / 13.0)
+	_band(out, 0.0, 1.2, 150.0, 1700.0, 11000.0)
+	_band(out, 0.0003, 1.8, 48.0, 240.0, 2300.0)
+	_band(out, 0.001, 1.8, 27.0, 50.0, 270.0)
+	_band(out, 0.035, 0.12, 110.0, 1500.0, 6000.0)  # ボルトの往復
+	for i in out.size():
+		out[i] = tanh(out[i] * 0.95) * (1.0 + 0.8 * exp(-260.0 * i / RATE))
+	_reflect(out, [[0.012, 0.26], [0.027, 0.18], [0.049, 0.1]])
+	return _finish(out, 0.9, 1.0)
+
+
 ## 大口径の拳銃: 拳銃より低く、胸に響く破裂
 func magnum() -> AudioStreamWAV:
 	var out := _blank(0.55)

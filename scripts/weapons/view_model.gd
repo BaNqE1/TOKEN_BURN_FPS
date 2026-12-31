@@ -54,7 +54,7 @@ func update(delta: float, player: Node) -> void:
 	_flash = maxf(0.0, _flash - delta)
 	# スコープをのぞいている間は、発射の光で相手を隠さない
 	model.flash.visible = _flash > 0.0 and not model.quiet \
-			and not (model in [_models[GunModels.AR], _models[GunModels.SNIPER], _models[GunModels.TSURUGI]] and player.ads > 0.5)
+			and not (model in [_models[GunModels.AR], _models[GunModels.SNIPER], _models[GunModels.TSURUGI], _models[GunModels.SCAR]] and player.ads > 0.5)
 	model.visible = not (player.weapon.data.scope and player.ads > 0.9)
 	_cycle = maxf(0.0, _cycle - delta / CYCLE_TIME)
 	model.left_hand.visible = player.guard < 0.0 or player.weapon.reloading()  # 盾を持つ間、左手は盾の裏

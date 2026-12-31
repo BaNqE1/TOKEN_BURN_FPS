@@ -142,10 +142,17 @@ func _ready() -> void:
 	respawn()
 
 
-## 装備を選ぶ。実際に替わるのは、次に位置へ戻ったとき
-func choose(primary: int, sidearm: int) -> void:
+## 装備を選ぶ。now なら、いる場所のまま持ち替える。そうでなければ、次に位置へ戻ったときに替わる
+func choose(primary: int, sidearm: int, now := false) -> void:
 	weapon_data = Loadout.PRIMARY[primary]
-	sidearm_data = Loadout.SIDEARM[sidearm]
+	sidearm_data = Loadout.SIDEARM[Loadout.sidearm_for(primary, sidearm)]
+	if not now or dead:
+		return
+	weapon.refit(weapon_data, sidearm_data)
+	if not weapon_data.shield:
+		guard = -1.0
+	elif guard < 0.0:
+		guard = 0.0  # 下げた所から構える
 
 
 func spawn_at(at: Transform3D) -> void:

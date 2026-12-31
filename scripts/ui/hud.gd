@@ -129,7 +129,7 @@ func _build_menu() -> void:
 	for item: Array in [["主武器", Loadout.PRIMARY_NAMES, "primary"], ["サブ", Loadout.SIDEARM_NAMES, "sidearm"]]:
 		var row := HBoxContainer.new()
 		var title := Label.new()
-		title.text = item[0] + "(試合中は次のラウンドから)"
+		title.text = item[0]
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(title)
 		var list := OptionButton.new()
@@ -341,7 +341,8 @@ func _process(delta: float) -> void:
 			Maps.LIST.size() if Settings.shuffle else Maps.LIST.keys().find(Settings.map)
 	_map_note.visible = _map_choice.visible and main.remote and game.running()
 	_gear[0].selected = Settings.primary
-	_gear[1].selected = Settings.sidearm
+	_gear[1].selected = Loadout.sidearm_for(Settings.primary, Settings.sidearm)
+	_gear[1].disabled = Loadout.PRIMARY[Settings.primary].shield
 	var use: int = main.map.find_use(player.eye_position(), player.aim_basis() * Vector3.FORWARD) if main.map and not player.dead else -1
 	_use_hint.text = "%s  %s" % [Settings.key_name("use"), main.map.use_name(use)] if use >= 0 else ""
 	_mark = maxf(0.0, _mark - delta)

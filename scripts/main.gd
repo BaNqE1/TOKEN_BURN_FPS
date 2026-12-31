@@ -66,10 +66,10 @@ func _my_map() -> String:
 	return Settings.map if Settings.map in Maps.playable() else "arena"
 
 
-## 装備の変更。試合中なら次のラウンドから、それ以外はすぐに替わる
+## 装備の変更。試合中も、その場で替わる
 func apply_loadout() -> void:
-	player.choose(Settings.primary, Settings.sidearm)
-	if not game.running():
+	player.choose(Settings.primary, Settings.sidearm, not lobby.visible)
+	if lobby.visible:
 		player.respawn()
 
 

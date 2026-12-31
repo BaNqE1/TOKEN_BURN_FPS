@@ -197,7 +197,9 @@ func refresh() -> void:
 		_copy.text = "コードをコピー"
 	_versus.text = "%s  vs  %s" % [Net.my_name(), Net.opponent_name()]
 	_gear[0].selected = Settings.primary
-	_gear[1].selected = Settings.sidearm
+	var sidearm := Loadout.sidearm_for(Settings.primary, Settings.sidearm)
+	_gear[1].selected = sidearm
+	_gear[1].disabled = Loadout.PRIMARY[Settings.primary].shield  # 盾はホシノの拳銃と組
 	var which: String = get_parent().map_name if get_parent() else "arena"
 	_map.selected = Maps.playable().find(which)  # 射撃場にいるときは -1
 	_map.disabled = paired and not Net.is_host
@@ -207,7 +209,7 @@ func refresh() -> void:
 	if shuffle:
 		_map.selected = Maps.playable().size()
 	_map_note.text = ("%d枚を順不同で。同じマップは続かない" % Maps.playable().size() if shuffle else Maps.LIST[which][2] if Maps.LIST.has(which) else "") + ("\nマップとルールは部屋を作った人が選びます" if _map.disabled else "")
-	stage.show_loadout(Loadout.PRIMARY[Settings.primary], Loadout.SIDEARM[Settings.sidearm])
+	stage.show_loadout(Loadout.PRIMARY[Settings.primary], Loadout.SIDEARM[sidearm])
 	_ready_state.text = "自分: %s\n相手: %s" % ["準備OK" if _mine else "まだ", "準備OK" if _theirs else "まだ"]
 	_ready_button.disabled = _mine
 	_ready_button.text = "相手の準備を待っています" if _mine else "準備OK"

@@ -10,7 +10,7 @@ signal event_received(title: String, data: Array)
 signal shot_received(ends: PackedVector3Array, kind: int)
 
 const APP_ID := 480          # Valve のテスト用ID
-const PROTOCOL := 13         # 通信の形を変えたら増やす。違う版同士はつながない
+const PROTOCOL := 14         # 通信の形を変えたら増やす。違う版同士はつながない
 const PORT := 24567
 const JOIN_TIMEOUT := 20.0
 const DIGITS := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -311,7 +311,7 @@ func send_shot(ends: PackedVector3Array, kind: int) -> void:
 func _shot(ends: PackedVector3Array, kind: int) -> void:
 	if multiplayer.get_remote_sender_id() == opponent and ends.size() in range(1, 17) \
 			and Array(ends).all(func(p: Vector3) -> bool: return p.is_finite()):
-		_receive(func() -> void: shot_received.emit(ends, clampi(kind, 0, 7)), true)
+		_receive(func() -> void: shot_received.emit(ends, clampi(kind, 0, 8)), true)
 
 
 ## 片道の時間(秒)。処理の引っかかりを除くため、いちばん速かった往復の半分とみなす

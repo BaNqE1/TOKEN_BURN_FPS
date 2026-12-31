@@ -155,7 +155,13 @@ parts, mats, images = glb("*kenzaki_tsurugi.glb")
 tsurugi = [glb_part("body", "weapon", *parts[0][2:], np.array([0, 0.04, 0]), 1.5, turn)]
 tsurugi_images = {"weapon": glb_picture(images[0], "tsurugi")}
 
-json.dump({"rio": {"parts": rio, "images": rio_images}, "tsurugi": {"parts": tsurugi, "images": tsurugi_images},
+# ---- 茨城ヨシミの SCAR。前が -X。原点は前の照準器の輪の中心
+parts, mats, images = glb("*ibaragi_yoshimi.glb")
+scar = [glb_part("mag" if i in {1, 23, 36} else "body", "weapon", *q[2:], np.array([0, 0.052, 0]), 1.5, turn)
+        for i, q in enumerate(B.split(parts[0])) if i not in {8, 28, 32}]  # 後ろの照準器。穴がなく、狙うと相手を隠すので外す
+scar_images = {"weapon": glb_picture(images[0], "scar")}
+
+json.dump({"scar": {"parts": scar, "images": scar_images}, "rio": {"parts": rio, "images": rio_images}, "tsurugi": {"parts": tsurugi, "images": tsurugi_images},
            "aru": {"parts": sniper, "images": sniper_images}, "shield": {"parts": shield, "images": hoshino_images},
            "hoshino": {"parts": small, "images": hoshino_images}, "hk": {"parts": quiet, "images": {}, "tints": quiet_tints},
            "shiroko": {"parts": rifle, "images": colors},

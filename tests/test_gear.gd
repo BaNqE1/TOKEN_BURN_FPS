@@ -18,6 +18,7 @@ func _run() -> void:
 	player.weapon.fired.connect(func(_s: Dictionary) -> void: shots += 1)
 	await _test_guns()
 	await _test_new_guns()
+	await _test_refit()
 	await _test_shield()
 	await _test_grenade()
 	_test_binds()
@@ -127,6 +128,51 @@ func _test_new_guns() -> void:
 	check("リオの拳銃は連打しても遅い", shots in [4, 5], "2秒に%d発" % shots)
 
 
+## SCAR と、その場での装備変更
+func _test_refit() -> void:
+	await equip(4, 1)
+	var gun: Node = player.weapon
+	check("SCARは44ダメージ、26発", gun.data.model == Models.SCAR and gun.ammo == 26 and gun.data.chest_damage == 44.0)
+	check("SCARは胴に3発", ceili(100.0 / gun.data.final_damage("chest", 12.0, 1.0)) == 3)
+	check("SCARはARより連射が遅い", gun.data.rounds_per_minute < Loadout.PRIMARY[0].rounds_per_minute)
+	shots = 0
+	player.cmd.fire = true
+	await seconds(1.0)
+	player.cmd.fire = false
+	check("SCARは1秒に7〜8発", shots in [7, 8], "%d発" % shots)
+	var left: int = gun.ammo
+	player.global_position.x += 1.0
+	player.hurt(30.0, false, Vector3.ZERO)
+	player.grenades = 0
+	var at: Vector3 = player.global_position
+	player.choose(0, 1, true)
+	check("その場でARに替わる", gun.data.model == Models.AR and gun.ammo == 30 and gun.switching() and not player.can_fire())
+	await seconds(0.6)
+	check("持ち替えの時間が過ぎれば撃てる", player.can_fire())
+	check("場所、体力、グレネードはそのまま", player.global_position.distance_to(at) < 0.05 and player.health == 70.0 and player.grenades == 0)
+	player.choose(4, 1, true)
+	check("前の銃に戻しても弾は回復しない", gun.ammo == left, "%d発" % gun.ammo)
+	await seconds(0.6)
+	gun.start_reload()
+	await seconds(0.3)
+	player.choose(4, 2, true)
+	check("サブだけ替えても、手の銃とリロードはそのまま", gun.data.model == Models.SCAR and gun.reloading() and gun.slots[1].model == Models.HOSHINO)
+	for sidearm in Loadout.SIDEARM.size():
+		player.choose(2, sidearm, true)
+		check("盾のサブはホシノの拳銃(%d)" % sidearm, gun.slots[1].model == Models.HOSHINO)
+	check("盾は下げた所から構える", player.guard == 0.0)
+	await seconds(0.6)
+	check("盾を構え終わる", player.guard == 1.0 and gun.data.shield)
+	player.choose(0, 3, true)
+	check("盾をやめると、選んでいたサブに戻る", player.guard < 0.0 and gun.slots[1].model == Models.RIO)
+	player.hurt(100.0, true, Vector3.ZERO)
+	player.choose(1, 1, true)
+	check("倒れている間は替わらない", gun.data.model == Models.AR)
+	player.frozen = false
+	await reset(Vector3(0, 0, 6.5))
+	check("次のラウンドで替わる", gun.data.model == Models.SNIPER and gun.ammo == 5)
+
+
 ## 盾を持つ人を、正面・横・後ろから部位ごとに撃つ
 func _test_shield() -> void:
 	var who := Target.new()
@@ -183,7 +229,7 @@ func _test_shield() -> void:
 	player.cmd = Player.Command.new()
 	var sent := player.snapshot()
 	var got: RefCounted = Snapshot.unpack(sent.pack(1))
-	check("武器と盾が相手に伝わる", got.kind == Models.PISTOL and got.guard == 0.0)
+	check("武器と盾が相手に伝わる", got.kind == Models.HOSHINO and got.guard == 0.0)
 	await pick(0)
 	await seconds(0.4)
 	check("盾に戻すと構え直す", player.guard == 1.0 and Snapshot.unpack(player.snapshot().pack(2)).guard == 1.0)

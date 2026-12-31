@@ -33,7 +33,7 @@ check("ホストのマップになり、三人称は使えない", h.get("map") 
 check("相手の盾の構えが見える", h.get("see") == ["4", "1.0"] and j.get("see") == ["0", "-1.0"], f"{h.get('see')} {j.get('see')}")
 check("盾は胸と頭への弾を止める", h.get("shield") == ["100.0"], str(h.get("shield")))
 check("足には当たる", h.get("foot") == ["true"] and 60 < float(j.get("health", [0])[0]) < 100, f"{h.get('foot')} {j.get('health')}")
-check("拳銃に替えると、相手の画面でも盾が下がる", h.get("see2") == ["1", "0.0"], str(h.get("see2")))
+check("拳銃に替えると、相手の画面でも盾が下がる", h.get("see2") == ["5", "0.0"], str(h.get("see2")))
 check("ドアが両方で同じように開く", h.get("doors") == j.get("doors") and h.get("doors", []).count("1") == 3, f"{h.get('doors')} {j.get('doors')}")
 check("次のラウンドでドアが元に戻る", h.get("doors2") == j.get("doors2") and h.get("doors2", []).count("1") == 2, f"{h.get('doors2')}")
 check("グレネードで撃破", h.get("end1") == ["0", "kill", "1", "0", "false", "true"] and j.get("end1") == ["0", "kill", "1", "0", "true", "false"],
@@ -41,4 +41,5 @@ check("グレネードで撃破", h.get("end1") == ["0", "kill", "1", "0", "fals
 check("自爆は相手の得点", h.get("end2") == ["0", "kill", "2", "0", "false", "true"] and j.get("end2") == ["0", "kill", "2", "0", "true", "false"],
       f"{h.get('end2')} {j.get('end2')}")
 check("次のラウンドで体力が戻る", h.get("done") == j.get("done") == ["2", "0", "100.0", "100.0"], f"{h.get('done')} {j.get('done')}")
+check("試合中の装備変更が、相手にもすぐ見える", h.get("refit") == ["8", "7", "true"] and j.get("refit") == ["7", "8", "true"], f"{h.get('refit')} {j.get('refit')}")
 print(f"失敗: {bad}件")
