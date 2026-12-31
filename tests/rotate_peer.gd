@@ -1,7 +1,7 @@
 extends Node
 ## 2つのプロセスで、ラウンドごとのマップ変更が両方の画面で合うか調べる片方。rotate_check.py が起動する。
 ## 引数: 役(host/join) ポート 記録先。どのラウンドも時間切れで終わる。
-## 1〜14:ラウンドごとに変わる 15〜16:ホストが試合中に「二階と窓」を選ぶ 17:また変わるようにする
+## 1〜14:ラウンドごとに変わる 15〜16:ホストが試合中に「本番マップ」と体力300を選び、15でショットガンを撃つ 17:また変わるようにする
 
 var main: Node
 var host := false
@@ -16,10 +16,11 @@ func _ready() -> void:
 	Net.sim_jitter = 0.01
 	Net.sim_loss = 0.03
 	Settings.read_only = true
-	Settings.primary = 0
+	Settings.primary = 3 if host else 0
 	Settings.sidearm = 0
 	Settings.map = "lab" if host else "open"
 	Settings.shuffle = host
+	Settings.tough = false
 	var c: Resource = load("res://data/match.tres")
 	c.round_time = 0.5
 	c.first_freeze_time = 0.6
@@ -29,6 +30,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.get_node("Player").local_input = false
 	add_child(main)
+	Net.shot_received.connect(func(ends: PackedVector3Array, kind: int) -> void: line(["shot", ends.size(), kind]))
 	main.game.phase_changed.connect(_on_phase)
 	if host:
 		Net.host_ip(int(a[1]))
@@ -59,7 +61,8 @@ func _on_phase(phase: int) -> void:
 	var id: int = game.round_id
 	if phase == game.Phase.FREEZE and id > 0:
 		var at: Vector3 = main.player.global_position
-		line(["start", id, main.map_name, snappedf(at.x, 0.1), snappedf(at.z, 0.1), game.headline().contains(main.Maps.LIST[main.map_name][0])])
+		line(["start", id, main.map_name, snappedf(at.x, 0.1), snappedf(at.z, 0.1), game.headline().contains(main.Maps.LIST[main.map_name][0]),
+				main.player.health, main.remote.health])
 	elif phase == game.Phase.LIVE:
 		line(["live", id, "%.4f" % Time.get_unix_time_from_system()])
 		if id == 18:
@@ -68,11 +71,39 @@ func _on_phase(phase: int) -> void:
 			await get_tree().create_timer(0.8).timeout
 			line(["back", main.map_name, main.lobby.visible])
 			get_tree().quit()
+		load("res://data/match.tres").round_time = 1.6 if id == 14 else 0.5  # 撃ち合う15だけ長くする
+		if id == 15:
+			await _shotgun()
+			return
 		await get_tree().create_timer(0.15).timeout
 		if host and id == 14:
-			main.choose_map("tower")
+			main.choose_map("arena")
+			main.choose_rule(true)
 		elif host and id == 16:
 			main.choose_shuffle()
+			main.choose_rule(false)
 		elif not host and id == 3:
 			main.choose_map("small")  # 参加側は変えられない
 		line(["mid", id, main.map_name])
+
+
+func _shotgun() -> void:
+	var player: Node = main.player
+	player.global_position = Vector3(-4.5 if host else 4.5, 0.01, 2.6)
+	await get_tree().create_timer(0.5).timeout
+	if host:
+		player.cmd.ads = true
+		var to: Vector3 = main.remote.parts.chest.global_position - player.eye_position()
+		player.yaw = atan2(-to.x, -to.z)
+		player.pitch = asin(to.normalized().y)
+		await get_tree().create_timer(0.4).timeout
+		player.cmd.fire_pressed = true
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		player.cmd.fire_pressed = false
+		player.cmd.ads = false
+	else:
+		await get_tree().create_timer(0.4).timeout
+	await get_tree().create_timer(0.35).timeout
+	line(["hurt", "%.2f" % (main.remote.health if host else player.health), player.dead or main.remote.dead])
+	line(["mid", 15, main.map_name])

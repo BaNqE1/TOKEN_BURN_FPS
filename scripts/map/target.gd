@@ -4,7 +4,9 @@ extends "res://scripts/player/dummy.gd"
 const PART_NAMES := {"head": "頭", "chest": "胸", "belly": "腹", "skirt": "腰",
 	"shield": "盾", "grenade": "グレネード"}
 
-var health := 100.0
+const Rules := preload("res://scripts/match/rules.gd")
+
+var health := Rules.max_health()
 var strafe := 0.0  # 左右に動く幅(m)
 var _origin: Vector3
 var _time := 0.0
@@ -32,7 +34,7 @@ static func part_name(part: String) -> String:
 func take_hit(shot: Dictionary) -> bool:
 	health -= shot.damage
 	_timer = 2.0
-	_label.text = "%s %s" % [part_name(shot.part), "即死" if shot.part == "head" else "防がれた" if shot.part == "shield" else "-%.0f" % shot.damage]
+	_label.text = "%s %s" % [part_name(shot.part), "即死" if shot.part == "head" and shot.damage >= Rules.max_health() else "防がれた" if shot.part == "shield" else "-%.0f" % shot.damage]
 	if health > 0.001:
 		return false
 	visible = false
@@ -48,7 +50,7 @@ func _process(delta: float) -> void:
 	if _timer > 0.0:
 		_timer -= delta
 		if _timer <= 0.0:
-			health = 100.0
+			health = Rules.max_health()
 			visible = true
 			_label.text = ""
 	if strafe > 0.0:

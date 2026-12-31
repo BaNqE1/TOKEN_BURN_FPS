@@ -150,11 +150,16 @@ func _fire(player: Node) -> void:
 	var aim: Basis = player.aim_basis()
 	var cone := deg_to_rad(spread(player))
 	var offset := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * tan(cone)
-	var dir := (aim * Vector3(offset.x, offset.y, -1)).normalized()
-	var shot := Ballistics.trace(player.get_world_3d().direct_space_state,
-			player.get_tree().get_nodes_in_group("targets"), player.eye_position(), dir, data)
-	if shot.has("target"):
-		shot.killed = shot.target.take_hit(shot)
+	var traces: Array[Dictionary] = []
+	for apart in data.pattern():
+		var dir := (aim * Vector3(offset.x + apart.x, offset.y + apart.y, -1)).normalized()
+		traces.append(Ballistics.trace(player.get_world_3d().direct_space_state,
+				player.get_tree().get_nodes_in_group("targets"), player.eye_position(), dir, data))
+	var shot := Ballistics.gather(traces)
+	for each: Dictionary in shot.hits:
+		each.killed = each.target.take_hit(each)
+	if not shot.hits.is_empty():
+		shot.merge(shot.hits[0], true)
 
 	add_recoil()
 	_heat = minf(_heat + data.hip_spread_per_shot, data.hip_spread_shot_max)

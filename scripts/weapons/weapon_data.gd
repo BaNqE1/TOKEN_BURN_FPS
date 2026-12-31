@@ -3,6 +3,8 @@ extends Resource
 ## 新しい銃は .tres を複製して数値を変えれば作れる。
 
 @export var display_name := "AR"
+const Rules := preload("res://scripts/match/rules.gd")
+
 @export var model := 0                   ## 見た目と音の番号(gun_models.gd)
 @export var shield := false              ## 盾。撃てない代わりに、持っている間は前からの弾を止める
 @export var scope := false               ## 狙うとスコープの画面になる
@@ -13,6 +15,12 @@ extends Resource
 @export var chest_damage := 32.0
 @export var belly_damage := 32.0
 @export_range(0, 1) var limb_scale := 0.6  ## 腕と脚は、胸のダメージのこの倍率
+
+@export var head_kills := true           ## 頭に当たれば1発で倒す。体力300のルールでは効かない
+
+@export_group("散弾")
+@export var pellets := 1                 ## 1発で飛ぶ粒の数。ダメージは1粒ごと
+@export var pellet_spread := 0.0         ## 粒の広がり(度・中心から外側の粒まで)。形は毎回同じ
 
 @export_group("距離減衰")
 @export var falloff_start := 12.0       ## m。ここまでは減らない
@@ -64,7 +72,7 @@ extends Resource
 
 func part_damage(part: String) -> float:
 	if part == "head":
-		return INF
+		return INF if instant_head() else chest_damage * Rules.HEAD_SCALE
 	if part == "shield":
 		return 0.0
 	if part == "chest":
@@ -72,6 +80,23 @@ func part_damage(part: String) -> float:
 	if part == "belly" or part == "skirt":  # アロナの腰まわりは腹と同じ
 		return belly_damage
 	return chest_damage * limb_scale
+
+
+## 頭に当たったら、残り体力に関係なく倒すか
+func instant_head() -> bool:
+	return head_kills and not Rules.tough
+
+
+## 粒の飛ぶ向き。狙いの中心からのずれ(1m先でのm)。中心に1つ、内側に4つ、残りは外側の輪
+func pattern() -> PackedVector2Array:
+	var out := PackedVector2Array([Vector2.ZERO])
+	var edge := tan(deg_to_rad(pellet_spread))
+	for i in range(1, pellets):
+		if i <= 4:
+			out.append(Vector2.from_angle(TAU * (i - 0.5) / 4.0) * edge * 0.45)
+		else:
+			out.append(Vector2.from_angle(TAU * (i - 5) / (pellets - 5) + PI / 2) * edge)
+	return out
 
 
 func falloff(distance: float) -> float:
@@ -86,6 +111,6 @@ func wall_factor(path_cm: float, density: float) -> float:
 	return maxf(0.0, 1.0 - wall_entry_loss - wall_loss_per_cm * effective)
 
 
-## 頭は距離や壁に関係なく即死
+## 即死の頭は、距離や壁に関係しない
 func final_damage(part: String, distance: float, wall: float) -> float:
-	return 100.0 if part == "head" else part_damage(part) * falloff(distance) * wall
+	return 100.0 if part == "head" and instant_head() else part_damage(part) * falloff(distance) * wall

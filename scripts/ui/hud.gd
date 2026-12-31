@@ -5,6 +5,7 @@ const Target := preload("res://scripts/map/target.gd")
 const Player := preload("res://scripts/player/player.gd")
 const STATE_NAMES := ["地上", "空中", "スライディング", "乗り越え"]
 const Loadout := preload("res://scripts/weapons/loadout.gd")
+const Rules := preload("res://scripts/match/rules.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 
 @export var player: Player
@@ -26,6 +27,7 @@ var _pain := 0.0           # 撃たれた直後の赤み
 var _pain_from := Vector3.ZERO
 var _map_choice := OptionButton.new()
 var _map_note := Label.new()
+var _rule_choice := OptionButton.new()
 var _back: Button
 var _menu := PanelContainer.new()
 var _use_hint := Label.new()
@@ -148,10 +150,14 @@ func _build_menu() -> void:
 			get_parent().choose_shuffle()
 		else:
 			get_parent().choose_map(Maps.LIST.keys()[index]))
-	_map_note.text = "選び直したマップは、次のラウンドから"
+	for each in Rules.NAMES:
+		_rule_choice.add_item("ルール: " + each)
+	_rule_choice.item_selected.connect(func(index: int) -> void: get_parent().choose_rule(index == 1))
+	_map_note.text = "マップとルールは、次のラウンドから変わります"
 	_map_note.add_theme_font_size_override("font_size", 15)
 	box.add_child(_map_note)
 	box.add_child(_map_choice)
+	box.add_child(_rule_choice)
 	for item in [["閉じる", func() -> void: set_menu(false)], ["待機画面に戻る", func() -> void: get_parent().back_to_lobby()], ["終了", func() -> void: get_tree().quit()]]:
 		var button := Button.new()
 		button.text = item[0]
@@ -291,8 +297,9 @@ func show_hit(shot: Dictionary) -> void:
 		_mark = 0.0
 		_hit.text = "盾に防がれた  脚か、横と後ろを狙う"
 		return
+	var instant: bool = shot.part == "head" and shot.damage >= Rules.max_health()
 	var text := "%s  %s  %.1fm" % [Target.part_name(shot.part),
-			"即死" if shot.part == "head" else "%.1f ダメージ" % shot.damage, shot.distance]
+			"即死" if instant else "%.1f ダメージ" % shot.damage, shot.distance]
 	if shot.walls > 0:
 		text += "  壁抜き(威力%.0f%%)" % (shot.wall * 100.0)
 	_hit.text = text + ("  撃破" if shot.killed else "  残り %.0f" % shot.target.health)
@@ -323,9 +330,11 @@ func _process(delta: float) -> void:
 	_score.text = game.score_text() if game.running() else ""
 	_headline.text = game.headline()
 	_health.text = "体力 %d" % ceili(player.health) if game.running() else ""
-	_health.modulate = Color(1, 0.35, 0.3) if player.health <= 35.0 else Color.WHITE
+	_health.modulate = Color(1, 0.35, 0.3) if player.health <= 0.35 * Rules.max_health() else Color.WHITE
 	_pain = maxf(0.0, _pain - delta / 0.7)
 	_map_choice.visible = main.can_choose_map() and _play.visible
+	_rule_choice.visible = _map_choice.visible
+	_rule_choice.selected = int(Settings.tough)
 	_map_choice.set_item_disabled(Maps.LIST.keys().find("range"), main.remote != null)
 	_map_choice.set_item_disabled(Maps.LIST.size(), main.remote == null)
 	_map_choice.selected = Maps.LIST.keys().find(main.map_name) if not main.remote else \
@@ -364,7 +373,7 @@ func _draw_cross() -> void:
 			_cross.draw_line(c + d * 7, c + d * 14, tint, 2.5)
 	if (player.ads > 0.6 or player.weapon.data.shield) and not player.third_person:
 		return  # 銃のサイトで狙う。盾は撃てない
-	var gap := maxf(4.0, tan(deg_to_rad(player.weapon.spread(player))) * scale)
+	var gap := maxf(4.0, tan(deg_to_rad(player.weapon.spread(player) + player.weapon.data.pellet_spread)) * scale)
 	var color := Color(0.2, 1, 0.4) if player.can_fire() else Color(1, 0.35, 0.3, 0.6)
 	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		_cross.draw_line(c + d * gap, c + d * (gap + 8), Color(0, 0, 0, 0.7), 4)

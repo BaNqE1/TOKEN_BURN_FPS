@@ -20,6 +20,7 @@ func _ready() -> void:
 	Settings.sidearm = 0
 	Settings.map = "lab" if host else "open"  # 参加側の選択は使われない
 	Settings.shuffle = false
+	Settings.tough = false
 	var c: Resource = load("res://data/match.tres")
 	c.first_freeze_time = 0.6
 	c.freeze_time = 0.5

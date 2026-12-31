@@ -13,7 +13,9 @@ const MAX_PREDICT := 0.06    # 途切れたとき、速度で先を補う上限
 const TELEPORT := 2.0        # これ以上離れたら、滑らせずに瞬間移動させる
 
 var config: MovementConfig = preload("res://data/movement.tres")
-var health := 100.0          # 撃った側が数える。相手にダメージを与えるのは自分だけなので、ずれない
+const Rules := preload("res://scripts/match/rules.gd")
+
+var health := Rules.max_health()          # 撃った側が数える。相手にダメージを与えるのは自分だけなので、ずれない
 var dead := false
 var can_hit := func() -> bool: return true  # main が、撃ち合いの間だけ true にする
 var on_hit := func(_part: String, _damage: float, _killed: bool) -> void: pass
@@ -39,7 +41,7 @@ func _ready() -> void:
 
 
 func revive() -> void:
-	health = 100.0
+	health = Rules.max_health()
 	dead = false
 	_fall = 0.0
 
@@ -101,13 +103,14 @@ func _process(delta: float) -> void:
 
 
 ## 相手が撃った。命中の判定は、撃った側の画面で済んでいる
-func _on_shot(end: Vector3, kind: int) -> void:
+func _on_shot(ends: PackedVector3Array, kind: int) -> void:
 	if not visible:
 		return
 	var muzzle := gun.to_global(gun.muzzle)
 	if not gun.quiet:  # 消音拳銃は、光も弾の線も出ない
 		_flash = 0.03
-		_effects.show_shot({"marks": [], "end": end, "dir": (end - muzzle).normalized()}, muzzle)
+		for end in ends:
+			_effects.show_shot({"marks": [], "end": end, "dir": (end - muzzle).normalized()}, muzzle)
 	Sfx.at(GunModels.SOUNDS[kind], muzzle, GunModels.REACH[kind], 2.0)
 
 

@@ -143,7 +143,20 @@ for i, (name, m, pos, nor, uv) in enumerate(parts):
 quiet_tints = {f"hk{i}": m[2][:3] for i, m in enumerate(mats)}
 print("消音拳銃", sum(len(q["pos"]) // 9 for q in quiet), "面", quiet_tints)
 
-json.dump({"aru": {"parts": sniper, "images": sniper_images}, "shield": {"parts": shield, "images": hoshino_images},
+# ---- 調月リオの拳銃。前が -X。原点は照星のてっぺんの高さ
+parts, mats, images = glb("*tsukatsuki_rio.glb")
+RIO_SLIDE = {0, 12, 13, 21, 36, *range(45, 57)}
+rio = [glb_part("slide" if i in RIO_SLIDE else "mag" if i == 6 else "body", "weapon", *q[2:], np.array([-0.05, 0.218, 0]), 0.42, turn)
+       for i, q in enumerate(B.split(parts[0])) if i != 24]  # 24 は照門。切れ込みがなく照星を隠すので外す
+rio_images = {"weapon": glb_picture(images[0], "rio")}
+
+# ---- 剣先ツルギのショットガン。前が -X。原点は銃のいちばん高い所のすぐ上
+parts, mats, images = glb("*kenzaki_tsurugi.glb")
+tsurugi = [glb_part("body", "weapon", *parts[0][2:], np.array([0, 0.04, 0]), 1.5, turn)]
+tsurugi_images = {"weapon": glb_picture(images[0], "tsurugi")}
+
+json.dump({"rio": {"parts": rio, "images": rio_images}, "tsurugi": {"parts": tsurugi, "images": tsurugi_images},
+           "aru": {"parts": sniper, "images": sniper_images}, "shield": {"parts": shield, "images": hoshino_images},
            "hoshino": {"parts": small, "images": hoshino_images}, "hk": {"parts": quiet, "images": {}, "tints": quiet_tints},
            "shiroko": {"parts": rifle, "images": colors},
            "misaki": {"parts": pistol, "images": {"weapon": picture("blue-archive-weapon-shokuhou-misaki", "textures/CH9997_Weapon.png", "weapon")}}},

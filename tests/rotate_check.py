@@ -33,13 +33,18 @@ check("18ラウンド", len(h) == len(j) == 18, f"{len(h)}, {len(j)}")
 check("毎ラウンド、両方が同じマップ", maps == [r[1] for r in j], " ".join(maps))
 check("7枚を1回ずつ使い切る", len(set(maps[:7])) == len(set(maps[7:14])) == 7)
 check("続けて同じマップにならない", all(a != b for a, b in zip(maps[:14], maps[1:14])))
-check("試合中に選んだマップは次のラウンドから続く", maps[14:16] == ["tower"] * 2 and get(0, "mid")[13][1] == maps[13], str(maps[13:16]))
-check("また変わるように戻せる", len(maps) == 18 and maps[16] != "tower" and maps[17] != maps[16], str(maps[16:]))
+check("試合中に選んだマップは次のラウンドから続く", maps[14:16] == ["arena"] * 2 and get(0, "mid")[13][1] == maps[13], str(maps[13:16]))
+check("また変わるように戻せる", len(maps) == 18 and maps[16] != "arena" and maps[17] != maps[16], str(maps[16:]))
 check("開始位置が点対称", all(abs(float(a[2]) + float(b[2])) < 0.11 and abs(float(a[3]) + float(b[3])) < 0.11 for a, b in zip(h, j)))
 check("陣地が毎回入れ替わる", all((float(a[2]) > 0) != (float(b[2]) > 0) for a, b in zip(h, h[1:])))
 check("開始の画面にマップ名が出る", all(r[4] == "true" for r in h + j))
 gaps = [abs(float(a[1]) - float(b[1])) * 1000 for a, b in zip(get(0, "live"), get(1, "live"))]
 check("同時に動き出す", gaps and max(gaps) < 60, "ずれms " + " ".join(f"{g:.0f}" for g in gaps))
-check("抜けると、それぞれ自分の選んだマップに戻る", get(0, "back") and get(1, "back") == [["open", "true"]] and get(0, "back")[0] == ["tower", "true"],
+check("抜けると、それぞれ自分の選んだマップに戻る", get(0, "back") and get(1, "back") == [["open", "true"]] and get(0, "back")[0] == ["arena", "true"],
       f"{get(0, 'back')} {get(1, 'back')}")
+want = ["300.0" if i in (14, 15) else "100.0" for i in range(18)]
+check("体力300は、選んだ次のラウンドから両方に効き、戻せる", all([r[5 + k] for r in s] == want for s in (h, j) for k in (0, 1)), " ".join(r[5] for r in j))
+check("ショットガンの粒が全部相手に届く", get(1, "shot") == [["12", "7"]], str(get(1, "shot")))
+a, b = get(0, "hurt"), get(1, "hurt")
+check("9mで1発100以上、体力300なら倒れず、両方で同じ残り", a == b and len(a) == 1 and a[0][1] == "false" and 0 < float(a[0][0]) <= 200, f"{a} {b}")
 print(f"失敗: {bad}件")

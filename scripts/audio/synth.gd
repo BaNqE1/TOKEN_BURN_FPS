@@ -318,6 +318,35 @@ func sniper() -> AudioStreamWAV:
 	return _finish(out, 0.95, 1.0)
 
 
+## 大口径の拳銃: 拳銃より低く、胸に響く破裂
+func magnum() -> AudioStreamWAV:
+	var out := _blank(0.55)
+	for i in 22:
+		out[i] += 3.0 * (1.0 - i / 11.0)
+	_band(out, 0.0, 1.3, 170.0, 2000.0, 14000.0)
+	_band(out, 0.0003, 1.7, 55.0, 320.0, 2900.0)
+	_band(out, 0.001, 1.4, 30.0, 60.0, 330.0)
+	_band(out, 0.04, 0.14, 130.0, 1800.0, 7000.0)  # スライドの往復
+	for i in out.size():
+		out[i] = tanh(out[i] * 0.9) * (1.0 + 0.9 * exp(-280.0 * i / RATE))
+	_reflect(out, [[0.012, 0.28], [0.026, 0.2], [0.05, 0.13]])
+	return _finish(out, 0.9, 1.0)
+
+
+## ショットガン: 太く重い「ドンッ」。高い音は少なく、低い響きが残る
+func shotgun() -> AudioStreamWAV:
+	var out := _blank(0.8)
+	for i in 36:
+		out[i] += 2.6 * (1.0 - i / 18.0)
+	_band(out, 0.0, 1.0, 110.0, 1500.0, 9000.0)
+	_band(out, 0.0004, 1.9, 38.0, 180.0, 1900.0)
+	_band(out, 0.001, 2.4, 20.0, 40.0, 220.0)
+	for i in out.size():
+		out[i] = tanh(out[i] * 1.0) * (1.0 + 0.8 * exp(-220.0 * i / RATE))
+	_reflect(out, [[0.013, 0.34], [0.029, 0.25], [0.054, 0.17], [0.09, 0.1]])
+	return _finish(out, 0.95, 1.0)
+
+
 ## 消音拳銃: こもった「プシュ」と、スライドの音
 func silenced() -> AudioStreamWAV:
 	var out := _blank(0.24)

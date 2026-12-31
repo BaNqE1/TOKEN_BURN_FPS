@@ -8,9 +8,11 @@ signal ready_pressed
 signal loadout_changed
 signal map_chosen(which: String)
 signal shuffle_chosen
+signal rule_chosen(tough: bool)
 
 const Stage := preload("res://scripts/ui/lobby_stage.gd")
 const Loadout := preload("res://scripts/weapons/loadout.gd")
+const Rules := preload("res://scripts/match/rules.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const MatchConfig := preload("res://scripts/match/match_config.gd")
 const INK := Color(0.16, 0.24, 0.36)
@@ -37,6 +39,7 @@ var _names: Array[Label] = [Label.new(), Label.new()]
 var _gear: Array[OptionButton] = []
 var _map := OptionButton.new()
 var _map_note := Label.new()
+var _rule := OptionButton.new()
 var _mine := false
 var _theirs := false
 
@@ -76,8 +79,9 @@ func _build_panel() -> void:
 
 	var title := _label("CQB 1v1", 48, BLUE)
 	box.add_child(title)
-	box.add_child(_label("%d本先取。相手を倒すか、%d秒後に開くエリアを\n累計%d秒踏むとラウンド獲得(2人とも中にいる間は停止)" % [
-			_config.win_score, _config.zone_appear_time, _config.zone_hold_time], 17))
+	var intro := _label("%d本先取。相手を倒すか、%d秒後に開くエリアを\n累計%d秒踏むとラウンド獲得(2人とも中にいる間は停止)" % [
+			_config.win_score, _config.zone_appear_time, _config.zone_hold_time], 17)
+	box.add_child(intro)
 	box.add_child(HSeparator.new())
 
 	# ---- マップと装備
@@ -104,6 +108,12 @@ func _build_panel() -> void:
 		box.add_child(_choice(item[0], list))
 	box.add_child(_choice("マップ", _map))
 	box.add_child(_map_note)
+	for each in Rules.NAMES:
+		_rule.add_item(each)
+	_rule.item_selected.connect(func(index: int) -> void:
+		rule_chosen.emit(index == 1)
+		refresh())
+	box.add_child(_choice("ルール", _rule))
 	box.add_child(HSeparator.new())
 
 	# ---- まだつないでいない
@@ -117,7 +127,9 @@ func _build_panel() -> void:
 	var other := VBoxContainer.new()
 	other.visible = false
 	other.add_theme_constant_override("separation", 8)
-	_start.add_child(_button("Steamでつながらないとき", func() -> void: other.visible = not other.visible))
+	_start.add_child(_button("Steamでつながらないとき", func() -> void:
+		other.visible = not other.visible
+		intro.visible = not other.visible))  # 小さい画面でも全部入るように
 	_start.add_child(other)
 	other.add_child(_label("Tailscale か同じLANで、IPアドレスを使ってつなぎます", 15))
 	_address.placeholder_text = "相手のIPアドレス"
@@ -189,10 +201,12 @@ func refresh() -> void:
 	var which: String = get_parent().map_name if get_parent() else "arena"
 	_map.selected = Maps.playable().find(which)  # 射撃場にいるときは -1
 	_map.disabled = paired and not Net.is_host
+	_rule.disabled = _map.disabled
+	_rule.selected = int(Rules.tough if _rule.disabled else Settings.tough)
 	var shuffle: bool = get_parent().shuffle if _map.disabled else Settings.shuffle
 	if shuffle:
 		_map.selected = Maps.playable().size()
-	_map_note.text = ("%d枚を順不同で。同じマップは続かない" % Maps.playable().size() if shuffle else Maps.LIST[which][2] if Maps.LIST.has(which) else "") + ("\nマップは部屋を作った人が選びます" if _map.disabled else "")
+	_map_note.text = ("%d枚を順不同で。同じマップは続かない" % Maps.playable().size() if shuffle else Maps.LIST[which][2] if Maps.LIST.has(which) else "") + ("\nマップとルールは部屋を作った人が選びます" if _map.disabled else "")
 	stage.show_loadout(Loadout.PRIMARY[Settings.primary], Loadout.SIDEARM[Settings.sidearm])
 	_ready_state.text = "自分: %s\n相手: %s" % ["準備OK" if _mine else "まだ", "準備OK" if _theirs else "まだ"]
 	_ready_button.disabled = _mine

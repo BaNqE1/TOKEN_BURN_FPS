@@ -35,6 +35,7 @@ var primary := 0     # loadout.gd の番号
 var sidearm := 0
 var map := "arena"   # 部屋を作ったときのマップ
 var shuffle := false  # true なら、部屋を作ったときにラウンドごとにマップを変える
+var tough := false    # true なら、部屋を作ったときに体力300のルールにする
 var binds := {}      # 操作 -> [番号, 番号]。0 は空き
 var read_only := false  # テスト用。true なら保存しない
 
@@ -52,10 +53,11 @@ func _enter_tree() -> void:
 		sensitivity = file.get_value("mouse", "sensitivity", sensitivity)
 		vault_along_movement = file.get_value("play", "vault_along_movement", vault_along_movement)
 		lean_toggle = file.get_value("play", "lean_toggle", lean_toggle)
-		primary = clampi(file.get_value("play", "primary", primary), 0, 2)
-		sidearm = clampi(file.get_value("play", "sidearm", sidearm), 0, 2)
+		primary = clampi(file.get_value("play", "primary", primary), 0, 3)
+		sidearm = clampi(file.get_value("play", "sidearm", sidearm), 0, 3)
 		map = str(file.get_value("play", "map", map))
 		shuffle = file.get_value("play", "shuffle", shuffle) == true
+		tough = file.get_value("play", "tough", tough) == true
 		gun_sound = clampi(file.get_value("audio", "gun_sound", gun_sound), 0, 2)
 		volume = file.get_value("audio", "volume", volume)
 		fov = file.get_value("video", "fov", fov)
@@ -78,6 +80,7 @@ func save() -> void:
 	file.set_value("play", "sidearm", sidearm)
 	file.set_value("play", "map", map)
 	file.set_value("play", "shuffle", shuffle)
+	file.set_value("play", "tough", tough)
 	file.set_value("audio", "volume", volume)
 	file.set_value("audio", "gun_sound", gun_sound)
 	for action: String in binds:

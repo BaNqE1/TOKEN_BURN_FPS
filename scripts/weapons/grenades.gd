@@ -87,7 +87,7 @@ static func blast(space: PhysicsDirectSpaceState3D, at: Vector3, parts: Array, p
 	if open == 0:
 		return 0.0
 	var fade := 1.0 - clampf(inverse_lerp(data.full_radius, data.radius, nearest), 0.0, 1.0)
-	return minf(100.0, data.damage * fade * lerpf(0.3, 1.0, open / float(parts.size())))
+	return data.damage * fade * lerpf(0.3, 1.0, open / float(parts.size()))
 
 
 func _on_event(title: String, d: Array) -> void:

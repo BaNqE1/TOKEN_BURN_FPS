@@ -11,6 +11,7 @@ const GunModels := preload("res://scripts/weapons/gun_models.gd")
 const BodySounds := preload("res://scripts/audio/body_sounds.gd")
 const Loadout := preload("res://scripts/weapons/loadout.gd")
 const GrenadeData := preload("res://scripts/weapons/grenade_data.gd")
+const Rules := preload("res://scripts/match/rules.gd")
 const Effects := preload("res://scripts/weapons/effects.gd")
 
 signal respawn_pressed
@@ -69,7 +70,7 @@ var grenades := 1
 var _throw := 0.0             # 投げている間の残り秒数
 var _bolt := 0.0              # 狙撃銃のボルトの音まで
 var _own_shield: Node3D       # 自分の画面の、透けて見える盾
-var health := 100.0
+var health := Rules.max_health()
 var dead := false
 var frozen := false  # ラウンド開始前と、倒れている間。視点だけ動かせる
 var _fall := 0.0
@@ -178,7 +179,7 @@ func respawn() -> void:
 	grenades = grenade.per_round
 	_throw = 0.0
 	_bolt = 0.0
-	health = 100.0
+	health = Rules.max_health()
 	dead = false
 	_fall = 0.0
 	yaw = _spawn.basis.get_euler().y
@@ -203,7 +204,8 @@ func respawn() -> void:
 
 
 func _on_fired(shot: Dictionary) -> void:
-	_effects.show_shot(shot, _view_model.muzzle())
+	for each: Dictionary in shot.traces:
+		_effects.show_shot(each, _view_model.muzzle())
 	Sfx.own(GunModels.SOUNDS[weapon.data.model], -4.0)
 	_bolt = 0.35 if weapon.data.bolt_action else 0.0
 	if shot.has("target") and shot.part == "shield":

@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "ショットガン"
+model = 7
+bolt_action = true
+pellets = 12
+pellet_spread = 1.9
+head_kills = false
+move_scale = 0.97
+chest_damage = 20.0
+belly_damage = 20.0
+falloff_start = 10.0
+falloff_end = 18.0
+falloff_min = 0.35
+wall_entry_loss = 0.5
+wall_loss_per_cm = 0.03
+automatic = false
+rounds_per_minute = 68.0
+magazine = 4
+reload_time = 2.4
+draw_time = 0.5
+ads_time = 0.24
+ads_zoom = 1.15
+hip_spread = 1.6
+hip_spread_moving = 0.8
+hip_spread_per_shot = 0.0
+recoil_pattern = PackedVector2Array(0.4, 5.0)
+kick_time = 0.05
+recover_delay = 0.15
+recover_rate = 8.0

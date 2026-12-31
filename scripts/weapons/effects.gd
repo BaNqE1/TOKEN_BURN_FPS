@@ -1,7 +1,7 @@
 extends Node
 ## 弾の線と弾痕。
 
-const MAX_MARKS := 80
+const MAX_MARKS := 160
 var _marks: Array[Node] = []
 
 

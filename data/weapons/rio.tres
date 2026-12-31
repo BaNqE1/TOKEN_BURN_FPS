@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "リオの拳銃"
+model = 6
+chest_damage = 55.0
+belly_damage = 45.0
+falloff_start = 10.0
+falloff_end = 22.0
+falloff_min = 0.65
+wall_entry_loss = 0.25
+wall_loss_per_cm = 0.025
+automatic = false
+rounds_per_minute = 140.0
+magazine = 7
+reload_time = 1.7
+draw_time = 0.34
+ads_time = 0.18
+ads_zoom = 1.15
+hip_spread = 1.8
+hip_spread_moving = 1.0
+hip_spread_per_shot = 1.2
+hip_spread_shot_max = 2.4
+recoil_pattern = PackedVector2Array(0.2, 3.2, -0.3, 3.3, 0.3, 3.3, -0.2, 3.3)
+kick_time = 0.05
+recover_delay = 0.1
+recover_rate = 10.0

@@ -7,6 +7,7 @@ const MapBase := preload("res://scripts/map/map_base.gd")
 const Match := preload("res://scripts/match/match.gd")
 const Lobby := preload("res://scripts/ui/lobby.gd")
 const SEND_EVERY := 2  # 物理120Hzの2回に1回 = 60Hz
+const Rules := preload("res://scripts/match/rules.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const Grenades := preload("res://scripts/weapons/grenades.gd")
 
@@ -37,19 +38,22 @@ func _ready() -> void:
 	player.used.connect(_use)
 	Net.opponent_joined.connect(_on_joined)
 	Net.opponent_left.connect(_on_left)
-	player.weapon.fired.connect(func(shot: Dictionary) -> void: Net.send_shot(shot.end, player.weapon.data.model))
+	player.weapon.fired.connect(func(shot: Dictionary) -> void:
+		Net.send_shot(PackedVector3Array(shot.traces.map(func(t: Dictionary) -> Vector3: return t.end)), player.weapon.data.model))
 	player.respawn_pressed.connect(func() -> void:
 		if remote:  # 対戦中に位置を戻せると不公平。試合後だけ「もう一度」になる
 			game.rematch()
 		else:
 			restart_practice())
 	Net.event_received.connect(_on_event)
+	Rules.tough = Settings.tough
 	apply_loadout()
 	show_map(_my_map())
 	add_child(lobby)
 	lobby.loadout_changed.connect(apply_loadout)
 	lobby.map_chosen.connect(choose_map)
 	lobby.shuffle_chosen.connect(choose_shuffle)
+	lobby.rule_chosen.connect(choose_rule)
 	lobby.practice_pressed.connect(close_lobby)
 	lobby.ready_pressed.connect(_say_ready)
 	lobby.settings_pressed.connect(func() -> void: $HUD.set_menu(true))
@@ -94,6 +98,18 @@ func choose_shuffle() -> void:
 		_tell_map()
 
 
+## 体力のルールを選ぶ。選べる人と、変わる時はマップと同じ
+func choose_rule(tough: bool) -> void:
+	if remote and not Net.is_host:
+		return
+	Settings.tough = tough
+	Settings.save()
+	if _between_matches():
+		Rules.tough = tough
+		show_map(map_name)  # 的と自分の体力を入れ直す
+		_tell_map()
+
+
 func can_choose_map() -> bool:
 	return remote == null or Net.is_host
 
@@ -105,7 +121,7 @@ func _between_matches() -> bool:
 func _tell_map() -> void:
 	shuffle = Settings.shuffle
 	if remote:
-		Net.send_event("map", [map_name, shuffle])
+		Net.send_event("map", [map_name, shuffle, Settings.tough])
 
 
 ## 次のラウンドのマップ。ホストだけが決める。変える設定なら、全部を1回ずつ使い切るまで同じものは出ない
@@ -186,9 +202,10 @@ func _say_ready() -> void:
 
 
 func _on_event(title: String, d: Array) -> void:
-	if title == "map" and remote and not Net.is_host and d.size() == 2 and d[0] is String and d[0] in Maps.playable() \
-			and d[1] is bool and _between_matches():
+	if title == "map" and remote and not Net.is_host and d.size() == 3 and d[0] is String and d[0] in Maps.playable() \
+			and d[1] is bool and d[2] is bool and _between_matches():
 		shuffle = d[1]
+		Rules.tough = d[2]
 		show_map(d[0])
 		lobby.refresh()
 	elif title == "use" and remote and Net.is_host and d.size() == 2 and d[0] is int and d[1] is int \
@@ -234,6 +251,7 @@ func _on_joined() -> void:
 	player.can_third_person = false
 	show_map(_my_map() if Net.is_host else "arena")
 	if Net.is_host:
+		Rules.tough = Settings.tough
 		_bag.clear()
 		_tell_map()
 	_ready_flags = [false, false]
@@ -252,6 +270,7 @@ func _on_left() -> void:
 		remote.queue_free()
 		remote = null
 		player.can_third_person = true
+		Rules.tough = Settings.tough
 		show_map(_my_map())
 		_ready_flags = [false, false]
 		open_lobby()

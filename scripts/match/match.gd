@@ -3,6 +3,7 @@ extends Node
 ## 命中は撃った側の画面で決まる。撃った側が相手の残り体力を数え、倒したらホストへ知らせる。
 ## 番号は 0=ホスト 1=参加側。
 
+const Rules := preload("res://scripts/match/rules.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const MatchConfig := preload("res://scripts/match/match_config.gd")
 
@@ -78,9 +79,9 @@ func _start_round(freeze: float) -> void:
 	var which: String = _main.next_map()
 	if round_id > 0 and which != _main.map_name:
 		freeze = config.map_freeze_time
-	var data := [round_id + 1, freeze, score[0], score[1], which]
+	var data := [round_id + 1, freeze, score[0], score[1], which, Settings.tough]
 	Net.send_event("start", data)
-	_apply_start(data[0], freeze, which)
+	_apply_start(data[0], freeze, which, Settings.tough)
 
 
 func _end_round(winner: int, reason: String) -> void:
@@ -150,8 +151,9 @@ func _set_phase(next: Phase) -> void:
 	phase_changed.emit(phase)
 
 
-func _apply_start(id: int, freeze: float, which: String) -> void:
+func _apply_start(id: int, freeze: float, which: String, tough: bool) -> void:
 	round_id = id
+	Rules.tough = tough
 	if which != _main.map_name:
 		_main.show_map(which)
 	_wait = freeze
@@ -210,25 +212,25 @@ func _on_event(title: String, d: Array) -> void:
 			if not _fits(d, [TYPE_INT, TYPE_STRING, TYPE_FLOAT, TYPE_BOOL]) or d[0] != round_id \
 					or not phase in [Phase.FREEZE, Phase.LIVE] or not is_finite(d[2]):
 				return
-			_main.player.hurt(clampf(d[2], 0.0, 100.0), d[3], _main.remote.global_position)
+			_main.player.hurt(clampf(d[2], 0.0, Rules.max_health()), d[3], _main.remote.global_position)
 			if d[3] and Net.is_host:
 				_record_kill(1)
 		"self":  # 相手が自分のグレネードでダメージを受けた
 			if not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]) or d[0] != round_id or not is_finite(d[1]) \
 					or not phase in [Phase.FREEZE, Phase.LIVE]:
 				return
-			_main.remote.health = maxf(0.0, _main.remote.health - clampf(d[1], 0.0, 100.0))
+			_main.remote.health = maxf(0.0, _main.remote.health - clampf(d[1], 0.0, Rules.max_health()))
 			if d[2]:
 				_main.remote.dead = true
 				if Net.is_host:
 					_record_kill(0)
-		"start":  # [ラウンド, 動けるまでの秒, 得点, 得点, マップ]
-			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_INT, TYPE_STRING]) or not is_finite(d[1]) \
+		"start":  # [ラウンド, 動けるまでの秒, 得点, 得点, マップ, 体力300か]
+			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_BOOL]) or not is_finite(d[1]) \
 					or not d[4] in Maps.playable():
 				return
 			score = [d[2], d[3]]
 			# 届くまでにかかった時間を引き、両者が同時に動き出すようにする
-			_apply_start(d[0], maxf(0.0, d[1] - Net.one_way()), d[4])
+			_apply_start(d[0], maxf(0.0, d[1] - Net.one_way()), d[4], d[5])
 		"end":  # [ラウンド, 勝者, 理由, 得点, 得点]
 			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT]) or d[0] != round_id:
 				return

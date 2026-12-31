@@ -7,6 +7,7 @@ const Grenades := preload("res://scripts/weapons/grenades.gd")
 const Grenade := preload("res://scripts/weapons/grenade.gd")
 const Models := preload("res://scripts/weapons/gun_models.gd")
 const Snapshot := preload("res://scripts/net/snapshot.gd")
+const Loadout := preload("res://scripts/weapons/loadout.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 
 var shots := 0
@@ -16,6 +17,7 @@ func _run() -> void:
 	Settings.read_only = true
 	player.weapon.fired.connect(func(_s: Dictionary) -> void: shots += 1)
 	await _test_guns()
+	await _test_new_guns()
 	await _test_shield()
 	await _test_grenade()
 	_test_binds()
@@ -62,6 +64,67 @@ func _test_guns() -> void:
 	await pick(1)
 	check("ホシノの拳銃は胸に3発", gun.data.model == Models.HOSHINO and gun.data.chest_damage * 3.0 >= 100.0
 			and gun.data.chest_damage * 2.0 < 100.0)
+
+
+func _test_new_guns() -> void:
+	const Rules := preload("res://scripts/match/rules.gd")
+	await equip(3, 3)
+	var gun: Node = player.weapon
+	check("ショットガンは4発", gun.data.model == Models.TSURUGI and gun.ammo == 4 and gun.data.pattern().size() == 12)
+	check("散り方は毎回同じ", gun.data.pattern() == gun.data.pattern())
+	var who := Target.new()
+	who.body = Dummy.Body.ARONA
+	add_child(who)
+	for each: Array in [[4.0, true], [9.0, true], [16.0, false]]:
+		var kills := 0
+		for i in 5:
+			var from := Vector3(0, 21.65, 7.0)  # 壁に邪魔されない空中
+			who.global_position = from + Vector3(0, -1.65, -each[0])
+			who.rotation.y = PI
+			who.visible = true
+			who.health = Rules.max_health()
+			who.apply_pose()
+			player.global_position = Vector3(0, 20.01, 7.0)
+			gun.reset()
+			player.ads = 1.0
+			var to: Vector3 = who.parts.chest.global_position - player.eye_position() + Vector3((i - 2) * 0.05, 0, 0)
+			player.yaw = atan2(-to.x, -to.z)
+			player.pitch = asin(to.normalized().y)
+			var wall := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(player.eye_position(), player.eye_position() + to, 1))
+			if not wall.is_empty():
+				check("試験の射線が空いている %.0fm" % each[0], false)
+			gun._fire(player)
+			kills += int(not who.visible)
+			check("1発で弾は1つ減る", gun.ammo == 3) if i == 0 else null
+		check("ショットガン %.0fm: %s" % [each[0], "胴に1発で倒す" if each[1] else "1発では倒せない"], kills == (5 if each[1] else 0), "%d/5" % kills)
+	# 体力300: 頭は1発にならず、胸の2倍
+	for id in Loadout.PRIMARY.size() + Loadout.SIDEARM.size():
+		var data: Resource = (Loadout.PRIMARY + Loadout.SIDEARM)[id]
+		if data.shield:
+			continue
+		Rules.tough = true
+		near("体力300 %s: 頭は胸の2倍" % data.display_name, data.final_damage("head", 5.0, 1.0), data.final_damage("chest", 5.0, 1.0) * 2.0, 0.001)
+		Rules.tough = false
+		check("通常 %s: 頭は%s" % [data.display_name, "1発" if data.head_kills else "1粒2倍"],
+				data.final_damage("head", 30.0, 0.5) == 100.0 if data.head_kills else data.final_damage("head", 5.0, 1.0) == data.chest_damage * 2.0)
+	Rules.tough = true
+	await reset(Vector3(0, 0, 6.5))
+	check("体力300で始まる", player.health == 300.0)
+	player.hurt(200.0, false, Vector3.ZERO)
+	check("200受けても倒れない", player.health == 100.0 and not player.dead)
+	Rules.tough = false
+	who.free()
+	await equip(0, 3)
+	await pick(1)
+	check("リオの拳銃は胸に2発、7発入り", gun.data.model == Models.RIO and gun.ammo == 7
+			and gun.data.chest_damage * 2.0 >= 100.0 and gun.data.chest_damage < 100.0)
+	shots = 0
+	await seconds(0.5)
+	for i in 240:
+		player.cmd.fire_pressed = i % 4 == 0
+		await ticks(1)
+	player.cmd.fire_pressed = false
+	check("リオの拳銃は連打しても遅い", shots in [4, 5], "2秒に%d発" % shots)
 
 
 ## 盾を持つ人を、正面・横・後ろから部位ごとに撃つ

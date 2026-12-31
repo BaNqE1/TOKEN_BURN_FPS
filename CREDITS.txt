@@ -1,4 +1,4 @@
-このゲームは、次の6つの3Dモデルを改変して使っています。
+このゲームは、次の8つの3Dモデルを改変して使っています。
 This game uses modified versions of the following 3D models.
 
 "[Blue Archive Weapon] - Shokuhou Misaki" (https://skfb.ly/oMONx) by yochan.176 is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
@@ -18,3 +18,9 @@ This game uses modified versions of the following 3D models.
 
 "[Blue Archive Weapon] - Takanashi Hoshino" (https://skfb.ly/pwTDA) by A-Time is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
   改変: 盾と拳銃を分離、盾の下の1枚を除去、弾倉の胴を追加、大きさと材質を変更
+
+"[Blue Archive Weapon] - Tsukatsuki Rio" (https://skfb.ly/pB8UG) by yochan.176 is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  改変: スライドと弾倉を分離、照門を除去、照星の光る点と弾倉の胴を追加、大きさと材質を変更
+
+"[Blue Archive Weapon] - Kenzaki Tsurugi" (https://skfb.ly/ozABo) by yochan.176 is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  改変: 照星と弾を追加、大きさと材質を変更
