@@ -6,6 +6,7 @@ const Player := preload("res://scripts/player/player.gd")
 const STATE_NAMES := ["地上", "空中", "スライディング", "乗り越え"]
 const Loadout := preload("res://scripts/weapons/loadout.gd")
 const Rules := preload("res://scripts/match/rules.gd")
+const Characters := preload("res://scripts/player/characters.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const Look := preload("res://scripts/ui/look.gd")
 const MapPicker := preload("res://scripts/ui/map_picker.gd")
@@ -55,6 +56,7 @@ var _picker := MapPicker.new()
 var _map_note := Look.label("", 15, Look.SOFT)
 var _rule_choice := OptionButton.new()
 var _health := SpinBox.new()
+var _character_choice := OptionButton.new()
 var _handicap_choice := OptionButton.new()
 var _back: Button
 var _resume: Button
@@ -165,6 +167,10 @@ func _build_menu() -> void:
 	for each in Rules.NAMES:
 		_rule_choice.add_item(each)
 	_rule_choice.item_selected.connect(func(index: int) -> void: get_parent().choose_rule(index == 1))
+	for each: String in Characters.LIST:
+		_character_choice.add_item(Characters.LIST[each].name)
+	_character_choice.item_selected.connect(func(index: int) -> void: get_parent().choose_character(Characters.LIST.keys()[index]))
+	box.add_child(Look.choice("キャラ(全員)", _character_choice, 110))
 	_map_row = Look.choice("マップ", _map_choice, 110)
 	box.add_child(_map_row)
 	_pool_row = Look.choice("マップ", _pool_button, 110)
@@ -455,6 +461,8 @@ func _update_menu(main: Node, game: Node) -> void:
 	var free: bool = main.can_choose_map()
 	_rule_choice.disabled = not free
 	_handicap_choice.disabled = not free
+	_character_choice.disabled = not free
+	_character_choice.selected = Characters.LIST.keys().find(Settings.character if free else Characters.current)
 	_handicap_choice.selected = Settings.handicap if free else Rules.handicap
 	Look.show_rule(_rule_choice, _health, Settings.tough if free else Rules.tough, Settings.health if free else Rules.health)
 	_map_row.visible = not main.online()

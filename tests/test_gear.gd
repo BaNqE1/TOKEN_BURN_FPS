@@ -80,7 +80,7 @@ func _test_new_guns() -> void:
 	check("ショットガンは4発", gun.data.model == Models.TSURUGI and gun.ammo == 4 and gun.data.pattern().size() == 12)
 	check("散り方は毎回同じ", gun.data.pattern() == gun.data.pattern())
 	var who := Target.new()
-	who.body = Dummy.Body.ARONA
+	who.body = Dummy.Body.PERSON
 	add_child(who)
 	for each: Array in [[4.0, true], [9.0, true], [16.0, false]]:
 		var kills := 0
@@ -191,7 +191,7 @@ func _test_kill_info() -> void:
 		await seconds(0.7)
 		var who := Target.new()
 		add_child(who)
-		who.global_position = player.global_position + Vector3(0, 0, -1.6)
+		who.global_position = player.global_position + Vector3(0, 0, -0.9)  # のぞかない弾は散るので、外れない近さ
 		player.pitch = -0.35
 		await ticks(2)
 		got.clear()
@@ -345,7 +345,7 @@ func _test_melee() -> void:
 	var hits: Array = []
 	player.struck.connect(func(s: Dictionary) -> void: hits.append(s))
 	var who := Target.new()
-	who.body = Dummy.Body.ARONA
+	who.body = Dummy.Body.PERSON
 	add_child(who)
 	var lane := Vector3(-8, 0, 6.5)
 	for row: Array in [["正面1.5m", Vector3(0, 0, -1.5), true], ["正面1.9m", Vector3(0, 0, -1.9), true], ["3m", Vector3(0, 0, -3.0), false],
@@ -434,7 +434,7 @@ func _test_melee() -> void:
 	await swing()
 	hits.clear()
 	who = Target.new()
-	who.body = Dummy.Body.ARONA
+	who.body = Dummy.Body.PERSON
 	add_child(who)
 	who.global_position = player.global_position + Vector3(0, 0, -1.5)
 	player.knock_shield()
@@ -471,7 +471,7 @@ func _test_melee() -> void:
 	await equip(0, 0)
 	await reset(lane)
 	who = Target.new()
-	who.body = Dummy.Body.ARONA
+	who.body = Dummy.Body.PERSON
 	add_child(who)
 	for low: float in [0.0, 0.5]:
 		who.guard = low
@@ -495,7 +495,7 @@ func _test_melee() -> void:
 ## 盾を持つ人を、正面・横・後ろから部位ごとに撃つ
 func _test_shield() -> void:
 	var who := Target.new()
-	who.body = Dummy.Body.ARONA
+	who.body = Dummy.Body.PERSON
 	who.position = Vector3(-4, 0, 6.5)
 	who.guard = 1.0
 	add_child(who)  # 前は -Z

@@ -13,7 +13,7 @@ signal event_received(title: String, data: Array, who: int)
 signal shot_received(who: int, ends: PackedVector3Array, kind: int)
 
 const APP_ID := 480          # Valve のテスト用ID
-const PROTOCOL := 23         # 通信の形を変えたら増やす。違う版同士はつながない
+const PROTOCOL := 24         # 通信の形を変えたら増やす。違う版同士はつながない
 const PORT := 24567
 const MAX_PLAYERS := 8
 const TEAM_SIZE := 5         # 片方のチームの上限。5対3なども可

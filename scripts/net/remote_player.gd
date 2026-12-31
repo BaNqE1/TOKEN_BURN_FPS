@@ -38,7 +38,7 @@ var _settling := 0.0         # 残り秒数。つないだ直後は、最初の1
 
 
 func _ready() -> void:
-	body = Body.ARONA
+	body = Body.PERSON
 	super()
 	visible = false
 	add_to_group("targets")
@@ -185,4 +185,4 @@ func _show(state: Snapshot) -> void:
 	swing = state.swing if not dead else -1.0
 	apply_pose()
 	if dead:
-		_arona.halo.visible = false
+		_figure.show_halo(false)

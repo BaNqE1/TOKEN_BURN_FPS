@@ -90,9 +90,9 @@ func _start_round(freeze: float) -> void:
 	if round_id > 0 and which != _main.map_name:
 		freeze = config.map_freeze_time
 	var data := [round_id + 1, freeze, score[0], score[1], which, Settings.rule(),
-			Settings.handicap, Net.active_members(0).size(), Net.active_members(1).size()]
+			Settings.handicap, Net.active_members(0).size(), Net.active_members(1).size(), Settings.character]
 	Net.send_event("start", data)
-	_apply_start(data[0], freeze, which, Settings.rule(), Settings.handicap, data[7], data[8])
+	_apply_start(data[0], freeze, which, Settings.rule(), Settings.handicap, data[7], data[8], data[9])
 
 
 func _end_round(winner: int, reason: String) -> void:
@@ -158,8 +158,9 @@ func _set_phase(next: Phase) -> void:
 	phase_changed.emit(phase)
 
 
-func _apply_start(id: int, freeze: float, which: String, rule: int, handicap := 0, count_a := 1, count_b := 1) -> void:
+func _apply_start(id: int, freeze: float, which: String, rule: int, handicap := 0, count_a := 1, count_b := 1, character := "arona") -> void:
 	round_id = id
+	_main.dress(character)
 	Rules.use(rule)
 	Rules.handicap = handicap
 	Rules.balance(handicap, count_a, count_b)  # 体力を入れ直す前に決める
@@ -238,9 +239,9 @@ func _on_event(title: String, d: Array, who: int) -> void:
 				_main.remotes[victim].hurt(damage, d[4])
 				if _main.remotes[victim].dead:
 					felled.emit(who, victim, d[2], d[5])
-		"start":  # [ラウンド, 動けるまでの秒, 得点, 得点, マップ, 頭が2倍なら体力(一撃なら0), ハンデ, 人数, 人数]
-			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT]) or not is_finite(d[1]) \
-					or not d[4] in Maps.playable() or not Rules.valid(d[5]) or d[6] < 0 or d[6] >= Rules.HANDICAPS.size():
+		"start":  # [ラウンド, 動けるまでの秒, 得点, 得点, マップ, 頭が2倍なら体力(一撃なら0), ハンデ, 人数, 人数, キャラ]
+			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_STRING]) or not is_finite(d[1]) \
+					or not d[4] in Maps.playable() or not Rules.valid(d[5]) or d[6] < 0 or d[6] >= Rules.HANDICAPS.size() or not _main.Characters.valid(d[9]):
 				return
 			if _main.lobby.away or Net.roster[Net.my_id()].away:  # 待機画面にいる
 				return
@@ -248,7 +249,7 @@ func _on_event(title: String, d: Array, who: int) -> void:
 				_main.enter_match()
 			score = [d[2], d[3]]
 			# 届くまでにかかった時間を引き、両者が同時に動き出すようにする
-			_apply_start(d[0], maxf(0.0, d[1] - Net.one_way()), d[4], d[5], d[6], d[7], d[8])
+			_apply_start(d[0], maxf(0.0, d[1] - Net.one_way()), d[4], d[5], d[6], d[7], d[8], d[9])
 		"end":  # [ラウンド, 勝者, 理由, 得点, 得点]
 			if Net.is_host or not _fits(d, [TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT]) or d[0] != round_id:
 				return

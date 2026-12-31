@@ -1,6 +1,7 @@
 extends Node
 ## 個人設定(感度・視野角・装備)とキー割り当て。user://settings.cfg に保存する。
 
+const Characters := preload("res://scripts/player/characters.gd")
 const PATH := "user://settings.cfg"
 const DEG_PER_COUNT := 0.022  # CSと同じ換算。CSの感度をそのまま使える
 const SLOTS := 2              # 1つの操作に割り当てられる数
@@ -44,6 +45,7 @@ var map := "arena"   # 部屋を作ったときのマップ
 var shuffle := false  # true なら、部屋を作ったときに pool の中からラウンドごとにマップを変える
 var pool: Array = []  # ランダムで回すマップ。空なら全部
 var handicap := 0      # 部屋を作ったときの、人数が少ない側へのハンデ。rules.gd の HANDICAPS の番号
+var character := "arona"  # 部屋を作ったときに、全員が使うキャラ。characters.gd の名前
 var tough := false    # true なら、部屋を作ったときに頭が2倍のルールにする
 var health := 200     # そのときの体力
 var details := false  # true なら、速さや姿勢も画面に出す
@@ -67,6 +69,9 @@ func _enter_tree() -> void:
 		primary = clampi(file.get_value("play", "primary", primary), 0, 6)
 		sidearm = clampi(file.get_value("play", "sidearm", sidearm), 0, 5)
 		map = str(file.get_value("play", "map", map))
+		character = str(file.get_value("play", "character", character))
+		if not Characters.valid(character):
+			character = "arona"
 		shuffle = file.get_value("play", "shuffle", shuffle) == true
 		pool = file.get_value("play", "pool", pool) if file.get_value("play", "pool", pool) is Array else []
 		if file.has_section_key("play", "head2_health"):
@@ -127,6 +132,7 @@ func save() -> void:
 	file.set_value("play", "sidearm", sidearm)
 	file.set_value("play", "map", map)
 	file.set_value("play", "shuffle", shuffle)
+	file.set_value("play", "character", character)
 	file.set_value("play", "pool", pool)
 	file.set_value("play", "tough", tough)
 	file.set_value("play", "head2_health", health)

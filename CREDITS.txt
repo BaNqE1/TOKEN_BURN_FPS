@@ -1,4 +1,4 @@
-このゲームは、次の17の3Dモデルを改変して使っています。
+このゲームは、次の20の3Dモデルを改変して使っています。
 This game uses modified versions of the following 3D models.
 
 "[Blue Archive Weapon] - Shokuhou Misaki" (https://skfb.ly/oMONx) by yochan.176 is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
@@ -53,3 +53,12 @@ This game uses modified versions of the following 3D models.
 "Toramaru (Rigged) | Blue Archive" (https://skfb.ly/pI7xJ) by VuckyZ is licensed under CC Attribution-NonCommercial-ShareAlike (http://creativecommons.org/licenses/by-nc-sa/4.0/).
   改変: 骨を除去、当たり判定を追加、大きさと材質を変更
   改変した models/tank.scn も同じライセンス(CC BY-NC-SA 4.0)で公開しています。
+
+"[Blue Archive]Kasumizawa Miyu" (https://skfb.ly/oyBXP) by MOMO_RUI is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  改変: 銃、水筒、ゴミ箱、輪郭線を除去、骨をまとめて姿勢を付ける、指を曲げる、ショートパンツの色を付ける、画像を縮小、大きさを変更、敵として出るときは赤く表示する
+
+"Rikuhachima Aru" (https://skfb.ly/pr8JI) by Voon Hong Liang is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  改変: 肩のコートと表情の部品を除去、骨をまとめて姿勢を付ける、指を曲げる、スカートの中の色を変更、画像を縮小、大きさを変更、敵は赤く、味方は青く表示する
+
+"Joumae Saori" (https://skfb.ly/pqWFE) by Voon Hong Liang is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  改変: 表情の部品を除去、骨をまとめて姿勢を付ける、指を曲げる、コートの裾の広がりを変更、一部の部品に色を付ける、大きさを変更、敵として出るときは赤く表示する

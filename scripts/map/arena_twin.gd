@@ -37,7 +37,7 @@ func _ready() -> void:
 
 
 func add_practice_targets() -> void:
-	target_body = Target.Body.ARONA
+	target_body = Target.Body.PERSON
 	_dummy_at(Vector3(2.0, 0, -4.8), 1.65, 0.0, PI / 2)
 	_dummy_at(Vector3(2.0, 0, 4.4), 1.65, 0.0, PI / 2)
 	_dummy_at(Vector3(7.6, 0, 1.6), 1.65, 0.0, PI / 2)

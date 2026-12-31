@@ -77,7 +77,7 @@ func _side(x: float, doors: Array) -> void:
 
 
 func add_practice_targets() -> void:
-	target_body = Target.Body.ARONA
+	target_body = Target.Body.PERSON
 	_dummy_at(Vector3(7.6, DECK, -5.4), 1.65, 0.0, PI / 2)
 	_dummy_at(Vector3(7.6, DECK, 4.6), 1.65, 0.0, PI / 2)
 	_dummy_at(Vector3(3.6, DECK, 2.0), 1.65, 0.0, PI / 2)

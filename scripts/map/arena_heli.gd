@@ -72,7 +72,7 @@ func _office() -> void:
 
 
 func add_practice_targets() -> void:
-	target_body = Target.Body.ARONA
+	target_body = Target.Body.PERSON
 	_dummy_at(Vector3(15.8, UP, -5.0), 1.65, 0.0, PI / 2)
 	_dummy_at(Vector3(1.6, PAD, 0.8), 1.65, 0.0, PI / 2)
 	_dummy_at(Vector3(10.4, 0, -8.0), 1.65, 0.0, PI / 2)

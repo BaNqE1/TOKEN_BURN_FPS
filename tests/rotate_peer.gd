@@ -24,6 +24,7 @@ func _ready() -> void:
 	Settings.tough = false
 	Settings.health = 350 if host else 300
 	Settings.handicap = 0
+	Settings.character = "miyu" if host else "arona"
 	var c: Resource = load("res://data/match.tres")
 	c.round_time = 0.5
 	c.first_freeze_time = 0.6
@@ -51,6 +52,7 @@ func _ready() -> void:
 func _lobby() -> void:
 	await get_tree().create_timer(0.6).timeout
 	line(["lobby", main.map_name, main.pool.size(), main.lobby._map.text])
+	line(["lobby_dress", main.Characters.current, main.lobby._character.disabled, main.lobby.stage._people[1]._figure.title])
 	main._say_ready()
 
 
@@ -65,7 +67,8 @@ func _on_phase(phase: int) -> void:
 	if phase == game.Phase.FREEZE and id > 0:
 		var at: Vector3 = main.player.global_position
 		line(["start", id, main.map_name, snappedf(at.x, 0.1), snappedf(at.z, 0.1), game.headline().contains(main.Maps.LIST[main.map_name][0]),
-				main.player.health, main.remote.health, main.player._effects._marks.size()])
+				main.player.health, main.remote.health, main.player._effects._marks.size(),
+				main.Characters.current, main.remote._figure.title, main.player._dummy._figure.title, main.remote._radius.head])
 	elif phase == game.Phase.LIVE:
 		line(["live", id, "%.4f" % Time.get_unix_time_from_system()])
 		main.player._effects.show_shot({"marks": [[Vector3(0, 1, 0), Vector3.UP]], "end": Vector3.ZERO, "dir": Vector3.DOWN}, Vector3.UP)
@@ -75,6 +78,7 @@ func _on_phase(phase: int) -> void:
 				Net.leave()
 			await get_tree().create_timer(0.8).timeout
 			line(["back", main.map_name, main.lobby.visible])
+			line(["dress", main.Characters.current])
 			get_tree().quit()
 		load("res://data/match.tres").round_time = 1.6 if id == 14 else 0.5  # 撃ち合う15だけ長くする
 		if id == 15:
@@ -84,10 +88,12 @@ func _on_phase(phase: int) -> void:
 		if host and id == 14:
 			main.choose_map("arena")
 			main.choose_rule(true)
+			main.choose_character("saori")
 		elif host and id == 16:
 			main.choose_pool(["town", "heli", "nowhere"])
 			main.choose_rule(false)
 		elif not host and id == 3:
+			main.choose_character("aru")
 			main.choose_map("small")  # 参加側は変えられない
 		line(["mid", id, main.map_name])
 

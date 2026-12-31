@@ -8,6 +8,7 @@ const Match := preload("res://scripts/match/match.gd")
 const Lobby := preload("res://scripts/ui/lobby.gd")
 const SEND_EVERY := 2  # 物理120Hzの2回に1回 = 60Hz
 const Rules := preload("res://scripts/match/rules.gd")
+const Characters := preload("res://scripts/player/characters.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const Grenades := preload("res://scripts/weapons/grenades.gd")
 
@@ -60,9 +61,11 @@ func _ready() -> void:
 	Net.event_received.connect(_on_event)
 	Rules.handicap = Settings.handicap
 	Rules.use(Settings.rule())
+	dress(Settings.character)
 	apply_loadout()
 	show_map(_my_map())
 	add_child(lobby)
+	lobby.character_chosen.connect(choose_character)
 	lobby.loadout_changed.connect(apply_loadout)
 	lobby.pool_chosen.connect(choose_pool)
 	lobby.rule_chosen.connect(choose_rule)
@@ -170,6 +173,27 @@ func choose_handicap(kind: int) -> void:
 		_tell_map()
 
 
+## キャラを選ぶ。選べる人と、変わる時はマップと同じ。当たり判定も変わるので、必ず全員が同じになる
+func choose_character(title: String) -> void:
+	if not Characters.valid(title) or (online() and not Net.is_host):
+		return
+	Settings.character = title
+	Settings.save()
+	if _between_matches():
+		dress(title)
+		_tell_map()
+
+
+## 自分、ほかの人、的、待機画面の全員を、このキャラにする
+func dress(title: String) -> void:
+	if title == Characters.current:
+		return
+	Characters.current = title
+	for person: Node in get_tree().get_nodes_in_group("people"):
+		person.rebuild()
+	lobby.stage.show_character()
+
+
 func can_choose_map() -> bool:
 	return not online() or Net.is_host
 
@@ -181,7 +205,7 @@ func _between_matches() -> bool:
 func _tell_map() -> void:
 	pool = my_pool()
 	if online():
-		Net.send_event("map", [map_name, pool, Settings.rule(), Settings.handicap])
+		Net.send_event("map", [map_name, pool, Settings.rule(), Settings.handicap, Settings.character])
 
 
 ## 次のラウンドのマップ。ホストだけが決める。2枚以上選んであれば、全部を1回ずつ使い切るまで同じものは出ない
@@ -280,6 +304,7 @@ func _stop_match() -> void:
 	if Net.is_host and online():
 		Rules.handicap = Settings.handicap
 		Rules.use(Settings.rule())  # 試合中に選び直した分を、待機画面にも反映する
+		dress(Settings.character)
 		if not Settings.shuffle and map_name != _my_map():
 			show_map(_my_map())
 		_tell_map()
@@ -311,11 +336,12 @@ func _change_team(id: int) -> void:
 
 
 func _on_event(title: String, d: Array, who: int) -> void:
-	if title == "map" and online() and not Net.is_host and d.size() == 4 and d[0] is String and d[0] in Maps.playable() \
-			and not Maps.clean(d[1]).is_empty() and d[2] is int and Rules.valid(d[2]) and d[3] is int and _between_matches():
+	if title == "map" and online() and not Net.is_host and d.size() == 5 and d[0] is String and d[0] in Maps.playable() \
+			and not Maps.clean(d[1]).is_empty() and d[2] is int and Rules.valid(d[2]) and d[3] is int and Characters.valid(d[4]) and _between_matches():
 		pool = Maps.clean(d[1])
 		Rules.use(d[2])
 		Rules.handicap = clampi(d[3], 0, Rules.HANDICAPS.size() - 1)
+		dress(d[4])
 		if d[0] != map_name:  # 作り直すと一瞬止まるので、同じなら何もしない
 			show_map(d[0])
 		lobby.refresh()
@@ -444,6 +470,7 @@ func _on_joined() -> void:
 	if Net.is_host:
 		Rules.handicap = Settings.handicap
 		Rules.use(Settings.rule())
+		dress(Settings.character)
 		_bag.clear()
 		_tell_map()
 	if not play_matches:
@@ -458,7 +485,7 @@ func _on_joined() -> void:
 func _on_someone(id: int) -> void:
 	Sfx.own("zone_open", -4.0)
 	if Net.is_host and remotes.size() > 1:  # 最初の1人には _on_joined で伝えてある
-		Net.send_event_to(id, "map", [map_name, my_pool(), Settings.rule(), Settings.handicap])
+		Net.send_event_to(id, "map", [map_name, my_pool(), Settings.rule(), Settings.handicap, Settings.character])
 		if game.running():
 			Net.send_event_to(id, "wait", [])
 
@@ -470,6 +497,7 @@ func _on_left() -> void:
 	player.can_third_person = true
 	Rules.handicap = Settings.handicap
 	Rules.use(Settings.rule())
+	dress(Settings.character)
 	show_map(_my_map())
 	open_lobby()
 

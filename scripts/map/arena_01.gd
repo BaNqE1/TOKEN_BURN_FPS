@@ -65,7 +65,7 @@ func _half() -> void:
 
 
 func add_practice_targets() -> void:
-	target_body = Target.Body.ARONA  # 対戦相手と同じ体で練習する
+	target_body = Target.Body.PERSON  # 対戦相手と同じ体で練習する
 	_dummy_at(Vector3(4.0, 0, 1.0), 1.65, 0.0, PI / 2)
 	_dummy_at(Vector3(5.2, 0, -4.8), 1.65, 0.0, PI / 2)
 	_dummy_at(Vector3(5.6, 0, 6.6), 1.05, 0.0, PI / 2)

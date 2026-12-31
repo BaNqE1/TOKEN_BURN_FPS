@@ -129,7 +129,7 @@ func _ready() -> void:
 	_probe.height = CROUCH_HEIGHT - 0.04
 
 	_dummy.top_level = true
-	_dummy.body = Dummy.Body.ARONA
+	_dummy.body = Dummy.Body.PERSON
 	add_child(_dummy)
 	_camera.top_level = true
 	_camera.near = 0.03

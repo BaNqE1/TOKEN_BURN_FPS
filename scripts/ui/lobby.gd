@@ -1,6 +1,6 @@
 extends CanvasLayer
-## 待機画面。部屋を作る・参加する・準備を合わせる。右側にアロナを飾る。
-## 左のアロナが自分、右のアロナが敵チーム。敵チームに誰か入るまで、右は影になっている。
+## 待機画面。部屋を作る・参加する・準備を合わせる。右側にキャラを飾る。
+## 左のキャラが自分、右のキャラが敵チーム。敵チームに誰か入るまで、右は影になっている。
 
 signal practice_pressed
 signal settings_pressed
@@ -9,6 +9,7 @@ signal rejoin_pressed
 signal team_pressed
 signal loadout_changed
 signal pool_chosen(pool: Array)
+signal character_chosen(title: String)
 signal rule_chosen(tough: bool)
 signal health_chosen(value: int)
 signal handicap_chosen(kind: int)
@@ -16,6 +17,7 @@ signal handicap_chosen(kind: int)
 const Stage := preload("res://scripts/ui/lobby_stage.gd")
 const Loadout := preload("res://scripts/weapons/loadout.gd")
 const Rules := preload("res://scripts/match/rules.gd")
+const Characters := preload("res://scripts/player/characters.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const MatchConfig := preload("res://scripts/match/match_config.gd")
 const Look := preload("res://scripts/ui/look.gd")
@@ -47,6 +49,7 @@ var _gear: Array[OptionButton] = []
 var _map: Button           # 押すとマップを選ぶ画面が開く
 var picker := MapPicker.new()
 var _map_note := Label.new()
+var _character := OptionButton.new()
 var _rule := OptionButton.new()
 var _health := SpinBox.new()
 var _handicap := OptionButton.new()
@@ -63,6 +66,7 @@ func _ready() -> void:
 	stage.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(stage)
 	_build_panel()
+	_build_character()
 	for label in _names:
 		label.add_theme_font_size_override("font_size", 26)
 		label.add_theme_color_override("font_color", Color.WHITE)
@@ -77,6 +81,23 @@ func _ready() -> void:
 		refresh())
 	Net.status_changed.connect(func(_text: String) -> void: refresh())
 	refresh()
+
+
+## キャラの選択。飾ってあるキャラの右上に置く
+func _build_character() -> void:
+	var panel := PanelContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.offset_right = -30
+	panel.offset_top = 30
+	panel.custom_minimum_size.x = 380
+	_root.add_child(panel)
+	for each: String in Characters.LIST:
+		_character.add_item(Characters.LIST[each].name)
+	_character.item_selected.connect(func(index: int) -> void:
+		character_chosen.emit(Characters.LIST.keys()[index])
+		refresh())
+	panel.add_child(Look.choice("キャラ(全員共通)", _character, 150))
 
 
 func _build_panel() -> void:
@@ -258,6 +279,8 @@ func refresh() -> void:
 	_map.text = MapPicker.summary(pool)
 	_map.disabled = paired and not Net.is_host
 	_rule.disabled = _map.disabled
+	_character.disabled = _map.disabled
+	_character.selected = Characters.LIST.keys().find(Characters.current)
 	_handicap.disabled = _map.disabled
 	_handicap.selected = Rules.handicap if _map.disabled else Settings.handicap
 	_handicap_row.visible = paired
@@ -265,7 +288,7 @@ func refresh() -> void:
 	Look.show_rule(_rule, _health, Rules.tough if _rule.disabled else Settings.tough, Rules.health if _rule.disabled else Settings.health)
 	if _map.disabled:
 		picker.hide()
-	_map_note.text = (Maps.LIST[pool[0]][2] if pool.size() == 1 else "、".join(pool.map(func(k: String) -> String: return Maps.LIST[k][0])) if pool.size() <= 3 else "ラウンドごとに変わります。同じマップは続きません") + ("\nマップとルールは部屋を作った人が選びます" if _map.disabled else "")
+	_map_note.text = (Maps.LIST[pool[0]][2] if pool.size() == 1 else "、".join(pool.map(func(k: String) -> String: return Maps.LIST[k][0])) if pool.size() <= 3 else "ラウンドごとに変わります。同じマップは続きません") + ("\nキャラ、マップ、ルールは部屋を作った人が選び、全員共通です" if _map.disabled else "")
 	stage.show_loadout(Loadout.PRIMARY[Settings.primary], Loadout.SIDEARM[sidearm])
 	var enemies: Array = Net.members(1 - me.team) if paired else []
 	_ready_button.disabled = waiting_next

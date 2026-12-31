@@ -13,7 +13,7 @@ one() {
   wait $pid 2>/dev/null
   echo "== $1 (${SECONDS}秒)  OK $(grep -c '^OK' "$out")"; grep -vE "^OK|^Godot|^$" "$out"; rm "$out"
 }
-for t in test_movement test_weapon test_arena test_arena_02 test_sidearm test_audio test_arona test_maps test_gear; do one $t & done; wait
+for t in test_movement test_weapon test_arena test_arena_02 test_sidearm test_audio test_person test_maps test_gear; do one $t & done; wait
 echo "== 通信"  # 時間を測るので、他のテストと重ねない
 PYTHONIOENCODING=utf-8 python tests/net_check.py
 # 残りの5つは互いに影響しないので、同時に動かす

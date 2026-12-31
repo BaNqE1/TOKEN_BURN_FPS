@@ -24,7 +24,7 @@ func _ready() -> void:
 	_shadow.albedo_color = Color(0.3, 0.5, 0.72)
 	for i in 2:
 		var each := Dummy.new()
-		each.body = Dummy.Body.ARONA
+		each.body = Dummy.Body.PERSON
 		each.position = SPOTS[i]
 		each.rotation.y = PI + (0.35 if i == 0 else -0.3)
 		_view.add_child(each)
@@ -94,7 +94,7 @@ func _put(mesh: PrimitiveMesh, at: Vector3, color: Color) -> MeshInstance3D:
 	return node
 
 
-## 左のアロナに、選んだ装備を持たせる。盾なら拳銃も構える
+## 左のキャラに、選んだ装備を持たせる。盾なら拳銃も構える
 func show_loadout(primary: Resource, sidearm: Resource) -> void:
 	if _people.is_empty():
 		return
@@ -102,7 +102,7 @@ func show_loadout(primary: Resource, sidearm: Resource) -> void:
 	_people[0].guard = 0.0 if primary.shield else -1.0
 
 
-## 相手がいない間は、右のアロナを影にする
+## 相手がいない間は、右のキャラを影にする
 func show_opponent(here: bool) -> void:
 	if _people.is_empty():
 		return
@@ -110,8 +110,15 @@ func show_opponent(here: bool) -> void:
 	var person := _people[1]
 	person.paint(here)  # 敵は赤
 	for mesh: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
-		if not mesh.name in Dummy.Arona.RADIUS:
+		if not person.parts.has(str(mesh.name)):
 			mesh.material_override = null if here else _shadow
+
+
+## 選ばれているキャラに着替える
+func show_character() -> void:
+	for person in _people:
+		person.rebuild()
+	show_opponent(_paired)
 
 
 ## 名前を出す場所(足元。画面の座標)

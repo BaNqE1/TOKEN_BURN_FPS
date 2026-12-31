@@ -69,7 +69,7 @@ func _house() -> void:
 
 
 func add_practice_targets() -> void:
-	target_body = Target.Body.ARONA
+	target_body = Target.Body.PERSON
 	_dummy_at(Vector3(7.3, UP, -3.6), 1.65, 0.0, PI / 2)
 	_dummy_at(Vector3(7.3, UP, 3.8), 1.65, 0.0, PI / 2)
 	_dummy_at(Vector3(7.3, 0, -2.8), 1.65, 0.0, PI / 2)

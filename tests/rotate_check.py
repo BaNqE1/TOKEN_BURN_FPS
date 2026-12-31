@@ -47,6 +47,10 @@ check("抜けると、それぞれ自分の選んだマップに戻る", get(0, 
       f"{get(0, 'back')} {get(1, 'back')}")
 want = ["350.0" if i in (14, 15) else "100.0" for i in range(18)]
 check("体力350は、選んだ次のラウンドから両方に効き、戻せる", all([r[5 + k] for r in s] == want for s in (h, j) for k in (0, 1)), " ".join(r[5] for r in j))
+dress = [["miyu"] * 3 + ["0.125"] if i < 14 else ["saori"] * 3 + ["0.12"] for i in range(18)]
+check("待機画面から、部屋を作った人のキャラにそろう", get(1, "lobby_dress") == [["miyu", "true", "miyu"]], str(get(1, "lobby_dress")))
+check("キャラと当たり判定が毎ラウンド全員同じで、選んだ次のラウンドから替わる", [r[8:] for r in h] == [r[8:] for r in j] == dress, f"{[r[8:] for r in h]} {[r[8:] for r in j]}")
+check("抜けると、それぞれ自分の選んだキャラに戻る", get(0, "dress") == [["saori"]] and get(1, "dress") == [["arona"]], f"{get(0, 'dress')} {get(1, 'dress')}")
 check("ショットガンの粒が全部相手に届く", get(1, "shot") == [["12", "7"]], str(get(1, "shot")))
 a, b = get(0, "hurt"), get(1, "hurt")
 check("9mで1発100以上、体力350なら倒れず、両方で同じ残り", a == b and len(a) == 1 and a[0][1] == "false" and 0 < float(a[0][0]) <= 250, f"{a} {b}")

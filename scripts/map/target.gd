@@ -1,7 +1,7 @@
 extends "res://scripts/player/dummy.gd"
 ## 射撃場の的。倒すと1.5秒で復活し、2秒当てなければ体力が戻る。
 
-const PART_NAMES := {"head": "頭", "chest": "胸", "belly": "腹", "skirt": "腰",
+const PART_NAMES := {"head": "頭", "neck": "首", "chest": "胸", "belly": "腹", "skirt": "腰",
 	"shield": "盾", "grenade": "グレネード", "melee": "ロールケーキ", "shield_break": "盾"}
 
 const Rules := preload("res://scripts/match/rules.gd")

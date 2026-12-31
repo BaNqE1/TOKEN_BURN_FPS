@@ -72,7 +72,7 @@ func _warehouse() -> void:
 
 
 func add_practice_targets() -> void:
-	target_body = Target.Body.ARONA
+	target_body = Target.Body.PERSON
 	_dummy_at(Vector3(9.9, ROOF, -5.5), 1.65, 0.0, PI / 2)
 	_dummy_at(Vector3(8.0, 0, 1.6), 1.65, 0.0, PI / 2)
 	_dummy_at(Vector3(1.4, 0, -2.0), 1.65, 0.0, PI / 2)

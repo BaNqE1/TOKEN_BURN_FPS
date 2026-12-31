@@ -3,7 +3,8 @@ extends Node3D
 ## 当たり判定も同じ形・同じ位置から直接計算するので、見た目とずれない。
 
 const BodyPose := preload("res://scripts/player/body_pose.gd")
-const Arona := preload("res://scripts/player/arona.gd")
+const Figure := preload("res://scripts/player/figure.gd")
+const Characters := preload("res://scripts/player/characters.gd")
 const Melee := preload("res://scripts/weapons/melee.gd")
 const GunModels := preload("res://scripts/weapons/gun_models.gd")
 
@@ -18,7 +19,7 @@ const PARTS := {
 	"shin_l": [0.06, BodyPose.SHIN], "shin_r": [0.06, BodyPose.SHIN],
 }
 
-enum Body { DUMMY, ARONA }
+enum Body { DUMMY, PERSON }
 
 @export var body := Body.DUMMY
 @export var color := Color(1.0, 0.45, 0.1)
@@ -33,20 +34,43 @@ var _cake: Node3D
 var _shield: Node3D
 var _segments := {}
 var _radius := {}     # 部位名 -> 半径
-var _arona: Arona     # body が ARONA のときだけ
+var _figure: Figure    # body が PERSON のときだけ
+var _painted: Variant  # paint() で決めた色。まだなら null
 
 
 func _ready() -> void:
+	add_to_group("people")
+	_build()
+	add_child(gun)  # 銃は見た目だけ。弾は当たらない
+	apply_pose()
+
+
+## 選ばれているキャラに作り直す
+func rebuild() -> void:
+	if _figure == null or _figure.title == Characters.current:
+		return
+	for old: Node in parts.values() + [_figure]:
+		old.free()
+	parts.clear()
+	_radius.clear()
+	_build()
+	if _painted != null:
+		_figure.paint(_painted)
+	apply_pose()
+
+
+func _build() -> void:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 1.0
 	var shape := {}
-	if body == Body.ARONA:
-		_arona = Arona.new()
-		add_child(_arona)
-		var segments := _arona.apply(pose)
-		for part_name in Arona.RADIUS:
-			shape[part_name] = [Arona.RADIUS[part_name], segments[part_name][0].distance_to(segments[part_name][1])]
+	if body == Body.PERSON:
+		_figure = Figure.new()
+		add_child(_figure)
+		var segments := _figure.apply(pose)
+		var radii := Characters.radii(_figure.title)
+		for part_name: String in radii:
+			shape[part_name] = [radii[part_name], segments[part_name][0].distance_to(segments[part_name][1])]
 		# 判定の形は、当たった瞬間だけ薄く見せる
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -65,11 +89,9 @@ func _ready() -> void:
 		part.name = part_name
 		part.mesh = mesh
 		part.material_override = material
-		part.visible = _arona == null
+		part.visible = _figure == null
 		add_child(part)
 		parts[part_name] = part
-	add_child(gun)  # 銃は見た目だけ。弾は当たらない
-	apply_pose()
 
 
 ## 持っている銃の見た目を替える。拳銃では、両手を寄せて前へ伸ばす
@@ -110,7 +132,7 @@ func apply_pose() -> void:
 	gun.visible = swing < 0.0
 	if _shield:
 		_shield.visible = guard >= 0.0
-	_segments = _arona.apply(pose) if _arona else pose.segments()
+	_segments = _figure.apply(pose) if _figure else pose.segments()
 	gun.transform = Transform3D(look, pose.head() + look * (BodyPose.GUN + pose.reach + gun.held))
 	for part_name in _segments:
 		var from: Vector3 = _segments[part_name][0]
@@ -122,10 +144,11 @@ func apply_pose() -> void:
 		parts[part_name].transform = Transform3D(basis, (from + to) * 0.5)
 
 
-## 敵か味方かで色を変える(アロナだけ)
+## 敵か味方かで色を変える(キャラだけ)
 func paint(enemy: bool) -> void:
-	if _arona:
-		_arona.paint(enemy)
+	_painted = enemy
+	if _figure:
+		_figure.paint(enemy)
 
 
 ## 当たった部位を一瞬だけ白く光らせる
@@ -133,7 +156,7 @@ func flash_part(part_name: String) -> void:
 	if not parts.has(part_name):  # 盾やグレネード
 		return
 	var part: MeshInstance3D = parts[part_name]
-	if _arona:
+	if _figure:
 		part.visible = true
 		get_tree().create_timer(0.09).timeout.connect(func() -> void:
 			if is_instance_valid(part):
