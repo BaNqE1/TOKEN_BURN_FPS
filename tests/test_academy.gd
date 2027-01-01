@@ -26,6 +26,7 @@ func _run() -> void:
 	await _shield()
 	await _boards()
 	await _drops()
+	await _doorways()
 
 
 func named(title: String) -> Array:
@@ -200,3 +201,18 @@ func _drops() -> void:
 	check("窓を割っている", not broken().is_empty())
 	map.reset_doors()
 	check("次のラウンドで、窓が元に戻る", broken().is_empty())
+
+
+## 出入口の前に物がなく、幅のどこからでもまっすぐ通れる
+func _doorways() -> void:
+	var bad := []
+	for side: int in [1, -1]:
+		for x: float in [-11.0, -10.65, -10.3]:
+			for y: float in [0.0, 3.0]:
+				await stand(Vector3(x * side, y, -4.6 * side), 0.0 + (0.0 if side == 1 else PI))
+				player.cmd.move = Vector2(0, 1)
+				await seconds(0.7)
+				if absf(player.global_position.z - -4.6 * side) < 2.0:
+					bad.append("%s %s" % [Vector3(x * side, y, 0), player.global_position])
+	player.cmd = Player.Command.new()
+	check("教室の後ろの出入口を、机に引っかからず通れる", bad.is_empty(), str(bad))
