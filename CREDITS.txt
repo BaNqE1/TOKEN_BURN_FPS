@@ -86,3 +86,6 @@ This game uses modified versions of the following 3D models.
 
 "[Blue Archive Mech] - Asuma Toki" (https://skfb.ly/pwO9Y) by A-Time is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
   改変: 部品ごとに分けて動くようにする、当たり判定とシールドを追加、大きさと材質を変更、敵として出るときは赤く表示する
+
+"[Blue Archive Drone] - Sunaookami Shiroko" (https://skfb.ly/pwGOA) by A-Time is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  改変: 本体とプロペラに分けて動くようにする、余りのミサイルを除去、当たり判定を追加、大きさと材質を変更、敵として出るときは赤く表示する

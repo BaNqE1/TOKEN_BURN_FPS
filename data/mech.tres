@@ -5,4 +5,9 @@
 
 [resource]
 script = ExtResource("1")
+title = "メカ"
+action = "mech"
+kills_needed = 3
+kill_part = "shell"
+alert = "%sがメカを呼んだ"
 shell = ExtResource("2")

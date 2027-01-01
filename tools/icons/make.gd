@@ -18,6 +18,7 @@ func _go() -> void:
 	things["melee"] = preload("res://scripts/weapons/melee.gd").make_cake()
 	things["grenade"] = preload("res://scripts/weapons/grenade_model.gd").new()
 	things["shell"] = preload("res://scripts/weapons/shell.gd").make_model()
+	things["drone"] = preload("res://models/drone.scn").instantiate()
 	var only := OS.get_cmdline_user_args()  # 名前を付けると、その絵だけ作る
 	for title: String in things.keys():
 		if not only.is_empty() and not title in only:

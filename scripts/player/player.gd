@@ -20,7 +20,7 @@ signal respawn_pressed
 signal used
 signal threw(from: Vector3, velocity: Vector3)
 signal watch_next
-signal mech_pressed
+signal streak_pressed(action: String)  # キルストリークのキー
 signal swung(from: Vector3, to: Vector3)  # ロールケーキが届く範囲。窓を割る
 signal crashed(from: Vector3, to: Vector3)  # 割れていない窓へ飛び込んだ。体が通る範囲
 signal struck(shot: Dictionary)  # ロールケーキが誰かに当たった
@@ -435,12 +435,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_want_slot = 1 - weapon.slot
 	elif event.is_action_pressed("use"):
 		used.emit()
-	elif event.is_action_pressed("mech"):
-		mech_pressed.emit()
 	elif event.is_action_pressed("third_person") and can_third_person:
 		third_person = not third_person
 	elif event.is_action_pressed("respawn"):
 		respawn_pressed.emit()
+	for action: String in Settings.STREAKS:
+		if event.is_action_pressed(action):
+			streak_pressed.emit(action)
 	if dead and event.is_action_pressed("fire"):
 		watch_next.emit()
 

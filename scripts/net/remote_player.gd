@@ -19,6 +19,8 @@ const TELEPORT := 2.0        # これ以上離れたら、滑らせずに瞬間�
 var config: MovementConfig = preload("res://data/movement.tres")
 const Rules := preload("res://scripts/match/rules.gd")
 
+signal noise(at: Vector3, reach: float)  # 足音などを立てた。reach は聞こえる距離
+
 var id := 0                  # Net.roster の番号
 var health := Rules.max_health()  # 当たった知らせを全員が同じように引くので、誰の画面でも合う
 var lost := 0.0              # 直前の hurt で、実際に減った体力。成績に使う
@@ -156,8 +158,10 @@ func _process(delta: float) -> void:
 	for sound: Array in _sounds.update(delta, state.velocity, state.state, state.eye_height):
 		if mech == null or sound[0] != "step":
 			Sfx.at(sound[0], state.position + Vector3.UP * 0.1, sound[1])
+			noise.emit(state.position, sound[1])
 	if mech and mech.stepped(pose.phase, pose.stride):
 		Sfx.at("mech_step", state.position, 24.0)
+		noise.emit(state.position, 24.0)
 	_flash = maxf(0.0, _flash - delta)
 	gun.flash.visible = _flash > 0.0
 

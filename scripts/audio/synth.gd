@@ -744,6 +744,69 @@ func cake() -> AudioStreamWAV:
 	return _finish(out, 0.9, 1.4)
 
 
+## ドローンの「ピコピコ」。短い電子音を、高さを変えて4つ
+func drone_beep() -> AudioStreamWAV:
+	var out := _blank(0.34)
+	var notes := [1568.0, 2093.0, 1568.0, 2349.0] if _rng.randf() < 0.5 else [2093.0, 1568.0, 2349.0, 1760.0]
+	for i in notes.size():
+		_blip(out, i * 0.075, 0.055, notes[i])
+	return _finish(out, 0.42)
+
+
+## 始まりと終わりがはっきりした電子音。角ばった波に近づけて、機械らしくする
+func _blip(out: PackedFloat32Array, at: float, time: float, pitch: float, level := 0.6) -> void:
+	for i in int(time * RATE):
+		var t := i / float(RATE)
+		var edge := minf(1.0, minf(t, time - t) / 0.004)
+		var x := TAU * pitch * t
+		var n := int(at * RATE) + i
+		if n < out.size():
+			out[n] += (sin(x) + sin(x * 3.0) * 0.22 + sin(x * 5.0) * 0.08) * level * edge
+
+
+## ドローンに狙いを付けられた合図。だんだん詰まって高くなる
+func drone_lock() -> AudioStreamWAV:
+	var out := _blank(0.62)
+	for row: Array in [[0.0, 1760.0], [0.15, 1976.0], [0.28, 2217.0], [0.38, 2489.0], [0.46, 2794.0], [0.53, 2794.0]]:
+		_blip(out, row[0], 0.05, row[1])
+	return _finish(out, 0.6)
+
+
+func drone_gun() -> AudioStreamWAV:
+	var out := _blank(0.2)
+	_tone(out, 0.0, 0.7, 30.0, 1500.0 * _rng.randf_range(0.95, 1.05), 320.0, 45.0)
+	_band(out, 0.0, 0.9, 55.0, 500.0, 4200.0)
+	return _finish(out, 0.6, 1.2)
+
+
+## プロペラが回り出し、電子音が上がる
+func drone_up() -> AudioStreamWAV:
+	var out := _blank(0.9)
+	_band(out, 0.0, 0.5, 3.5, 180.0, 900.0, 0.25)
+	for i in 4:
+		_blip(out, 0.1 + i * 0.11, 0.08, [1047.0, 1319.0, 1568.0, 2093.0][i], 0.5)
+	return _finish(out, 0.6)
+
+
+## 敵のドローンが動き出した知らせ。メカの警報より高く、軽い
+func drone_alarm() -> AudioStreamWAV:
+	var out := _blank(1.0)
+	for i in 3:
+		_blip(out, i * 0.3, 0.1, 1319.0)
+		_blip(out, i * 0.3 + 0.12, 0.1, 988.0)
+	return _finish(out, 0.6, 1.3)
+
+
+## 壊れて落ちる。電子音が下がり、部品が散る
+func drone_fall() -> AudioStreamWAV:
+	var out := _blank(0.9)
+	_band(out, 0.0, 1.4, 12.0, 120.0, 2600.0)
+	_tone(out, 0.03, 0.6, 5.0, 1900.0, 240.0, 5.0)
+	_clunk(out, 0.3, 0.8, 1.2)
+	_clunk(out, 0.44, 0.5, 0.9)
+	return _finish(out, 0.8, 1.3)
+
+
 # ---- メカ ----
 
 ## 上から降ってくる風切り音

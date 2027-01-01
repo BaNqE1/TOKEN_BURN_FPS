@@ -10,6 +10,7 @@ const LEVELS := {
 	"gun": "自分の銃声", "gun_other": "ほかの人の銃声", "step": "自分の足音", "step_other": "ほかの人の足音",
 	"hit": "命中と撃破の音", "reload": "リロードと持ち替え", "gear": "爆発、近接、着弾、ドア", "zone": "エリアと合図の音",
 }
+const STREAKS := ["mech", "drone"]  # キルストリークを呼ぶ操作
 const SLOTS := 2              # 1つの操作に割り当てられる数
 
 ## 操作 -> [画面に出す名前, 初期の割り当て]。正の数はキー、負の数はマウスのボタン
@@ -21,7 +22,8 @@ const ACTIONS := {
 	"fire": ["射撃", [-MOUSE_BUTTON_LEFT]], "ads": ["狙う", [-MOUSE_BUTTON_RIGHT]], "reload": ["リロード", [KEY_R]], "ammo": ["弾の種類を変える", [KEY_B]],
 	"weapon_1": ["主武器", [KEY_1]], "weapon_2": ["サブ", [KEY_2]],
 	"weapon_swap": ["持ち替え", [-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN]],
-	"grenade": ["グレネード", [KEY_G, -MOUSE_BUTTON_XBUTTON1]], "melee": ["近接攻撃(ロールケーキ)", [KEY_V, -MOUSE_BUTTON_XBUTTON2]], "mech": ["メカを呼ぶ(3人続けて倒すと1回)", [KEY_X]], "use": ["ドア・落とし戸・スイッチ", [KEY_F]],
+	"grenade": ["グレネード", [KEY_G, -MOUSE_BUTTON_XBUTTON1]], "melee": ["近接攻撃(ロールケーキ)", [KEY_V, -MOUSE_BUTTON_XBUTTON2]], "mech": ["メカを呼ぶ(3人続けて倒すと1回)", [KEY_X]],
+	"drone": ["シロコのドローンを出す(2人続けて倒すと1回)", [KEY_Z]], "use": ["ドア・落とし戸・スイッチ", [KEY_F]],
 	"music": ["背景音のオン・オフ", [KEY_M]], "scores": ["成績(押している間)", [KEY_TAB]],
 	"respawn": ["やり直す・もう一度", [KEY_T]], "third_person": ["三人称(練習だけ)", [KEY_N]],
 	"hitboxes": ["当たり判定の表示(練習だけ)", [KEY_H]],
@@ -144,7 +146,7 @@ func _enter_tree() -> void:
 			_make_room()
 		if file.has_section("keys") and not file.has_section_key("keys", "ammo"):
 			_give_ammo_key()
-		for added: String in ["ammo", "music", "scores", "mech"]:
+		for added: String in ["ammo", "music", "scores"] + STREAKS:
 			if file.has_section("keys") and not file.has_section_key("keys", added):
 				_yield_key(added)
 

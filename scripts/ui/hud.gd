@@ -130,10 +130,10 @@ func _ready() -> void:
 	add_child(_bgm_timer)
 
 
-## メカの表示(mech_hud.gd)や、モードの表示(mode_hud.gd)を載せる
-func add_mech(view: Control, mechs: Node) -> void:
+## メカの表示(mech_hud.gd)や、モードの表示(mode_hud.gd)を載せる。from は、表示の元になるもの
+func add_view(view: Control, from: Node) -> void:
 	_play.add_child(view)
-	view.setup(self, mechs)
+	view.setup(self, from)
 
 
 func _build_menu() -> void:
@@ -475,7 +475,7 @@ func _show_down(shot: Dictionary, count: int) -> void:
 	var info := KillInfo.of(shot)
 	_kill_text = KillInfo.words(info, shot.part)
 	if not _mark_head:
-		_kill_text = (_kill_text + " " + {"grenade": "グレネード", "melee": "ロールケーキ", "shell": "メカの榴弾"}.get(shot.part, "撃破")).strip_edges()
+		_kill_text = (_kill_text + " " + {"grenade": "グレネード", "melee": "ロールケーキ", "shell": "メカの榴弾", "drone": "シロコのドローン"}.get(shot.part, "撃破")).strip_edges()
 	if not get_parent().online():  # 練習でも、ログの見え方を試せる
 		for i in count:
 			_add_feed(["自分", Look.BLUE.lightened(0.35)], ["練習の的", Look.RED.lightened(0.3)], shot.part, info, 1)

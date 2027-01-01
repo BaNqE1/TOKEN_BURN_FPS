@@ -11,7 +11,7 @@ const Rules := preload("res://scripts/match/rules.gd")
 const Characters := preload("res://scripts/player/characters.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const Grenades := preload("res://scripts/weapons/grenades.gd")
-const Mechs := preload("res://scripts/match/mechs.gd")
+const Streaks := preload("res://scripts/match/streaks.gd")
 const Fires := preload("res://scripts/match/fires.gd")
 const Modes := preload("res://scripts/match/modes.gd")
 const ModeHud := preload("res://scripts/ui/mode_hud.gd")
@@ -33,7 +33,9 @@ var _watch_wait := 0.0    # 倒れてから観戦へ移るまで
 var game := Match.new()
 var lobby := Lobby.new()
 var grenades := Grenades.new()
-var mechs := Mechs.new()
+var streaks := Streaks.new()
+var mechs := streaks.mechs
+var drones := streaks.drones
 var fires := Fires.new()
 var auto_ready := false   # true なら、つながったらすぐ準備OKにする(テスト用)
 var play_matches := true  # false なら、つないでも試合を始めない(通信だけのテスト用)
@@ -48,12 +50,12 @@ func _ready() -> void:
 	add_child(grenades)
 	grenades.setup(self)
 	grenades.hit.connect($HUD.show_hit)
-	add_child(mechs)
-	mechs.setup(self)
+	add_child(streaks)
+	streaks.setup(self)
 	add_child(fires)
 	fires.setup(self)
 	fires.hit.connect($HUD.show_hit)
-	$HUD.add_mech(ModeHud.new(), game)
+	$HUD.add_view(ModeHud.new(), game)
 	player.struck.connect($HUD.show_hit)
 	game.felled.connect($HUD.show_kill)
 	grenades.child_exiting_tree.connect(_refill)
@@ -593,6 +595,7 @@ func _on_roster() -> void:
 				each.id = id
 				each.can_hit = game.hittable_enemy
 				each.on_hit = game.report_hit
+				each.noise.connect(drones.heard.bind(id))
 				remotes[id] = each
 				add_child(each)
 			remotes[id].tag.text = Net.name_of(id) + "\n▼"

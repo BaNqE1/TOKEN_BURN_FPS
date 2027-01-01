@@ -271,32 +271,44 @@ func _test_shells() -> void:
 func _test_streak() -> void:
 	await reset(Vector3(0, 0, 5.5))
 	mechs.clear()
-	mechs.count = 0
+	var streaks: Node = main.streaks
+	var drones: Node = main.drones
+	streaks.reset()
 	var game: Node = main.game
 	game.phase = game.Phase.LIVE
 	game.round_id = 1
 	var me := Net.my_id()
 	check("対戦では、3人倒すまで呼べない", "あと3人" in mechs.why_not(), mechs.why_not())
 	game.felled.emit(me, 2, "head", 0)
+	check("1人目では、まだ何も呼べない", streaks.count == 1 and not drones.held and not mechs.held and "あと1人" in drones.why_not() and "あと2人" in mechs.why_not())
 	game.felled.emit(me, 2, "shell", 0)
 	game.felled.emit(3, 2, "head", 0)
-	check("味方が倒した分は数えない", mechs.count == 2)
+	check("味方が倒した分は数えない。2人でドローンだけが使える", streaks.count == 2 and drones.held and not mechs.held)
 	game.felled.emit(2, me, "head", 0)
-	check("倒れたら0に戻る", mechs.count == 0)
+	check("倒れたら0に戻り、使えるようになった分は残る", streaks.count == 0 and drones.held and mechs.left == 3)
 	game.felled.emit(me, me, "grenade", 0)
-	check("自爆は数えない", mechs.count == 0)
+	check("自爆は数えない", streaks.count == 0)
+	game.felled.emit(me, 2, "drone", 0)
+	check("ドローンが倒した分は数えない", streaks.count == 0)
 	for i in 3:
 		game.felled.emit(me, 2, "head", 0)
 		game.round_id += 1
-	check("ラウンドをまたいで3人で呼べる", mechs.ready_to_call() and mechs.why_not() == "", mechs.why_not())
+	check("ラウンドをまたいで3人で呼べる", mechs.held and mechs.why_not() == "", mechs.why_not())
+	drones.held = false
+	game.felled.emit(me, 2, "head", 0)
+	check("3人の次は1人目から。同じ相手を2回は数えない", streaks.count == 1 and drones.left == 1 and not drones.held)
+	game.felled.emit(me, 2, "head", 0)
+	check("続けて5人目で、もう一度ドローン", drones.held)
+	drones.held = false
+	check("使った後は、次の周までの人数が出る", drones.left == 3 and streaks.count == 2, str(drones.left))
 	game.phase = game.Phase.OVER
 	mechs.press()
-	check("撃ち合いの間だけ呼べる", "撃ち合い" in mechs.why_not() and player.mech == null and mechs.count == 3)
+	check("撃ち合いの間だけ呼べる", "撃ち合い" in mechs.why_not() and player.mech == null and mechs.held)
 	game.felled.emit(2, me, "head", 0)
-	check("呼べるようになった分は、使うまで持ち越す", mechs.count == 3)
+	check("呼べるようになった分は、使うまで持ち越す", mechs.held)
 	game.phase = game.Phase.LIVE
 	mechs.press()
-	check("呼ぶと数え直し", player.mech != null and mechs.count == 0)
+	check("呼ぶと、また一から", player.mech != null and not mechs.held)
 	mechs.press()
 	check("対戦では、押し直しても降りない", player.mech != null)
 
@@ -340,24 +352,25 @@ func _test_rules() -> void:
 	_make_foe()
 	_stand(Vector3.ZERO)
 	game.phase = game.Phase.LIVE
-	mechs.count = 3
+	mechs.held = true
 	Rules.use(150)
 	mechs.press()
 	mechs._on_event("mech", [game.round_id], 2)
-	check("対戦でも、使えないルールでは、数が足りていても呼べず、相手の知らせも無視する", player.mech == null and mechs.count == 3 and foe.mech == null)
+	check("対戦でも、使えないルールでは、数が足りていても呼べず、相手の知らせも無視する", player.mech == null and mechs.held and foe.mech == null)
 	Rules.use(200)
 	mechs._on_event("mech", [game.round_id], 2)
 	check("体力200なら、相手の知らせで乗る", foe.mech != null)
 	# 復活のあるモード: 倒れて復活しても、試合の間は数え続ける
-	mechs.count = 2
+	main.streaks.reset()
+	main.streaks.count = 2
 	game.felled.emit(2, Net.my_id(), "head", 0)
 	player.respawn()
 	for i in 3:
 		game.felled.emit(Net.my_id(), 2, "head", 0)
-	check("倒れて復活した後に3人で呼べる", mechs.ready_to_call() and mechs.why_not() == "", mechs.why_not())
+	check("倒れて復活した後に3人で呼べる", mechs.held and mechs.why_not() == "", mechs.why_not())
 	game.phase = game.Phase.IDLE
 	mechs.clear()
-	mechs.count = 0
+	main.streaks.reset()
 	main.remotes.clear()
 	foe.queue_free()
 	Net.roster = {}

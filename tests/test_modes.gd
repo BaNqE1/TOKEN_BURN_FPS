@@ -348,21 +348,21 @@ func _test_mechs() -> void:
 	var die := func() -> void:
 		player.protect = 0.0
 		game.report_self(900.0, true, Vector3.ZERO)
-	check("体力200なら使える。初めは0人", Rules.mechs_allowed() and mechs.count == 0)
+	check("体力200なら使える。初めは0人", Rules.streaks_allowed() and main.streaks.count == 0)
 	kill.call(2)
 	kill.call(4)
-	check("2人倒した", mechs.count == 2, str(mechs.count))
+	check("2人倒した", main.streaks.count == 2, str(main.streaks.count))
 	die.call()
-	check("倒れると0から", player.dead and mechs.count == 0)
+	check("倒れると0から", player.dead and main.streaks.count == 0)
 	await seconds(3.1)
 	kill.call(2)
 	kill.call(4)
 	await seconds(3.1)
 	kill.call(2)
-	check("相手の復活をまたいで3人続けて倒すと、呼べる", mechs.ready_to_call(), str(mechs.count))
+	check("相手の復活をまたいで3人続けて倒すと、呼べる", mechs.held, str(main.streaks.count))
 	die.call()
 	await seconds(3.1)
-	check("呼べるようになった分は、倒れて復活しても残る", not player.dead and mechs.ready_to_call() and player.health == 200.0)
+	check("呼べるようになった分は、倒れて復活しても残る", not player.dead and mechs.held and player.health == 200.0)
 	player.protect = 1.0
 	mechs._board(player._dummy)
 	await ticks(2)
@@ -380,7 +380,7 @@ func _test_mechs() -> void:
 	game.time_left = 0.01
 	await ticks(3)
 	game.rematch()
-	check("もう一度、では0人から", mechs.count == 0)
+	check("もう一度、では0人から", main.streaks.count == 0)
 	_leave()
 	Settings.tough = false
 

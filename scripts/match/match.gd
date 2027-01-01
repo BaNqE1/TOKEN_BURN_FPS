@@ -344,7 +344,7 @@ func _on_event(title: String, d: Array, who: int) -> void:
 				var fell: bool = down and not player.dead
 				if fell:
 					felled.emit(who, victim, d[2], d[5])
-				player.hurt(damage, down, _main.remotes[who].global_position, d[2] == "burn")
+				player.hurt(damage, down, _main.drones.place_of(who) if d[2] == "drone" else _main.remotes[who].global_position, d[2] == "burn")
 				stats.add(who, victim, player.lost, fell)
 				if d[2] == Melee.BLOCKED:
 					player.knock_shield()

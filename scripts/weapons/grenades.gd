@@ -56,7 +56,7 @@ func _explode(at: Vector3, from: Node = null) -> void:
 	if _main.online() and not _main.game.hittable():
 		return
 	var space := get_world_3d().direct_space_state
-	for target: Dummy in get_tree().get_nodes_in_group("targets"):
+	for target: Node3D in get_tree().get_nodes_in_group("targets"):  # 人と、ドローン
 		if not target.reachable():
 			continue
 		var damage := blast(space, at, target.parts_in_world(), target.shield_plate(), data) * _power()

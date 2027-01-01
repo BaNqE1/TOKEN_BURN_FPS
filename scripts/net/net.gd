@@ -13,13 +13,13 @@ signal event_received(title: String, data: Array, who: int)
 signal shot_received(who: int, ends: PackedVector3Array, kind: int)
 
 const APP_ID := 480          # Valve のテスト用ID
-const PROTOCOL := 34         # 通信の形を変えたら増やす。違う版同士はつながない
+const PROTOCOL := 35         # 通信の形を変えたら増やす。違う版同士はつながない
 const PORT := 24567
 const MAX_PLAYERS := 8
 const Snapshot := preload("res://scripts/net/snapshot.gd")
 const WATCH := 2             # team がこれなら観戦。試合には出ず、両チームを見る
 const TEAM_SIZE := 5         # 片方のチームの上限。5対3なども可
-const RELAYED := ["hit", "grenade", "burst", "mech", "shell", "shell_burst", "smash", "exposed"]  # 参加者が送ったとき、ホストがほかの全員へも配る出来事
+const RELAYED := ["hit", "grenade", "burst", "mech", "shell", "shell_burst", "smash", "exposed", "drone", "drone_at", "drone_shot", "drone_hit", "drone_end"]  # 参加者が送ったとき、ホストがほかの全員へも配る出来事
 const JOIN_TIMEOUT := 20.0
 const DIGITS := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
@@ -508,7 +508,7 @@ func send_event_to(id: int, title: String, data: Array, sure := true) -> void:
 	if sure:
 		_event.rpc_id(id, my_id(), title, data)
 	else:
-		_event_light.rpc_id(id, title, data)
+		_event_light.rpc_id(id, my_id(), title, data)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -525,12 +525,16 @@ func _event(who: int, title: String, data: Array) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable")
-func _event_light(title: String, data: Array) -> void:
-	var from := _source(1)
+func _event_light(who: int, title: String, data: Array) -> void:
+	var from := _source(who)
 	if from != 0:
 		_receive(func() -> void:
-			if roster.has(from):
-				event_received.emit(title, data, from))
+			if not roster.has(from):
+				return
+			if is_host and title in RELAYED:
+				for id: int in _others(from):
+					_event_light.rpc_id(id, from, title, data)
+			event_received.emit(title, data, from))
 
 
 @rpc("any_peer", "call_remote", "unreliable")

@@ -19,9 +19,9 @@ static func valid(info: int) -> bool:
 			and (info & FIRE == 0 or info & 0xFF == GunModels.MICHIRU)
 
 
-## 当たった人が燃え始めるか。盾とメカのシールドに当たった弾では燃えない
+## 当たった人が燃え始めるか。盾とメカのシールドとドローンに当たった弾では燃えない
 static func ignites(info: int, part: String) -> bool:
-	return info & FIRE != 0 and part not in ["burn", "shield", "shield_break", "grenade", "melee", "shell"] and not part.begins_with("mech")
+	return info & FIRE != 0 and part not in ["burn", "shield", "shield_break", "grenade", "melee", "shell", "drone", "drone_body"] and not part.begins_with("mech")
 
 
 ## 武器の名前。グレネード、近接攻撃、メカの榴弾は、当たった部位の名前で分かる
@@ -32,6 +32,8 @@ static func weapon_name(info: int, part: String) -> String:
 		return "ロールケーキ"
 	if part == "shell":
 		return "メカの榴弾"
+	if part == "drone":
+		return "シロコのドローン"
 	var data := gun(info)
 	return data.display_name if data else ""
 
@@ -45,13 +47,13 @@ static func gun(info: int) -> Resource:
 
 
 static func icon(info: int, part: String) -> Texture2D:
-	return load("res://models/icons/%s.res" % (part if part in ["grenade", "melee", "shell"] else str(info & 0xFF)))
+	return load("res://models/icons/%s.res" % (part if part in ["grenade", "melee", "shell", "drone"] else str(info & 0xFF)))
 
 
 ## 印の一覧。画面に出す順
 static func marks(info: int, part: String) -> Array[String]:
 	var out: Array[String] = []
-	if part in ["grenade", "melee", "shell"]:
+	if part in ["grenade", "melee", "shell", "drone"]:
 		return out
 	if info & NOSCOPE:
 		out.append("noscope")

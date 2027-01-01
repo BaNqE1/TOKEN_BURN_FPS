@@ -85,7 +85,7 @@ func _on_phase(phase: int) -> void:
 			await wait(0.5)
 			if me == 1:
 				mechs.press()  # まだ呼べない
-				mechs.count = 3
+				mechs.held = true
 				mechs.press()
 			await wait(1.4)
 			line(["called", shields(), player.eye_height > 1.8 if me == 1 else body(1).pose.eye_height > 1.8])
@@ -116,7 +116,7 @@ func _on_phase(phase: int) -> void:
 		2:
 			await wait(0.5)
 			if me == 0:
-				mechs.count = 3
+				mechs.held = true
 				mechs.press()
 			await wait(1.5)
 			if me == 0:
@@ -128,7 +128,7 @@ func _on_phase(phase: int) -> void:
 			player.cmd.fire = false
 		3:
 			await wait(0.4)
-			line(["clean", shields(), mechs.count if me == 0 else 1])
+			line(["clean", shields(), main.streaks.count if me == 0 else 2])
 			var ids := Net.roster.keys()
 			ids.sort()
 			line(["damage", " ".join(ids.map(func(id: int) -> String: return str(game.stats.of(id)[3]))), ids.reduce(func(sum: int, id: int) -> int: return sum + game.stats.of(id)[3], 0)])

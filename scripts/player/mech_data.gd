@@ -1,11 +1,10 @@
-extends Resource
-## キルストリークで呼ぶメカの数値。data/mech.tres をGodotで開くと、画面から変更できる。
+extends "res://scripts/match/streak_data.gd"
+## キルストリークで呼ぶメカの数値。呼べる人数などは streak_data.gd。data/mech.tres をGodotで開くと、画面から変更できる。
 ## 榴弾の爆風と飛び方は data/weapons/mech_shell.tres。
 
 const GrenadeData := preload("res://scripts/weapons/grenade_data.gd")
 const Rules := preload("res://scripts/match/rules.gd")
 
-@export var kills_needed := 3      ## 倒れずに何人倒すと呼べるか
 @export var shield := 500.0        ## 乗っている間、ダメージを先に受ける量
 @export var call_time := 0.8       ## 呼んでから動けるまで(秒)
 

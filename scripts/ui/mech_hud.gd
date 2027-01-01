@@ -1,17 +1,12 @@
 extends Control
-## メカの表示。続けて倒した数、呼べるときの案内、乗っている間のシールドと榴弾、狙いの目盛り、知らせの文。
+## メカに乗っている間の表示。シールドと榴弾、狙いの目盛り。呼べるまでの数と知らせは streak_hud.gd。
 
 const Look := preload("res://scripts/ui/look.gd")
 const Shell := preload("res://scripts/weapons/shell.gd")
-const Rules := preload("res://scripts/match/rules.gd")
-const NOTE_TIME := 2.6
 const WIDE := 260.0  # シールドの棒の長さ
 
 var mechs: Node
 var player: Node
-var _note := ""
-var _note_kind := 0
-var _note_left := 0.0
 var _hurt := 0.0      # シールドを撃たれた直後
 var _hurt_from := Vector3.ZERO
 var _seen: Node       # hurt をつないだメカ
@@ -22,14 +17,9 @@ func setup(hud: Node, from: Node) -> void:
 	player = hud.player
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mechs.told.connect(func(text: String, kind: int) -> void:
-		_note = text
-		_note_kind = kind
-		_note_left = NOTE_TIME)
 
 
 func _process(delta: float) -> void:
-	_note_left = maxf(0.0, _note_left - delta)
 	_hurt = maxf(0.0, _hurt - delta / 0.5)
 	if player.mech != _seen:
 		_seen = player.mech
@@ -50,8 +40,6 @@ func _text(at: Vector2, text: String, letter: int, color := Color.WHITE, align :
 
 
 func _draw() -> void:
-	if _note_left > 0.0:
-		_draw_note()
 	if player.dead or Net.spectating():
 		return
 	if player.mech:
@@ -59,40 +47,6 @@ func _draw() -> void:
 		_draw_shield()
 		_draw_shells()
 		_draw_sight()
-	elif Rules.mechs_allowed():
-		_draw_streak()
-
-
-func _draw_note() -> void:
-	var alpha := clampf(_note_left / 0.4, 0.0, 1.0)
-	var big := _note_kind != 0
-	var letter := 30 if big else 20
-	var tint: Color = [Look.RED, Look.SHADE, Look.BLUE][_note_kind + 1]
-	var y := 150.0 if big else size.y * 0.5 + 130.0
-	var width := get_theme_default_font().get_string_size(_note, HORIZONTAL_ALIGNMENT_LEFT, -1, letter).x + 56
-	draw_style_box(Look.flat(Color(tint, (0.82 if big else 0.75) * alpha), 10, 0), Rect2(size.x / 2 - width / 2, y, width, letter + 24))
-	_text(Vector2(size.x / 2, y + letter + 6), _note, letter, Color(1, 1, 1, alpha), 0.5)
-
-
-func _diamond(at: Vector2, r: float, color: Color, filled: bool) -> void:
-	var points := PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.8, 0), at + Vector2(0, r), at + Vector2(-r * 0.8, 0), at + Vector2(0, -r)])
-	draw_colored_polygon(points.slice(0, 4), color if filled else Color(0, 0, 0, 0.45))
-	draw_polyline(points, Color(1, 1, 1, 0.9 if filled else 0.5), 1.5, true)
-
-
-## 続けて倒した数。体力の上に出す
-func _draw_streak() -> void:
-	var practice: bool = not mechs._main.online()
-	if not practice and not mechs._main.game.running():
-		return
-	var ready: bool = practice or mechs.ready_to_call()
-	var at := Vector2(40, size.y - 122)
-	var beat := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.006) if ready else 1.0
-	for i: int in mechs.data.kills_needed:
-		_diamond(at, 10.0, Color(Look.YELLOW, beat) if ready else Look.BLUE.lightened(0.15), ready or i < mechs.count)
-		at.x += 23
-	if ready:
-		_text(at + Vector2(0, 7), "%s  メカを呼ぶ%s" % [Settings.key_name("mech"), "(練習ではいつでも)" if practice else ""], 19, Look.YELLOW)
 
 
 func _draw_shield() -> void:
