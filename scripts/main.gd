@@ -11,6 +11,7 @@ const Rules := preload("res://scripts/match/rules.gd")
 const Characters := preload("res://scripts/player/characters.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const Grenades := preload("res://scripts/weapons/grenades.gd")
+const Mechs := preload("res://scripts/match/mechs.gd")
 
 @onready var player: Player = $Player
 var _health_wait := Timer.new()
@@ -29,6 +30,7 @@ var _watch_wait := 0.0    # 倒れてから観戦へ移るまで
 var game := Match.new()
 var lobby := Lobby.new()
 var grenades := Grenades.new()
+var mechs := Mechs.new()
 var auto_ready := false   # true なら、つながったらすぐ準備OKにする(テスト用)
 var play_matches := true  # false なら、つないでも試合を始めない(通信だけのテスト用)
 var _fps_limit := 0
@@ -42,6 +44,8 @@ func _ready() -> void:
 	add_child(grenades)
 	grenades.setup(self)
 	grenades.hit.connect($HUD.show_hit)
+	add_child(mechs)
+	mechs.setup(self)
 	player.struck.connect($HUD.show_hit)
 	game.felled.connect($HUD.show_kill)
 	grenades.child_exiting_tree.connect(_refill)

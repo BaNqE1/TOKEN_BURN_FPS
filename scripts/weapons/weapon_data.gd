@@ -80,7 +80,9 @@ func part_damage(part: String) -> float:
 		return INF if instant_head() else chest_damage * Rules.HEAD_SCALE
 	if part == "shield":
 		return 0.0
-	if part == "chest" or part == "neck":
+	if part == "mech_head":  # メカに乗っている人。シールドが受けるので、頭でも1発にはならない
+		return chest_damage * Rules.HEAD_SCALE
+	if part in ["chest", "neck", "mech"]:
 		return chest_damage
 	if part == "belly" or part == "skirt":  # キャラの腰まわりは腹と同じ
 		return belly_damage

@@ -2,7 +2,8 @@ extends "res://scripts/player/dummy.gd"
 ## 射撃場の的。倒すと1.5秒で復活し、2秒当てなければ体力が戻る。
 
 const PART_NAMES := {"head": "頭", "neck": "首", "chest": "胸", "belly": "腹", "skirt": "腰",
-	"shield": "盾", "grenade": "グレネード", "melee": "ロールケーキ", "shield_break": "盾"}
+	"shield": "盾", "grenade": "グレネード", "melee": "ロールケーキ", "shield_break": "盾",
+	"shell": "榴弾", "mech": "メカ", "mech_head": "メカの乗り手の頭"}
 
 const Rules := preload("res://scripts/match/rules.gd")
 
@@ -34,6 +35,8 @@ static func part_name(part: String) -> String:
 
 ## 倒したら true
 func take_hit(shot: Dictionary) -> bool:
+	if soak(shot):
+		return false
 	health -= shot.damage
 	if shot.part == Melee.BLOCKED:
 		_knock_left = _melee.shield_stagger

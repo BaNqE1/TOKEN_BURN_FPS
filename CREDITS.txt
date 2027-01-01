@@ -65,3 +65,6 @@ This game uses modified versions of the following 3D models.
 
 "Joumae Saori" (https://skfb.ly/pqWFE) by Voon Hong Liang is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
   改変: 表情の部品を除去、骨をまとめて姿勢を付ける、指を曲げる、コートの裾の広がりを変更、一部の部品に色を付ける、大きさを変更、敵として出るときは赤く表示する
+
+"[Blue Archive Mech] - Asuma Toki" (https://skfb.ly/pwO9Y) by A-Time is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  改変: 部品ごとに分けて動くようにする、当たり判定とシールドを追加、大きさと材質を変更、敵として出るときは赤く表示する
