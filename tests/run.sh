@@ -19,7 +19,7 @@ one() {
 }
 some() { local js=(); for t in "$@"; do one $t & js+=($!); done; wait "${js[@]}"; }
 some test_maps test_gear test_weapon test_arena test_arena_02 test_sidearm test_audio
-some test_movement test_person test_office test_academy test_china test_park test_mech test_stats
+some test_movement test_person test_office test_academy test_china test_park test_brazil test_mech test_stats
 echo "== 通信"  # 時間を測るので、他のテストと重ねず、優先度も下げない(ゲーム2つだけ)
 kill $low
 PYTHONIOENCODING=utf-8 python tests/net_check.py
