@@ -778,7 +778,7 @@ func _draw_cross() -> void:
 		return
 	if player.ads_refused:
 		var font := _board.get_theme_default_font()
-		var words := "止まると狙えます"
+		var words := "止まるか、しゃがむと狙えます"
 		var at := c + Vector2(-font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x / 2, 64)
 		_cross.draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color(0, 0, 0, 0.8))
 		_cross.draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Look.YELLOW)

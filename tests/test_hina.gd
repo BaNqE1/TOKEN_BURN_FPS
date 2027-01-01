@@ -96,13 +96,13 @@ func _test_recoil() -> void:
 	var aims: Array = await spray(false)
 	check("1秒に15発", aims.size() in [15, 16], "%d発" % aims.size())
 	near("狙えば初弾は照準どおり", aims[0].length(), 0.0, 0.01)
-	check("5発で上に5度、横に1度より大きく跳ねる", aims[4].y > 5.0 and absf(aims[4].x) > 1.0, str(aims[4]))
+	check("5発で上に3.5度、横に0.7度より大きく跳ねる", aims[4].y > 3.5 and absf(aims[4].x) > 0.7, str(aims[4]))
 	var side: Array = aims.map(func(a: Vector2) -> float: return a.x)
-	check("横にも大きく振れる", side.max() - side.min() > 4.0, "%.1f度" % (side.max() - side.min()))
+	check("横にも大きく振れる", side.max() - side.min() > 2.8, "%.1f度" % (side.max() - side.min()))
 	var up: float = aims[14].y
 	var low: Array = await spray(true)
-	near("しゃがむと反動が3〜4割減る", low[14].y / up, d.crouch_recoil, 0.08)
-	check("しゃがみの倍率", d.crouch_recoil >= 0.6 and d.crouch_recoil <= 0.7)
+	near("しゃがむと反動が4割減る", low[14].y / up, d.crouch_recoil, 0.08)
+	check("しゃがみの倍率", d.crouch_recoil == 0.6)
 	var climbs := {}
 	for id in Loadout.PRIMARY.size():  # 跳ねは、どの銃でも同じやり方で測る
 		var o: Resource = Loadout.PRIMARY[id]

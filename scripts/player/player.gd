@@ -545,7 +545,7 @@ func _physics_process(delta: float) -> void:
 
 	var want_ads := cmd.ads and not sprinting and state != State.VAULT and state != State.SLIDE \
 			and not weapon.reloading() and not weapon.switching() and not weapon.changing() and _throw <= 0.0 and _swing <= 0.0 and not weapon.data.shield
-	ads_refused = weapon.data.still_ads and cmd.ads and mech == null and _moving()
+	ads_refused = weapon.data.still_ads and cmd.ads and mech == null and _too_fast_to_aim()
 	if ads_refused:
 		ads = move_toward(ads, 0.0, delta / 0.1)
 	else:
@@ -569,6 +569,11 @@ func _physics_process(delta: float) -> void:
 	_phase = wrapf(_phase + horizontal_speed() * delta * 3.2, 0.0, TAU)
 	if mech:
 		cmd = order
+
+
+## 止まっていないと狙えない銃で、狙えない動きをしているか。しゃがんで歩くのだけは、遅くなる代わりに許す
+func _too_fast_to_aim() -> bool:
+	return _moving() and not (crouched and state == State.GROUND and horizontal_speed() < config.crouch_speed + 0.3)
 
 
 ## 自分から動いているか。動く床に乗っているだけや、壁に向かって歩いて進まないときは false
@@ -651,6 +656,8 @@ func _ground_velocity(flat: Vector3, wish: Vector3, delta: float) -> Vector3:
 		top = minf(top, config.crouch_speed)
 	if cmd.ads and not weapon.data.still_ads:  # 止まらないと狙えない銃は、歩く間は狙っていない
 		top = minf(top, config.ads_speed)
+	if crouched and weapon.data.still_ads and cmd.ads:
+		top *= weapon.data.crouch_ads_move
 	if _land_slow > 0.0:
 		top *= config.landing_slow_factor
 	if not sprinting and cmd.move.length() > 0.01:

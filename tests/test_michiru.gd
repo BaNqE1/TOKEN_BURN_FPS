@@ -109,7 +109,7 @@ func _test_change() -> void:
 func _test_power() -> void:
 	var tsurugi: Resource = Loadout.PRIMARY[3]
 	var full := func(data: Resource, at: float) -> float: return data.final_damage("chest", at, 1.0) * data.pellets
-	check("散弾は、全部当たっても1発では倒せず、近くなら2発", full.call(BUCK, 3.0) < 100.0 and full.call(BUCK, 3.0) * 0.65 * 2.0 >= 100.0, str(full.call(BUCK, 3.0)))
+	check("散弾は14ダメージが12粒。ツルギより弱いが、近くで8粒当たれば1発", full.call(BUCK, 3.0) == 168.0 and full.call(BUCK, 3.0) < tsurugi.chest_damage * tsurugi.pellets and BUCK.final_damage("chest", 3.0, 1.0) * 8.0 >= 100.0, str(full.call(BUCK, 3.0)))
 	check("ツルギより弾が多く速いが、1発と届く距離は下", BUCK.magazine > tsurugi.magazine and BUCK.rounds_per_minute > tsurugi.rounds_per_minute
 			and full.call(BUCK, 3.0) < full.call(tsurugi, 3.0) and full.call(BUCK, 10.0) < full.call(tsurugi, 10.0))
 	check("倒すまでは、ツルギの2発より速く1発より遅い", 60.0 / BUCK.rounds_per_minute < 60.0 / tsurugi.rounds_per_minute)

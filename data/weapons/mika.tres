@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "SMG(ミカ)"
+model = 18
+move_scale = 1.03
+chest_damage = 21.0
+belly_damage = 21.0
+falloff_start = 12.0
+falloff_end = 24.0
+falloff_min = 0.72
+wall_entry_loss = 0.35
+wall_loss_per_cm = 0.03
+rounds_per_minute = 800.0
+magazine = 40
+reload_time = 2.0
+draw_time = 0.4
+ads_time = 0.2
+ads_zoom = 1.2
+hip_spread = 1.5
+hip_spread_moving = 0.6
+hip_spread_per_shot = 0.08
+hip_spread_shot_max = 0.8
+recoil_pattern = PackedVector2Array(0, 0.3, 0.03, 0.3, -0.03, 0.28, 0.04, 0.28, -0.05, 0.26, 0.05, 0.26, -0.04, 0.24, 0.04, 0.24)
+recoil_scale = 0.9
+kick_time = 0.035
+recover_rate = 12.0

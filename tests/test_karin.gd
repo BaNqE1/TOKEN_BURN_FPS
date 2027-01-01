@@ -88,7 +88,21 @@ func _still() -> void:
 	player.cmd.move = Vector2.ZERO
 	await seconds(0.9)
 	check("止まると、また狙える", player.ads == 1.0 and not player.ads_refused)
-	for row: Array in [["しゃがみ歩き", true, false], ["ダッシュ", false, true]]:
+	await reset(LANE, EAST)
+	player.cmd.crouch = true
+	await seconds(0.4)
+	player.cmd.move = Vector2(0, 1)
+	check("しゃがんでいれば、動きながらでも狙える", await aim_for(0.9) == 1.0 and not player.ads_refused and gun.spread(player) == 0.0)
+	near("そのかわり、とても遅い", player.horizontal_speed(), c.crouch_speed * 0.75 * 0.4, 0.03)
+	player.cmd.ads = false
+	await seconds(0.4)
+	near("狙うのをやめると、ふつうのしゃがみ歩きに戻る", player.horizontal_speed(), c.crouch_speed * 0.75, 0.05)
+	player.cmd.ads = true
+	await seconds(0.9)
+	player.cmd.crouch = false
+	await seconds(0.5)
+	check("狙ったまま立って歩くと解ける", player.ads == 0.0 and player.ads_refused)
+	for row: Array in [["ダッシュ", false, true]]:
 		await reset(LANE, EAST)
 		player.cmd.move = Vector2(0, 1)
 		player.cmd.crouch = row[1]

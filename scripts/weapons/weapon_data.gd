@@ -10,7 +10,8 @@ const Rules := preload("res://scripts/match/rules.gd")
 @export var scope := false               ## 狙うとスコープの画面になる
 @export var bolt_action := false         ## 1発ごとにボルトを引く
 @export_range(0.3, 1.2) var move_scale := 1.0  ## 持っている間の移動の速さ
-@export var still_ads := false           ## 止まっていないと狙えない。狙っている途中で動くと、すぐ解ける
+@export var still_ads := false           ## 立っているときは、止まっていないと狙えない。狙っている途中で動くと、すぐ解ける
+@export_range(0, 1) var crouch_ads_move := 1.0  ## しゃがんで狙いながら動く速さの倍率(still_ads の銃だけ)
 @export var bolt_time := 0.75            ## ボルトを引く動きの長さ(秒)
 
 @export_group("弾の種類")

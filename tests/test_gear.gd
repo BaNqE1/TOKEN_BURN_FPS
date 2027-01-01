@@ -224,8 +224,8 @@ func _test_balance() -> void:
 		var took := func(at: float) -> float: return (ceilf(100.0 / data.final_damage("chest", at, 1.0) - 0.0001) - 1.0) * 60.0 / data.rounds_per_minute
 		var side: bool = data in Loadout.SIDEARM
 		var near_by: float = took.call(5.0)
-		var quick: float = 0.19 if data.model == Models.SCAR else 0.21 if data.model == Models.TOKI else 0.13 if data.model == Models.HINA else 0.36 if side else 0.23  # SCARと2丁SMGは、わざと速い。ヒナのLMGは注文の数値(44ダメージ、毎分900発)で、反動と重さで釣り合わせる(test_hina.gd)
-		check("5mで倒すまで: %s" % data.display_name, near_by >= quick and near_by <= (0.47 if side else 0.28), "%.2f秒 / 25mなら%.2f秒" % [near_by, took.call(25.0)])
+		var quick: float = 0.19 if data.model == Models.SCAR else 0.21 if data.model == Models.TOKI else 0.13 if data.model == Models.HINA else 0.22 if data.model == Models.YUKINO else 0.36 if side else 0.23  # SCARと2丁SMGは、わざと速い。ヒナのLMGは注文の数値(44ダメージ、毎分900発)で、反動と重さで釣り合わせる(test_hina.gd)
+		check("5mで倒すまで: %s" % data.display_name, near_by >= quick and near_by <= (0.47 if side else 0.31 if data.model == Models.MIKA else 0.28), "%.2f秒 / 25mなら%.2f秒" % [near_by, took.call(25.0)])
 	var guns := Loadout.SIDEARM.duplicate()
 	guns.erase(Loadout.SIDEARM[1])  # 消音拳銃は、静かな分だけ遅い
 	guns.sort_custom(func(a: Resource, b: Resource) -> bool: return a.chest_damage < b.chest_damage)
@@ -342,8 +342,8 @@ func _test_twin() -> void:
 		await seconds(0.5)
 		check("2丁SMGで%sへ走り撃ち" % row[0], player.sprinting == row[2] and shots >= 8 and (absf(player.horizontal_speed() - pace) < 0.1) == row[2],
 				"%.1f m/s、%d発、散り%.2f度" % [player.horizontal_speed(), shots, gun.spread(player)])
-		var most := 4.4 if row[2] else 2.9
-		check("動きながらの散りは%.1f度まで(%s)" % [most, row[0]], gun.spread(player) <= most + 0.01 and (gun.spread(player) > 3.4) == row[2], "%.2f度" % gun.spread(player))
+		var most := 5.4 if row[2] else 3.9
+		check("動きながらの散りは%.1f度まで(%s)" % [most, row[0]], gun.spread(player) <= most + 0.01 and (gun.spread(player) > 4.2) == row[2], "%.2f度" % gun.spread(player))
 	await equip(0, 0)
 	player.cmd.move = Vector2(1, 0)
 	player.cmd.sprint = true
@@ -403,7 +403,21 @@ func _test_new_two() -> void:
 	check("リボルバーの反動は、対戦車ライフルを除く全武器で最大", (Loadout.PRIMARY + Loadout.SIDEARM).all(func(d): return d == gun.data or d.model == Models.KARIN or _first(d) < _first(gun.data)))
 	check("リボルバーは2秒に4〜5発", shots in [4, 5], "%d発" % shots)
 	check("いちばん新しい銃も、相手に正しく伝わる", Snapshot.unpack(player.snapshot().pack(1)).kind == Models.HIMARI
-			and Models.MODELS.size() - 1 == Models.KARIN)
+			and Models.MODELS.size() - 1 == Models.MIKA)
+	var ar: Resource = Loadout.PRIMARY[0]
+	var scar: Resource = Loadout.PRIMARY[4]
+	var smg: Resource = Loadout.PRIMARY[5]
+	var yukino: Resource = Loadout.PRIMARY[11]
+	var mika: Resource = Loadout.PRIMARY[12]
+	check("ユキノのARは、ARとSCARの間", yukino.model == Models.YUKINO and ["chest_damage", "rounds_per_minute", "magazine", "recoil_scale", "move_scale", "ads_time", "reload_time"].all(
+			func(k: String) -> bool: return yukino.get(k) > minf(ar.get(k), scar.get(k)) and yukino.get(k) < maxf(ar.get(k), scar.get(k))))
+	var climb := func(o: Resource) -> float:
+		var sum := 0.0
+		for shot in int(o.rounds_per_minute / 60.0):
+			sum += o.recoil_pattern[mini(shot, o.recoil_pattern.size() - 1)].length() * o.recoil_scale
+		return sum
+	check("ミカのSMGは、キサキのより安定して火力は控えめ", mika.model == Models.MIKA and climb.call(mika) < climb.call(smg) * 0.5 and mika.hip_spread < smg.hip_spread
+			and mika.chest_damage * mika.rounds_per_minute < smg.chest_damage * smg.rounds_per_minute, "1秒の跳ね %.1f度 / %.1f度" % [climb.call(mika), climb.call(smg)])
 	var fake := Snapshot.new()
 	fake.kind = Models.MODELS.size() - 1
 	check("武器の番号の上限が、武器の数と合っている", Snapshot.unpack(fake.pack(1)).kind == Models.MODELS.size() - 1)

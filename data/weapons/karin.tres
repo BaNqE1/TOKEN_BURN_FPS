@@ -10,6 +10,7 @@ scope = true
 bolt_action = true
 move_scale = 0.75
 still_ads = true
+crouch_ads_move = 0.4
 bolt_time = 1.3
 chest_damage = 175.0
 belly_damage = 140.0

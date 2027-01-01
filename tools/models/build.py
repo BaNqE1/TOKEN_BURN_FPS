@@ -216,6 +216,18 @@ michiru = [glb_part("pump" if i == 9 else "body", "weapon", *q[2:], np.array([-0
            for i, q in enumerate(B.split(parts[0])) if i != 17]  # 17 は後ろの小さな輪。狙うと照星を隠すので外す
 michiru_images = {"weapon": glb_picture(images[0], "michiru")}
 
+# ---- 七度ユキノの自動小銃。前が -X。原点はホロサイトの窓の中心。63 は窓をふさぐ板なので外す
+parts, mats, images = glb("*shichido_yukino*.glb")
+yukino = [glb_part("mag" if i == 2 else "body", "weapon", *q[2:], np.array([-0.006, 0.054, 0]), 1.5, turn)
+          for i, q in enumerate(B.split(parts[0])) if i != 63]
+yukino_images = {"weapon": glb_picture(images[0], "yukino")}
+
+# ---- 聖園ミカの短機関銃。前が -X。原点は照星のてっぺんの高さ。弾倉は左の真横に出ている。8, 28, 29 は後ろの照準器。相手を隠すので外す
+parts, mats, images = glb("*misono_mika*.glb")
+mika = [glb_part("mag" if i in {6, 23} else "body", "weapon", *q[2:], np.array([-0.02, 0.1028, -0.06]), 1.0, turn)
+        for i, q in enumerate(B.split(parts[0])) if i not in {8, 28, 29}]
+mika_images = {"weapon": glb_picture(images[0], "mika")}
+
 # ---- ロールケーキ。輪郭線用の外側の面は使わない。原点は持つ側の端で、-Z へ伸びる
 parts, mats, images = glb("roll_cake.glb")
 cake = [glb_part("body", "weapon", *parts[0][2:], np.array([1.97, 0.055, 0]), 0.115, turn)]
@@ -307,7 +319,8 @@ for title, each in (("ヘリ", heli), ("バイク", bike), ("戦車", tank)):
     p = np.concatenate([np.array(q["pos"]).reshape(-1, 3) for q in each["parts"]])
     print(title, p.min(0).round(2), p.max(0).round(2), "判定", len(each["hulls"]), "個")
 
-json.dump({"hina": {"parts": hina, "images": hina_images},
+json.dump({"yukino": {"parts": yukino, "images": yukino_images}, "mika": {"parts": mika, "images": mika_images},
+           "hina": {"parts": hina, "images": hina_images},
            "karin": {"parts": karin, "images": karin_images},
            "michiru": {"parts": michiru, "images": michiru_images},
            "himari": {"parts": himari, "images": himari_images}, "midori": {"parts": midori, "images": midori_images},

@@ -440,6 +440,36 @@ func scar() -> AudioStreamWAV:
 	return _finish(out, 0.9, 1.0)
 
 
+## ユキノのAR: ARとSCARの間の重さ。こもった、締まりのある破裂
+func carbine() -> AudioStreamWAV:
+	var out := _blank(0.45)
+	for i in 22:
+		out[i] += 2.5 * (1.0 - i / 11.0)
+	_band(out, 0.0, 1.0, 165.0, 1400.0, 8500.0)
+	_band(out, 0.0003, 1.8, 56.0, 270.0, 2400.0)
+	_band(out, 0.001, 1.4, 33.0, 52.0, 290.0)
+	_band(out, 0.036, 0.14, 120.0, 1100.0, 4800.0)  # ボルトの往復
+	for i in out.size():
+		out[i] = tanh(out[i] * 0.95) * (1.0 + 0.8 * exp(-280.0 * i / RATE))
+	_reflect(out, [[0.011, 0.22], [0.025, 0.14], [0.045, 0.08]])
+	return _finish(out, 0.9, 1.0)
+
+
+## ミカのSMG: 古い短機関銃らしい、丸く低い「ドゥルル」。重いボルトの往復がよく聞こえる
+func burp() -> AudioStreamWAV:
+	var out := _blank(0.3)
+	for i in 18:
+		out[i] += 1.7 * (1.0 - i / 9.0)
+	_band(out, 0.0, 0.5, 220.0, 1000.0, 5000.0)
+	_band(out, 0.0003, 1.6, 72.0, 240.0, 1600.0)
+	_band(out, 0.001, 1.6, 44.0, 70.0, 300.0)
+	_band(out, 0.028, 0.34, 95.0, 450.0, 2400.0)  # ボルトの往復
+	for i in out.size():
+		out[i] = tanh(out[i] * 0.95) * (1.0 + 0.6 * exp(-300.0 * i / RATE))
+	_reflect(out, [[0.012, 0.2], [0.026, 0.11]])
+	return _finish(out, 0.84, 1.0)
+
+
 ## 短機関銃: 軽く短い「タタタ」。連射が速いので、響きはすぐ消える
 func smg() -> AudioStreamWAV:
 	var out := _blank(0.3)

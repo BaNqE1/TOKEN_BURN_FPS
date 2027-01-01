@@ -2,7 +2,7 @@ extends RefCounted
 ## ある瞬間の体の状態。通信ではこの形だけを送る(46バイト)。
 
 const SIZE := 46
-const LAST_KIND := 16  # 武器の番号の最後。gun_models.gd に足したら増やす
+const LAST_KIND := 18  # 武器の番号の最後。gun_models.gd に足したら増やす
 
 var time := 0.0
 var position := Vector3.ZERO
