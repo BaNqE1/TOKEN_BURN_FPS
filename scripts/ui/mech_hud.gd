@@ -3,6 +3,7 @@ extends Control
 
 const Look := preload("res://scripts/ui/look.gd")
 const Shell := preload("res://scripts/weapons/shell.gd")
+const Rules := preload("res://scripts/match/rules.gd")
 const NOTE_TIME := 2.6
 const WIDE := 260.0  # シールドの棒の長さ
 
@@ -58,7 +59,7 @@ func _draw() -> void:
 		_draw_shield()
 		_draw_shells()
 		_draw_sight()
-	else:
+	elif Rules.mechs_allowed():
 		_draw_streak()
 
 
