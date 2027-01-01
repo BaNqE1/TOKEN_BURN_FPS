@@ -14,6 +14,7 @@ var _time := 0.0
 var _timer := 0.0
 var _label := Label3D.new()
 var _knock_left := 0.0  # 盾がのけぞっている残り秒数
+var _knock_time := 0.0  # そののけぞりの長さ
 var _melee: Melee.MeleeData = preload("res://data/weapons/melee.tres")
 
 
@@ -38,10 +39,12 @@ func take_hit(shot: Dictionary) -> bool:
 	if soak(shot):
 		return false
 	health -= shot.damage
-	if shot.part == Melee.BLOCKED:
-		_knock_left = _melee.shield_stagger
+	var stagger: float = _melee.shield_stagger if shot.part == Melee.BLOCKED else shot.get("stagger", 0.0) if shot.part == "shield" else 0.0
+	if stagger > _knock_left:
+		_knock_time = stagger
+		_knock_left = stagger
 	_timer = 2.0
-	_label.text = "%s %s" % [part_name(shot.part), "即死" if shot.part == "head" and shot.damage >= Rules.max_health() else "のけぞった" if shot.part == Melee.BLOCKED else "防がれた" if shot.part == "shield" else "-%.0f" % shot.damage]
+	_label.text = "%s %s" % [part_name(shot.part), "即死" if shot.part == "head" and shot.damage >= Rules.max_health() else "のけぞった" if stagger > 0.0 else "防がれた" if shot.part == "shield" else "-%.0f" % shot.damage]
 	if health > 0.001:
 		return false
 	visible = false
@@ -62,7 +65,7 @@ func _process(delta: float) -> void:
 			_label.text = ""
 	if _knock_left > 0.0:
 		_knock_left = maxf(0.0, _knock_left - delta)
-		pose.knock = Melee.knock(_knock_left, _melee.shield_stagger)
+		pose.knock = Melee.knock(_knock_left, _knock_time)
 		apply_pose()
 	if strafe > 0.0:
 		_time += delta

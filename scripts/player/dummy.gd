@@ -21,6 +21,8 @@ const PARTS := {
 	"shin_l": [0.06, BodyPose.SHIN], "shin_r": [0.06, BodyPose.SHIN],
 }
 
+const RIGHT_GRIP := Vector3(0, -0.13, 0.07)  # 銃の位置から見た右手(body_pose.gd と同じ)
+
 enum Body { DUMMY, PERSON }
 
 @export var body := Body.DUMMY
@@ -33,6 +35,7 @@ var gun_kind := 0     # gun_models.gd の番号
 var guard := -1.0     # 盾の構え。1=構える 0=下げる。負なら盾を持っていない
 var swing := -1.0     # 近接攻撃の進み具合 0..1。負なら振っていない
 var mech: Mech        # 乗っているメカ。いなければ null。付け外しは mechs.gd
+var _raise := 0.0     # 長い銃の銃口を、壁に刺さらないように上げている角度
 var _cake: Node3D
 var _shield: Node3D
 var _segments := {}
@@ -110,6 +113,8 @@ func hold(kind: int) -> void:
 		pose.left_grip = Vector3(-TokiModel.APART, -0.13, 0.07)
 	gun.queue_free()
 	gun = GunModels.create(kind)
+	pose.reach += gun.reach
+	pose.left_grip += gun.support
 	add_child(gun)
 
 
@@ -119,6 +124,11 @@ func apply_pose() -> void:
 	pose.boots = 0.0
 	if mech:
 		Mech.seat(pose)
+	_raise = lerpf(_raise, _wall_raise(), 0.3)
+	var tip := Basis(Vector3.RIGHT, _raise)
+	var grip := pose.head() + pose.look_basis() * (BodyPose.GUN + pose.reach + RIGHT_GRIP)
+	if _raise > 0.01 and mech == null:
+		pose.left_at = grip + pose.look_basis() * tip * (pose.left_grip - RIGHT_GRIP)
 	if guard >= 0.0:
 		var plate := pose.shield(guard)
 		pose.left_at = plate * Vector3(-0.1, 0.02, 0.12)
@@ -144,7 +154,7 @@ func apply_pose() -> void:
 	_segments = _figure.apply(pose) if _figure else pose.segments()
 	if mech:
 		mech.follow(pose)
-	gun.transform = Transform3D(look, pose.head() + look * (BodyPose.GUN + pose.reach + gun.held))
+	gun.transform = Transform3D(look * tip, grip + look * tip * (gun.held - RIGHT_GRIP))
 	for part_name in _segments:
 		var from: Vector3 = _segments[part_name][0]
 		var to: Vector3 = _segments[part_name][1]
@@ -153,6 +163,23 @@ func apply_pose() -> void:
 			up = -up  # カプセルは上下対称。真下向きの計算の乱れを避ける
 		var basis := Basis(Quaternion(Vector3.UP, up))
 		parts[part_name].transform = Transform3D(basis, (from + to) * 0.5)
+
+
+## 長い銃が目の前の壁に刺さらないように、銃口を上げる角度
+func _wall_raise() -> float:
+	if gun.barrel <= 0.0 or not is_inside_tree():
+		return 0.0
+	var look := pose.look_basis()
+	var from := pose.head() + look * (BodyPose.GUN + pose.reach + RIGHT_GRIP)
+	var start := pose.head()
+	start.y = from.y
+	var way := (from + look * Vector3.FORWARD * gun.barrel) - start
+	var hit := get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(global_transform * start, global_transform * (start + way), 1))
+	if hit.is_empty():
+		return 0.0
+	var room := (global_transform * from).distance_to(hit.position) - 0.05
+	return clampf(acos(clampf(room / gun.barrel, 0.0, 1.0)), 0.0, maxf(0.0, 1.45 - pose.pitch))
 
 
 ## 敵か味方かで色を変える(キャラだけ)
