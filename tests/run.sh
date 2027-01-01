@@ -17,7 +17,7 @@ one() {
   wait $pid 2>/dev/null
   echo "== $1 (${SECONDS}秒)  OK $(grep -c '^OK' "$out")"; grep -vE "^OK|^Godot|^$" "$out"; rm "$out"
 }
-for t in test_movement test_weapon test_arena test_arena_02 test_sidearm test_audio test_person test_maps test_gear test_office; do one $t & jobs_+=($!); done; wait "${jobs_[@]}"
+for t in test_movement test_weapon test_arena test_arena_02 test_sidearm test_audio test_person test_maps test_gear test_office test_academy; do one $t & jobs_+=($!); done; wait "${jobs_[@]}"
 echo "== 通信"  # 時間を測るので、他のテストと重ねず、優先度も下げない(ゲーム2つだけ)
 kill $low
 PYTHONIOENCODING=utf-8 python tests/net_check.py
