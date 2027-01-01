@@ -6,4 +6,4 @@
 script = ExtResource("1")
 damage = 100.0
 reach = 2.1
-shield_stagger = 2.5
+shield_stagger = 1.25

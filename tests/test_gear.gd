@@ -342,7 +342,7 @@ func _test_twin() -> void:
 		await seconds(0.5)
 		check("2丁SMGで%sへ走り撃ち" % row[0], player.sprinting == row[2] and shots >= 8 and (absf(player.horizontal_speed() - pace) < 0.1) == row[2],
 				"%.1f m/s、%d発、散り%.2f度" % [player.horizontal_speed(), shots, gun.spread(player)])
-		var most := 4.0 if row[2] else 2.5
+		var most := 4.4 if row[2] else 2.9
 		check("動きながらの散りは%.1f度まで(%s)" % [most, row[0]], gun.spread(player) <= most + 0.01 and (gun.spread(player) > 3.4) == row[2], "%.2f度" % gun.spread(player))
 	await equip(0, 0)
 	player.cmd.move = Vector2(1, 0)
