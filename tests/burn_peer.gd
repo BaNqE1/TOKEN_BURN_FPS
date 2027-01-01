@@ -11,7 +11,7 @@ var felled := []
 func _ready() -> void:
 	people = 3
 	super()
-	Settings.primary = 8 if me != 1 else 0
+	Settings.primary = 7 if me != 1 else 0
 	main.apply_loadout()
 	game.felled.connect(func(who: int, victim: int, part: String, info: int) -> void:
 		felled.append("%s>%s:%s%s" % [who_is(who), who_is(victim), part, "+炎" if "fire" in Info.marks(info, part) else ""]))

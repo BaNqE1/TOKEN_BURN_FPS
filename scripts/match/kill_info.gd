@@ -40,7 +40,7 @@ static func weapon_name(info: int, part: String) -> String:
 
 ## 使った銃の数値。なければ null
 static func gun(info: int) -> Resource:
-	for data: Resource in Loadout.PRIMARY + Loadout.SIDEARM:
+	for data: Resource in Loadout.PRIMARY + Loadout.SIDEARM + [Loadout.TWIN]:
 		if data.model == info & 0xFF:
 			return data
 	return null

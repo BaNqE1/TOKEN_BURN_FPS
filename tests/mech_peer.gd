@@ -32,8 +32,9 @@ func _ready() -> void:
 	game.phase_changed.connect(_on_phase)
 	game.felled.connect(func(who: int, victim: int, part: String, _info: int) -> void:
 		line(["felled%d" % game.round_id, NAMES.find(Net.name_of(who)), NAMES.find(Net.name_of(victim)), part]))
-	main.mechs.told.connect(func(text: String, kind: int) -> void:
-		line(["told%d" % game.round_id, kind, text]))
+	for each: Node in [main.mechs, main.streaks.twins]:
+		each.told.connect(func(text: String, kind: int) -> void:
+			line(["told%d" % game.round_id, kind, text]))
 	get_tree().create_timer(31.0).timeout.connect(func() -> void: get_tree().quit(2))
 	if me == 0:
 		Net.host_ip(int(a[1]))
@@ -132,5 +133,10 @@ func _on_phase(phase: int) -> void:
 			var ids := Net.roster.keys()
 			ids.sort()
 			line(["damage", " ".join(ids.map(func(id: int) -> String: return str(game.stats.of(id)[3]))), ids.reduce(func(sum: int, id: int) -> int: return sum + game.stats.of(id)[3], 0)])
-			await wait(0.4)
+			if me == 1:
+				main.streaks.twins.held = true
+				main.streaks.twins.press()
+			await wait(0.5)
+			line(["twin", player.weapon.data.model if me == 1 else body(1).gun_kind])
+			await wait(0.3)
 			get_tree().quit()

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/match/twin_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/weapons/twin.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "トキの2丁SMG"
+action = "twin"
+icon = "13"
+kills_needed = 4
+verb = "持つ"
+alert = "%sがトキの2丁SMGを手にした"
+gun = ExtResource("2")

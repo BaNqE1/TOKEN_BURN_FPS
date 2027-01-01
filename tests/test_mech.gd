@@ -296,11 +296,12 @@ func _test_streak() -> void:
 	check("ラウンドをまたいで3人で呼べる", mechs.held and mechs.why_not() == "", mechs.why_not())
 	drones.held = false
 	game.felled.emit(me, 2, "head", 0)
-	check("3人の次は1人目から。同じ相手を2回は数えない", streaks.count == 1 and drones.left == 1 and not drones.held)
+	check("4人で一回り。同じ相手を2回は数えない", streaks.count == 0 and streaks.twins.held and drones.left == 2 and not drones.held)
 	game.felled.emit(me, 2, "head", 0)
-	check("続けて5人目で、もう一度ドローン", drones.held)
+	game.felled.emit(me, 2, "head", 0)
+	check("続けて6人目で、もう一度ドローン", drones.held)
 	drones.held = false
-	check("使った後は、次の周までの人数が出る", drones.left == 3 and streaks.count == 2, str(drones.left))
+	check("使った後は、次の周までの人数が出る", drones.left == 4 and streaks.count == 2, str(drones.left))
 	game.phase = game.Phase.OVER
 	mechs.press()
 	check("撃ち合いの間だけ呼べる", "撃ち合い" in mechs.why_not() and player.mech == null and mechs.held)
@@ -379,7 +380,6 @@ func _test_rules() -> void:
 			and ar.final_damage(Mech.HEAD, 5.0, 1.0) == ar.chest_damage * 2.0, "%.1f" % (mechs.data.direct_damage * mechs.data.power()))
 	check("ARの弾倉1つ分で、シールドを壊せる", ar.chest_damage * ar.magazine >= 500.0)
 	check("キルログに、メカの榴弾の名前と絵がある", KillInfo.weapon_name(0, "shell") == "メカの榴弾" and KillInfo.icon(0, "shell") != null and KillInfo.marks(0, "shell").is_empty())
-	check("キーの一覧にあり、初期は X", Settings.ACTIONS.mech[1] == [KEY_X])
 
 
 func _test_maps() -> void:

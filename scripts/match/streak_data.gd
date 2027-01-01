@@ -2,7 +2,8 @@ extends Resource
 ## キルストリーク1つに共通の数値と言葉。data/*.tres をGodotで開くと、画面から変更できる。
 
 @export var title := ""             ## 画面に出す名前
-@export var action := ""            ## 呼ぶキー(settings.gd の STREAKS)。ほかの人への知らせの名前にも使う
+@export var action := ""            ## ほかの人への知らせの名前(net.gd の RELAYED)
+@export var icon := ""              ## 選ぶサークルに出す絵(models/icons)
 @export var kills_needed := 3       ## 倒れずに何人倒すと呼べるか
 @export var kill_part := ""         ## これで倒したときの部位の名前
 @export var chains := true          ## これで倒した分も、次のキルストリークの数に入れるか

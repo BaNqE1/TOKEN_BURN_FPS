@@ -6,7 +6,7 @@ const Models := preload("res://scripts/weapons/gun_models.gd")
 const Rules := preload("res://scripts/match/rules.gd")
 const Snapshot := preload("res://scripts/net/snapshot.gd")
 const Dummy := preload("res://scripts/player/dummy.gd")
-const LMG := 9
+const LMG := 8
 const LANE := Vector3(-11, 0, 6.5)
 
 var gun: Node

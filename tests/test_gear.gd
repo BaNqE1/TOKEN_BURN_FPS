@@ -20,7 +20,7 @@ func _run() -> void:
 	await _test_new_guns()
 	await _test_refit()
 	await _test_new_two()
-	await _test_twin()
+	await _test_smg()
 	_test_balance()
 	await _test_kill_info()
 	await _test_shield()
@@ -155,7 +155,7 @@ func _test_new_guns() -> void:
 	await seconds(1.0)
 	player.cmd.fire = false
 	check("SMGは1秒に15発前後", shots in [15, 16], "%d発" % shots)
-	check("SMGは2丁SMGの次に連射が速く、初弾の跳ねも連射の跳ねもARより大きい", Loadout.PRIMARY.all(func(d): return d.shield or d.model == Models.TOKI or d.rounds_per_minute <= gun.data.rounds_per_minute)
+	check("選べる銃では、SMGがいちばん連射が速く、初弾の跳ねも連射の跳ねもARより大きい", Loadout.PRIMARY.all(func(d): return d.shield or d.rounds_per_minute <= gun.data.rounds_per_minute)
 			and _first(gun.data) > _first(Loadout.PRIMARY[0]) * 3.0 and _first(gun.data) > gun.data.recoil_pattern[1].y * gun.data.recoil_scale * 1.5
 			and _climb(gun.data) > _climb(Loadout.PRIMARY[0]) * 1.5, "1秒の跳ね %.1f / AR %.1f" % [_climb(gun.data), _climb(Loadout.PRIMARY[0])])
 	await pick(1)
@@ -224,7 +224,7 @@ func _test_balance() -> void:
 		var took := func(at: float) -> float: return (ceilf(100.0 / data.final_damage("chest", at, 1.0) - 0.0001) - 1.0) * 60.0 / data.rounds_per_minute
 		var side: bool = data in Loadout.SIDEARM
 		var near_by: float = took.call(5.0)
-		var quick: float = 0.19 if data.model == Models.SCAR else 0.21 if data.model == Models.TOKI else 0.13 if data.model == Models.HINA else 0.22 if data.model == Models.YUKINO else 0.36 if side else 0.23  # SCARと2丁SMGは、わざと速い。ヒナのLMGは注文の数値(44ダメージ、毎分900発)で、反動と重さで釣り合わせる(test_hina.gd)
+		var quick: float = 0.19 if data.model == Models.SCAR else 0.13 if data.model == Models.HINA else 0.22 if data.model == Models.YUKINO else 0.36 if side else 0.23  # SCARは、わざと速い。ヒナのLMGは注文の数値(44ダメージ、毎分900発)で、反動と重さで釣り合わせる(test_hina.gd)
 		check("5mで倒すまで: %s" % data.display_name, near_by >= quick and near_by <= (0.47 if side else 0.31 if data.model == Models.MIKA else 0.28), "%.2f秒 / 25mなら%.2f秒" % [near_by, took.call(25.0)])
 	var guns := Loadout.SIDEARM.duplicate()
 	guns.erase(Loadout.SIDEARM[1])  # 消音拳銃は、静かな分だけ遅い
@@ -295,55 +295,10 @@ func _test_refit() -> void:
 	check("次のラウンドで替わる", gun.data.model == Models.SNIPER and gun.ammo == 5)
 
 
-## 2丁SMGと、体力が多いときのSMGの反動
-func _test_twin() -> void:
+## 走れる向きと、体力が多いときのSMGの反動
+func _test_smg() -> void:
 	const Rules := preload("res://scripts/match/rules.gd")
-	await equip(7, 0)
 	var gun: Node = player.weapon
-	var view: Node = player._view_model
-	view._hold(Models.TOKI)  # テストでは画面の銃が自動では替わらない
-	check("2丁SMGは20ダメージ、40発、近くの胴に5発", gun.data.model == Models.TOKI and gun.ammo == 40 and gun.data.chest_damage == 20.0 and ceili(100.0 / gun.data.final_damage("chest", 5.0, 1.0) - 0.0001) == 5)
-	check("相手にも2丁SMGと伝わる", Snapshot.unpack(player.snapshot().pack(1)).kind == Models.TOKI)
-	await seconds(0.6)
-	var hip: float = gun.spread(player)
-	player.cmd.ads = true
-	await seconds(0.4)
-	var aimed: float = gun.spread(player)
-	check("狙うと散りが半分に狭まるが、0にはならない", player.ads == 1.0 and is_equal_approx(aimed, hip * 0.5), "%.2f度 → %.2f度" % [hip, aimed])
-	check("狙っても拡大しない", gun.data.ads_zoom == 1.0 and not gun.data.scope)
-	var sides: Array[float] = []
-	var spy := func(_s: Dictionary) -> void: sides.append(signf(view.model.muzzle.x))
-	gun.fired.connect(spy)
-	player.cmd.fire = true
-	await seconds(1.0)
-	player.cmd.fire = false
-	gun.fired.disconnect(spy)
-	var turns := range(1, sides.size()).all(func(i: int) -> bool: return sides[i] != 0.0 and sides[i] == -sides[i - 1])
-	check("1秒に18発前後、左右交互に撃つ", sides.size() in [18, 19] and turns, "%d発" % sides.size())
-	check("撃ち続けると少し広がる", gun.spread(player) > aimed)
-	player.cmd.ads = false
-	player.cmd.reload = true
-	await ticks(1)
-	player.cmd.reload = false
-	await seconds(1.85)
-	view.model.animate(0.01, 0.3)
-	var fell: bool = view.model.mags.all(func(m: Node3D) -> bool: return m.position.y < -0.1)
-	view.model.animate(0.01, -1.0)
-	check("リロードで弾倉が落ち、40発と弾倉が戻る", fell and gun.ammo == 40 and view.model.mags.all(func(m: Node3D) -> bool: return m.visible and m.position == Vector3.ZERO))
-
-	# 走りながら撃つ。前、横、斜め前は走れて、後ろは走れない
-	var pace: float = player.config.sprint_speed * gun.data.move_scale
-	for row: Array in [["前", Vector2(0, 1), true], ["右", Vector2(1, 0), true], ["左", Vector2(-1, 0), true], ["斜め前", Vector2(-0.7, 0.7), true], ["後ろ", Vector2(0, -1), false], ["斜め後ろ", Vector2(0.7, -0.7), false]]:
-		await reset(Vector3(-11, 0, 6.5), atan2(-row[1].y, row[1].x))  # どの向きでも、東の空いた道へ進む
-		player.cmd.move = row[1]
-		player.cmd.sprint = true
-		player.cmd.fire = true
-		shots = 0
-		await seconds(0.5)
-		check("2丁SMGで%sへ走り撃ち" % row[0], player.sprinting == row[2] and shots >= 8 and (absf(player.horizontal_speed() - pace) < 0.1) == row[2],
-				"%.1f m/s、%d発、散り%.2f度" % [player.horizontal_speed(), shots, gun.spread(player)])
-		var most := 5.4 if row[2] else 3.9
-		check("動きながらの散りは%.1f度まで(%s)" % [most, row[0]], gun.spread(player) <= most + 0.01 and (gun.spread(player) > 4.2) == row[2], "%.2f度" % gun.spread(player))
 	await equip(0, 0)
 	player.cmd.move = Vector2(1, 0)
 	player.cmd.sprint = true
@@ -407,8 +362,8 @@ func _test_new_two() -> void:
 	var ar: Resource = Loadout.PRIMARY[0]
 	var scar: Resource = Loadout.PRIMARY[4]
 	var smg: Resource = Loadout.PRIMARY[5]
-	var yukino: Resource = Loadout.PRIMARY[11]
-	var mika: Resource = Loadout.PRIMARY[12]
+	var yukino: Resource = Loadout.PRIMARY[10]
+	var mika: Resource = Loadout.PRIMARY[11]
 	check("ユキノのARは、ARとSCARの間", yukino.model == Models.YUKINO and ["chest_damage", "rounds_per_minute", "magazine", "recoil_scale", "move_scale", "ads_time", "reload_time"].all(
 			func(k: String) -> bool: return yukino.get(k) > minf(ar.get(k), scar.get(k)) and yukino.get(k) < maxf(ar.get(k), scar.get(k))))
 	var climb := func(o: Resource) -> float:

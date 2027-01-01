@@ -79,6 +79,11 @@ func refit(primary: WeaponData, sidearm: WeaponData) -> void:
 	_draw()
 
 
+## 次に持つとき、弾がいっぱいの状態から始める
+func forget(gun: WeaponData) -> void:
+	_kept.erase(gun.model)
+
+
 ## 持ち替える。リロードは中断し、残弾は銃ごとに覚えておく
 func select(next: int) -> void:
 	if next == slot or next < 0 or next >= slots.size():
@@ -188,7 +193,7 @@ func tick(delta: float, player: Node) -> void:
 				reload_step.emit(sound)
 		if change_left <= 0.0:
 			change_left = 0.0
-			_change(player.weapon_data)
+			_change(player.main_gun())
 	elif player.cmd.ammo and player.can_change_ammo():
 		start_change()
 

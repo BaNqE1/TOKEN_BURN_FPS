@@ -53,5 +53,5 @@ got = [r[:5] for r in every(range(3), "end", 21)]
 check("ホストが観戦していても決着する", got == [["21", "1", "kill", "0", "1"]] * 3, str(got))
 check("決着の画面に勝った人の名前が出る", get(0, "head", 21)[1].startswith("プレイヤー2 の勝利"), str(get(0, "head", 21)))
 same("観戦の人は「もう一度」を押せない", range(3), "done", ["true", "1"])
-check("2丁SMGの銃声が、別の銃に化けない", get(0, "kinds") == ["13"] and get(2, "kinds") == ["13"], str(every(range(3), "kinds")))
+check("SMGの銃声が、別の銃に化けない", get(0, "kinds") == ["10"] and get(2, "kinds") == ["10"], str(every(range(3), "kinds")))
 print(f"失敗: {bad}件")

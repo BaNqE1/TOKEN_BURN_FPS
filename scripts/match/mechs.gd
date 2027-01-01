@@ -130,7 +130,7 @@ func _leave(body: Dummy, wreck: bool) -> void:
 	mech.queue_free()
 	if body == _main.player._dummy:
 		var player: Player = _main.player
-		player.guard = 0.0 if player.weapon_data.shield else -1.0
+		player.guard = 0.0 if player.main_gun().shield else -1.0
 		player._fire_block = 0.25
 		if wreck:
 			Sfx.own("shield_break", -2.0)

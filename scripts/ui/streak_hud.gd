@@ -78,6 +78,7 @@ func _draw_rows() -> void:
 	if not practice and not main.game.running():
 		return
 	var at := Vector2(40, size.y - (190 if player.mech else 122))
+	var hint := false
 	for each: Streak in streaks.list:
 		if each.active():
 			if each.status() != "":
@@ -85,7 +86,10 @@ func _draw_rows() -> void:
 				at.y -= ROW
 		elif not player.dead and not player.mech or each.held and not player.dead:
 			_draw_row(each, at, practice)
+			hint = hint or practice or each.held
 			at.y -= ROW
+	if hint:
+		_text(at + Vector2(-10, 4), "%s を押しながらマウスで選ぶ%s" % [Settings.key_name("streak"), "(練習ではいつでも)" if practice else ""], 15, Color(1, 1, 1, 0.85))
 
 
 func _draw_row(each: Streak, at: Vector2, practice: bool) -> void:
@@ -96,6 +100,6 @@ func _draw_row(each: Streak, at: Vector2, practice: bool) -> void:
 		_diamond(at, 10.0, Color(Look.YELLOW, beat) if ready else Look.BLUE.lightened(0.15), ready or i < need - each.left)
 		at.x += 23
 	if ready:
-		_text(at + Vector2(0, 7), "%s  %sを%s%s" % [Settings.key_name(each.info.action), each.info.title, each.info.verb, "(練習ではいつでも)" if practice else ""], 19, Look.YELLOW)
+		_text(at + Vector2(0, 7), each.info.title, 19, Look.YELLOW)
 	else:
 		_text(at + Vector2(0, 6), each.info.title, 15, Color(1, 1, 1, 0.6))

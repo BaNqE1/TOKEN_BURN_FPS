@@ -12,8 +12,8 @@ const INTERVAL := 1.0 / 60.0
 const MAX_DELAY := 0.12
 const MAX_PREDICT := 0.06    # 途切れたとき、速度で先を補う上限
 const START_SKIP := 12
-const TAG_SIZE := 0.0011      # 名前の大きさ
-const TAG_DEAD := 0.45       # 倒れた人の名前は、この割合まで小さくする
+const TAG_SIZE := 0.0007     # 名前の大きさ
+const VANISH := 0.15         # 倒れ込んだ体が消えるまで。跡には skulls.gd の印が残る
 const TELEPORT := 2.0        # これ以上離れたら、滑らせずに瞬間移動させる
 
 var config: MovementConfig = preload("res://data/movement.tres")
@@ -33,6 +33,7 @@ var on_hit := func(_id: int, _part: String, _damage: float, _killed: bool, _info
 var tag := Label3D.new()     # 味方の名前。壁越しにも見える
 var _bubble: MeshInstance3D  # protect の間、体を包む光
 var _fall := 0.0
+var _gone := 0.0             # 倒れた体が消えた度合い 0..1
 var _states: Array = []
 var _sounds := BodySounds.new()
 var _effects := Effects.new()
@@ -70,6 +71,7 @@ func revive() -> void:
 	playing = true
 	_out = false
 	_fall = 0.0
+	_gone = 0.0
 
 
 ## 途中で復活した。新しい位置の知らせが届くまでは、倒れた所に立って見えないように隠す
@@ -154,6 +156,7 @@ func _process(delta: float) -> void:
 		_states.pop_front()
 	var state := _sample(want)
 	_fall = move_toward(_fall, 1.0 if dead else 0.0, delta / 0.35)
+	_gone = move_toward(_gone, 1.0, delta / VANISH) if _fall >= 1.0 else 0.0
 	_show(state)
 	for sound: Array in _sounds.update(delta, state.velocity, state.state, state.eye_height):
 		if mech == null or sound[0] != "step":
@@ -197,10 +200,9 @@ func _sample(want: float) -> Snapshot:
 func _show(state: Snapshot) -> void:
 	visible = true
 	var turn := Basis(Vector3.UP, state.yaw) * Basis(Vector3.RIGHT, _fall * _fall * PI / 2)  # 倒れたら後ろへ
-	global_transform = Transform3D(turn, state.position + Vector3.UP * 0.17 * _fall)
+	global_transform = Transform3D(turn.scaled_local(Vector3.ONE * (1.0 - 0.9 * _gone)), state.position + Vector3.UP * 0.17 * _fall)
 	tag.position.y = state.eye_height + 0.62  # 輪より上
-	tag.pixel_size = TAG_SIZE * (TAG_DEAD if dead else 1.0)
-	tag.transparency = 0.4 if dead else 0.0
+	tag.transparency = 1.0 if dead else 0.0
 	pose.set_stance(state.eye_height, config)
 	pose.lean = state.lean
 	pose.pitch = state.pitch
@@ -213,6 +215,9 @@ func _show(state: Snapshot) -> void:
 		Sfx.at("swing", state.position + Vector3.UP * 1.3, 14.0)
 	swing = state.swing if not dead else -1.0
 	apply_pose()
+	_figure.visible = _gone < 1.0
+	if _gone >= 1.0:
+		gun.visible = false
 	if dead:
 		_figure.show_halo(false)
 	if protect > 0.0 and _bubble == null:

@@ -19,6 +19,11 @@ func _go() -> void:
 	things["grenade"] = preload("res://scripts/weapons/grenade_model.gd").new()
 	things["shell"] = preload("res://scripts/weapons/shell.gd").make_model()
 	things["drone"] = preload("res://models/drone.scn").instantiate()
+	var mech: Node3D = load("res://scripts/player/mech.gd").new()  # 音を使うので、始まってから読む
+	mech._bubble.visible = false
+	mech._beam.visible = false
+	mech.boarding = 0.0
+	things["mech"] = mech  # 選ぶサークルにだけ出す。背が高いので、絵も大きく作る
 	var only := OS.get_cmdline_user_args()  # 名前を付けると、その絵だけ作る
 	for title: String in things.keys():
 		if not only.is_empty() and not title in only:
@@ -44,6 +49,8 @@ func _go() -> void:
 			it.flash.visible = false
 		if title == "melee":
 			it.rotation_degrees = Vector3(0, -48, 0)  # 切り口の渦が見える向き
+		if title == "mech":
+			it.rotation_degrees = Vector3(0, -60, 0)
 		await process_frame
 		var bounds := AABB()
 		for mesh: MeshInstance3D in it.find_children("*", "MeshInstance3D", true, false):
@@ -59,7 +66,7 @@ func _go() -> void:
 		var image := view.get_texture().get_image()
 		image.convert(Image.FORMAT_RGBA8)
 		image = image.get_region(image.get_used_rect())
-		var fit := minf(BOX.x / image.get_width(), BOX.y / image.get_height())
+		var fit := minf(BOX.x / image.get_width(), BOX.y * (2.0 if title == "mech" else 1.0) / image.get_height())
 		image.resize(maxi(1, roundi(image.get_width() * fit)), maxi(1, roundi(image.get_height() * fit)), Image.INTERPOLATE_LANCZOS)
 		# 暗い銃でも見えるように、明るい灰色から白の濃淡にする
 		for x in image.get_width():

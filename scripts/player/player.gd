@@ -20,7 +20,9 @@ signal respawn_pressed
 signal used
 signal threw(from: Vector3, velocity: Vector3)
 signal watch_next
-signal streak_pressed(action: String)  # キルストリークのキー
+signal streak_key(down: bool)  # キルストリークを選ぶキー
+signal pick_moved(by: Vector2)  # 選んでいる間のマウスの動き
+signal pick_clicked(use: bool)
 signal swung(from: Vector3, to: Vector3)  # ロールケーキが届く範囲。窓を割る
 signal crashed(from: Vector3, to: Vector3)  # 割れていない窓へ飛び込んだ。体が通る範囲
 signal struck(shot: Dictionary)  # ロールケーキが誰かに当たった
@@ -59,6 +61,7 @@ class Command:
 
 @export var config: MovementConfig
 @export var weapon_data: Weapon.WeaponData
+var lent: Weapon.WeaponData   # キルストリークで手にした主武器。倒れるか、次のラウンドまで
 @export var sidearm_data: Weapon.WeaponData = preload("res://data/weapons/pistol.tres")
 @export var local_input := true
 
@@ -127,6 +130,8 @@ var _vault_top := 0.0
 var _vault_time := 0.4
 var _vault_shift := Vector3.ZERO  # 窓の桟などをよけて、横へずれる分
 var _phase := 0.0
+var picking := false        # キルストリークを選ぶサークル(streak_wheel.gd)を開いている
+var _hush := false          # サークルを閉じた後、射撃と狙うキーから指が離れるまで
 var _sprint_latch := false  # トグル式のとき、走り続けているか
 var _sprint_grace := 0.0    # 走れない向きになっても、これだけは待つ(左右の切り返しで止まらない)
 var _lean_latch := 0.0  # トグル式のとき、傾いたままの向き
@@ -176,8 +181,31 @@ func choose(primary: int, sidearm: int, now := false) -> void:
 	sidearm_data = Loadout.SIDEARM[Loadout.sidearm_for(primary, sidearm)]
 	if not now or dead:
 		return
-	weapon.refit(weapon_data, sidearm_data)
-	if not weapon_data.shield:
+	_refit()
+
+
+## いま持つ主武器
+func main_gun() -> Weapon.WeaponData:
+	return lent if lent else weapon_data
+
+
+## 主武器を、しばらくこの銃に替える。null なら選んだ銃に戻す
+func lend(gun: Weapon.WeaponData) -> void:
+	if lent == gun:
+		return
+	lent = gun
+	if dead:
+		return
+	if gun:
+		weapon.forget(gun)
+	_refit()
+	if gun:
+		weapon.select(0)
+
+
+func _refit() -> void:
+	weapon.refit(main_gun(), sidearm_data)
+	if not main_gun().shield:
 		guard = -1.0
 	elif guard < 0.0 and mech == null:
 		guard = 0.0  # 下げた所から構える
@@ -219,6 +247,7 @@ func snapshot() -> Snapshot:
 func respawn() -> void:
 	global_position = _spawn.origin
 	_ground_y = _spawn.origin.y
+	lent = null
 	weapon.setup(weapon_data, sidearm_data)
 	guard = 1.0 if weapon_data.shield and mech == null else -1.0
 	grenades = grenade.per_round
@@ -420,6 +449,14 @@ func eye_position() -> Vector3:
 func _unhandled_input(event: InputEvent) -> void:
 	if not local_input or not Settings.mouse_held():
 		return
+	if event.is_action("streak") and not event.is_echo():
+		streak_key.emit(event.is_pressed())
+	if picking:
+		if event is InputEventMouseMotion:
+			pick_moved.emit(event.screen_relative)
+		elif event.is_action_pressed("fire") or event.is_action_pressed("ads"):
+			pick_clicked.emit(event.is_action_pressed("fire"))
+		return
 	if event is InputEventMouseMotion:
 		# 物理フレームを待たずに視点へ反映する
 		var scale := Settings.DEG_PER_COUNT * Settings.sensitivity
@@ -439,9 +476,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		third_person = not third_person
 	elif event.is_action_pressed("respawn"):
 		respawn_pressed.emit()
-	for action: String in Settings.STREAKS:
-		if event.is_action_pressed(action):
-			streak_pressed.emit(action)
 	if dead and event.is_action_pressed("fire"):
 		watch_next.emit()
 
@@ -459,6 +493,14 @@ func _read_input() -> void:
 	cmd.ads = Input.is_action_pressed("ads")
 	cmd.fire = Input.is_action_pressed("fire")
 	cmd.fire_pressed = Input.is_action_just_pressed("fire")
+	if picking:
+		_hush = true
+	elif not cmd.fire and not cmd.ads:
+		_hush = false
+	if _hush:  # サークルを閉じたクリックで撃たないよう、指を離すまで待つ
+		cmd.ads = false
+		cmd.fire = false
+		cmd.fire_pressed = false
 	cmd.reload = Input.is_action_just_pressed("reload")
 	cmd.ammo = Input.is_action_just_pressed("ammo")
 	cmd.grenade = Input.is_action_just_pressed("grenade")
@@ -898,7 +940,7 @@ func _process(delta: float) -> void:
 	var pose := _make_pose(lerpf(_prev_eye, eye_height, f), lerpf(_prev_lean, lean, f))
 	var head := at + turn * pose.head()
 
-	_dummy.visible = third_person or not local_input
+	_dummy.visible = (third_person or not local_input) and _fall < 1.0
 	if _dummy.visible:
 		_dummy.hold(weapon.data.model)
 		_dummy.guard = guard if not dead else -1.0

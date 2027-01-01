@@ -8,7 +8,7 @@ const Tram := preload("res://scripts/map/academy_tram.gd")
 const Gondola := preload("res://scripts/map/brazil_gondola.gd")
 const LANE := Vector3(-11, 0, 6.5)
 const EAST := -PI / 2
-const ID := 10  # Loadout.PRIMARY の番号
+const ID := 9  # Loadout.PRIMARY の番号
 
 var gun: Node
 var data: Resource = Loadout.PRIMARY[ID]

@@ -13,13 +13,13 @@ signal event_received(title: String, data: Array, who: int)
 signal shot_received(who: int, ends: PackedVector3Array, kind: int)
 
 const APP_ID := 480          # Valve のテスト用ID
-const PROTOCOL := 36         # 通信の形を変えたら増やす。違う版同士はつながない
+const PROTOCOL := 37         # 通信の形を変えたら増やす。違う版同士はつながない
 const PORT := 24567
 const MAX_PLAYERS := 8
 const Snapshot := preload("res://scripts/net/snapshot.gd")
 const WATCH := 2             # team がこれなら観戦。試合には出ず、両チームを見る
 const TEAM_SIZE := 5         # 片方のチームの上限。5対3なども可
-const RELAYED := ["hit", "grenade", "burst", "mech", "shell", "shell_burst", "smash", "exposed", "drone", "drone_at", "drone_shot", "drone_hit", "drone_end"]  # 参加者が送ったとき、ホストがほかの全員へも配る出来事
+const RELAYED := ["hit", "grenade", "burst", "mech", "shell", "shell_burst", "smash", "exposed", "drone", "drone_at", "drone_shot", "drone_hit", "drone_end", "twin"]  # 参加者が送ったとき、ホストがほかの全員へも配る出来事
 const JOIN_TIMEOUT := 20.0
 const DIGITS := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 

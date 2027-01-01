@@ -1,7 +1,7 @@
 extends "res://tests/team_peer.gd"
 ## 3人の部屋で、1対1と観戦、交代を通すテストの1つ。watch_check.py が起動する。引数は team_peer.gd と同じ
 ## 1試合目: 2が観戦に回り、0が1を倒す。1が待機画面へ戻ると全員が戻る
-## 2試合目: 2がホストの0と交代。1が2丁SMGで2を倒し、1本先取で決着。観戦のホストは「もう一度」を押せない
+## 2試合目: 2がホストの0と交代。1がSMGで2を倒し、1本先取で決着。観戦のホストは「もう一度」を押せない
 
 var kinds := []
 var bout := 1
@@ -58,7 +58,7 @@ func _ready() -> void:
 	await wait(0.4)
 	line(["lobby", main.lobby.visible, Net.paired(), Net.roster.size(), Net.spectating()])
 	if me == 1:
-		Settings.primary = 7
+		Settings.primary = 5
 		main.apply_loadout()
 	if me == 2:
 		main._ask_seat(1)  # ホストと交代

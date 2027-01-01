@@ -10,7 +10,6 @@ const LEVELS := {
 	"gun": "自分の銃声", "gun_other": "ほかの人の銃声", "step": "自分の足音", "step_other": "ほかの人の足音",
 	"hit": "命中と撃破の音", "reload": "リロードと持ち替え", "gear": "爆発、近接、着弾、ドア", "zone": "エリアと合図の音",
 }
-const STREAKS := ["mech", "drone"]  # キルストリークを呼ぶ操作
 const SLOTS := 2              # 1つの操作に割り当てられる数
 
 ## 操作 -> [画面に出す名前, 初期の割り当て]。正の数はキー、負の数はマウスのボタン
@@ -22,8 +21,8 @@ const ACTIONS := {
 	"fire": ["射撃", [-MOUSE_BUTTON_LEFT]], "ads": ["狙う", [-MOUSE_BUTTON_RIGHT]], "reload": ["リロード", [KEY_R]], "ammo": ["弾の種類を変える", [KEY_B]],
 	"weapon_1": ["主武器", [KEY_1]], "weapon_2": ["サブ", [KEY_2]],
 	"weapon_swap": ["持ち替え", [-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN]],
-	"grenade": ["グレネード", [KEY_G, -MOUSE_BUTTON_XBUTTON1]], "melee": ["近接攻撃(ロールケーキ)", [KEY_V, -MOUSE_BUTTON_XBUTTON2]], "mech": ["メカを呼ぶ(3人続けて倒すと1回)", [KEY_X]],
-	"drone": ["シロコのドローンを出す(2人続けて倒すと1回)", [KEY_Z]], "use": ["ドア・落とし戸・スイッチ", [KEY_F]],
+	"grenade": ["グレネード", [KEY_G, -MOUSE_BUTTON_XBUTTON1]], "melee": ["近接攻撃(ロールケーキ)", [KEY_V, -MOUSE_BUTTON_XBUTTON2]],
+	"streak": ["キルストリークを選ぶ(押している間)", [KEY_X]], "use": ["ドア・落とし戸・スイッチ", [KEY_F]],
 	"music": ["背景音のオン・オフ", [KEY_M]], "scores": ["成績(押している間)", [KEY_TAB]],
 	"respawn": ["やり直す・もう一度", [KEY_T]], "third_person": ["三人称(練習だけ)", [KEY_N]],
 	"hitboxes": ["当たり判定の表示(練習だけ)", [KEY_H]],
@@ -101,7 +100,10 @@ func _enter_tree() -> void:
 		vault_along_movement = file.get_value("play", "vault_along_movement", vault_along_movement)
 		lean_toggle = file.get_value("play", "lean_toggle", lean_toggle)
 		sprint_toggle = file.get_value("play", "sprint_toggle", sprint_toggle) == true
-		primary = clampi(file.get_value("play", "primary", primary), 0, 12)
+		if file.has_section_key("play", "main_gun"):
+			primary = clampi(file.get_value("play", "main_gun"), 0, 11)
+		else:
+			primary = without_twin(clampi(file.get_value("play", "primary", primary), 0, 12))
 		sidearm = clampi(file.get_value("play", "sidearm", sidearm), 0, 5)
 		map = str(file.get_value("play", "map", map))
 		character = str(file.get_value("play", "character", character))
@@ -146,9 +148,24 @@ func _enter_tree() -> void:
 			_make_room()
 		if file.has_section("keys") and not file.has_section_key("keys", "ammo"):
 			_give_ammo_key()
-		for added: String in ["ammo", "music", "scores"] + STREAKS:
+		for added: String in ["ammo", "music", "scores"]:
 			if file.has_section("keys") and not file.has_section_key("keys", added):
 				_yield_key(added)
+		if file.has_section("keys") and not file.has_section_key("keys", "streak"):
+			_take_streak_key(file.get_value("keys", "mech", null))
+
+
+## 2丁SMGを7番として選べた頃の番号を、いまの番号に直す。2丁SMGを選んでいた人は、同じく近距離向きのSMGになる
+static func without_twin(old: int) -> int:
+	return 5 if old == 7 else old - int(old > 7)
+
+
+## キルストリークごとにキーがあった頃の設定を読んだとき。メカのキーを、選ぶサークルのキーとして引き継ぐ
+func _take_streak_key(old: Variant) -> void:
+	if old is Array and old.size() == SLOTS and old.all(func(v: Variant) -> bool: return v is int) and old != [0, 0]:
+		binds.streak = old
+		_apply("streak")
+	_yield_key("streak")
 
 
 ## 後から増えた操作の初期キーを、すでに別の操作で使っていたら空ける
@@ -184,7 +201,7 @@ func save() -> void:
 	file.set_value("play", "vault_along_movement", vault_along_movement)
 	file.set_value("play", "lean_toggle", lean_toggle)
 	file.set_value("play", "sprint_toggle", sprint_toggle)
-	file.set_value("play", "primary", primary)
+	file.set_value("play", "main_gun", primary)
 	file.set_value("play", "sidearm", sidearm)
 	file.set_value("play", "map", map)
 	file.set_value("play", "shuffle", shuffle)

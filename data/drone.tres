@@ -6,6 +6,7 @@
 script = ExtResource("1")
 title = "シロコのドローン"
 action = "drone"
+icon = "drone"
 kills_needed = 2
 kill_part = "drone"
 chains = false

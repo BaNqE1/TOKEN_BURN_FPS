@@ -76,7 +76,7 @@ func _test_practice() -> void:
 	each.left = 0.02
 	await ticks(5)
 	check("40秒たつと消える", drones.mine() == null)
-	check("キーは Z。キルログの名前と絵がある", Settings.ACTIONS.drone[1] == [KEY_Z] and KillInfo.weapon_name(0, "drone") == "シロコのドローン" and KillInfo.icon(0, "drone") != null and KillInfo.marks(0, "drone").is_empty())
+	check("キルログの名前と絵がある", KillInfo.weapon_name(0, "drone") == "シロコのドローン" and KillInfo.icon(0, "drone") != null and KillInfo.marks(0, "drone").is_empty())
 
 
 func begin_match() -> void:
