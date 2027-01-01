@@ -53,6 +53,10 @@ func _on_phase(phase: int) -> void:
 			Vector3(5.2, 0.01, 2.6), Vector3(-17.0, 0.01, 0)][me]
 	match bout * 10 + game.round_id:
 		11:
+			for i in 100:  # PCが重いと、始まってから相手が現れるまで少しかかる
+				if [1, 3].all(func(other: int) -> bool: return other == me or body(other) != null):
+					break
+				await wait(0.05)
 			await wait(0.5)
 			if me == 0:
 				hit(1, 30.0)

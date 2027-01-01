@@ -8,18 +8,21 @@ quiet
 G=tools/godot/Godot_v4.8-stable_win64_console.exe
 one() {
   local out; out=$(mktemp)
-  timeout 60 $G --headless --path . --fixed-fps 120 "res://tests/$1.tscn" >"$out" 2>&1 &
+  timeout 90 $G --headless --path . --fixed-fps 120 "res://tests/$1.tscn" >"$out" 2>&1 &
   local pid=$!
   while kill -0 $pid 2>/dev/null; do
     grep -qE "Parse Error|Compile Error|SCRIPT ERROR" "$out" && { kill $pid; break; }
     sleep 0.3
   done
-  wait $pid 2>/dev/null
-  echo "== $1 (${SECONDS}秒)  OK $(grep -c '^OK' "$out")"; grep -vE "^OK|^Godot|^$" "$out"; rm "$out"
+  wait $pid 2>/dev/null; local code=$?
+  echo "== $1 (${SECONDS}秒)  OK $(grep -c '^OK' "$out")"; grep -vE "^OK|^Godot|^$" "$out"
+  grep -q "^失敗:" "$out" || echo "FAIL $1 が最後まで終わらなかった(終了コード $code。124なら時間切れ)"  # 黙って抜けないように
+  rm "$out"
 }
 some() { local js=(); for t in "$@"; do one $t & js+=($!); done; wait "${js[@]}"; }
 some test_maps test_gear test_weapon test_arena test_arena_02 test_sidearm test_audio
-some test_ui test_movement test_person test_office test_academy test_china test_park test_brazil test_mech test_stats test_modes
+some test_ui test_movement test_person test_mech test_stats test_modes
+some test_office test_academy test_china test_park test_brazil  # 仕掛けの多いマップは重いので、分けて動かす
 echo "== 通信"  # 時間を測るので、他のテストと重ねず、優先度も下げない(ゲーム2つだけ)
 kill $low
 PYTHONIOENCODING=utf-8 python tests/net_check.py
