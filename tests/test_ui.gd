@@ -147,10 +147,13 @@ func _test_many() -> void:
 			for i in 3:
 				grid.add_child(item.duplicate())
 	await fits("マップ選び(4倍)", picker)
-	var last: Control = picker._grids["large"].get_child(-1)
-	picker._scroll.scroll_vertical = 100000
-	await frames(3)
-	check("最後のマップまでスクロールで届く", picker._scroll.get_global_rect().grow(1).encloses(last.get_global_rect()), "%s / %s" % [last.get_global_rect(), picker._scroll.get_global_rect()])
+	for kind: String in picker._grids:
+		var last: Control = picker._grids[kind].get_child(-1)
+		picker._scroll.scroll_vertical = 0
+		await frames(3)
+		picker._scroll.ensure_control_visible(last)
+		await frames(3)
+		check("最後のマップまでスクロールで届く(%s)" % kind, picker._scroll.get_global_rect().grow(1).encloses(last.get_global_rect()), "%s / %s" % [last.get_global_rect(), picker._scroll.get_global_rect()])
 	var list: OptionButton = main.get_node("HUD")._map_choice
 	for i in 60:
 		list.add_item("増えたマップ%d" % i)

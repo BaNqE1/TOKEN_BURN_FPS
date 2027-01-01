@@ -23,7 +23,7 @@ some() { local js=(); for t in "$@"; do one $t & js+=($!); done; wait "${js[@]}"
 some test_maps test_gear test_weapon test_arena test_arena_02 test_sidearm test_audio
 some test_ui test_movement test_person test_stats test_modes
 some test_michiru test_hina test_karin test_mech
-some test_office test_academy test_china test_park test_brazil  # 仕掛けの多いマップは重いので、分けて動かす
+some test_office test_academy test_china test_park test_brazil test_burner  # 仕掛けの多いマップは重いので、分けて動かす
 echo "== 通信"  # 時間を測るので、他のテストと重ねず、優先度も下げない(ゲーム2つだけ)
 kill $low
 PYTHONIOENCODING=utf-8 python tests/net_check.py

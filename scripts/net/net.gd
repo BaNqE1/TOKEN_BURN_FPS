@@ -13,7 +13,7 @@ signal event_received(title: String, data: Array, who: int)
 signal shot_received(who: int, ends: PackedVector3Array, kind: int)
 
 const APP_ID := 480          # Valve のテスト用ID
-const PROTOCOL := 32         # 通信の形を変えたら増やす。違う版同士はつながない
+const PROTOCOL := 33         # 通信の形を変えたら増やす。違う版同士はつながない
 const PORT := 24567
 const MAX_PLAYERS := 8
 const Snapshot := preload("res://scripts/net/snapshot.gd")
