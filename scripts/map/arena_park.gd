@@ -108,7 +108,7 @@ func _glow_text(text: String, x: float, y: float, z: float, turn: float, tall: i
 func _mirror_house() -> void:
 	_run(false, -14.375, 0, UP, HOUSE, [[-14, -11.2, "w"], [-11.2, -9.7, "d"], [-9.7, -8.9, "w"], [-8.9, -7.2, "g"], [-7.2, -6.2, "w"]])
 	_run(false, -3.125, 0, UP, HOUSE, [[-14, -11.6, "w"], [-11.6, -10.0, "d"], [-10.0, -9.2, "w"], [-9.2, -7.2, "g"], [-7.2, -6.2, "w"]])
-	_run(true, -6.325, 0, UP, HOUSE, [[-14.25, -13.2, "w"], [-13.2, -11.6, "d"], [-11.6, -11.0, "w"], [-11.0, -8.6, "g"], [-8.6, -6.6, "w"], [-6.6, -5.0, "d"], [-5.0, -3.25, "w"]])
+	_run(true, -6.325, 0, UP, HOUSE, [[-14.25, -13.2, "w"], [-13.2, -11.6, "d"], [-11.6, -11.3, "w"], [-11.3, -9.3, "g"], [-9.3, -6.6, "w"], [-6.6, -5.0, "d"], [-5.0, -3.25, "w"]])
 	_run(true, -13.875, 0, UP, HOUSE, [[-14.25, -5.8, "w"], [-5.8, -4.3, "d"], [-4.3, -3.25, "w"]])
 	_run(false, -14.375, UP, TOP - UP, HOUSE, [[-14, -11.6, "w"], [-11.6, -8.2, "g"], [-8.2, -6.2, "w"]])
 	_run(false, -3.125, UP, TOP - UP, HOUSE, [[-14, -11.6, "w"], [-11.6, -10.0, "d"], [-10.0, -9.2, "w"], [-9.2, -7.0, "g"], [-7.0, -6.2, "w"]])
@@ -154,7 +154,7 @@ func _station() -> void:
 	_slab(11.8, 13.4, -9.7, -6.45)
 	_hatch(12.6, -10.5, UP)
 	_pair(4.0, 16.0, -6.2, -5.93, SLAB, Parts.MUSTARD, 0.0, UP - SLAB)  # 乗り場の縁
-	for x: float in [4.2, 9.25, 14.3]:
+	for x: float in [4.2, 6.2, 12.3, 14.3]:
 		_pair(x - 0.14, x + 0.14, -6.4, -6.12, TOP - UP, Parts.CREAM, 0.0, UP)
 	_pair(3.6, 14.9, -14.1, -5.3, 0.2, Parts.AQUA.darkened(0.1), 0.0, TOP)
 	_run(false, 10.9, 0, UP - SLAB, DARKER, [[-13.55, -10.2, "w"]])
@@ -211,9 +211,9 @@ func _avenue() -> void:
 	_prop("teacup:2", -5.6, -2.7)
 	_prop("flowerbed", -10.6, 3.6, 0)
 	_prop("bench", -7.6, 5.85, 180)
-	_prop("balloons", -11.9, -0.6)
+	_prop("balloons", -15.4, 5.4)
 	_prop("photo_board", -7.9, -4.6, 90)
-	for at: Vector2 in [Vector2(-12.2, -5.2), Vector2(-6.0, -5.2), Vector2(0.0, -5.2), Vector2(6.0, -5.2), Vector2(12.2, -5.2)]:
+	for at: Vector2 in [Vector2(-14.0, -5.2), Vector2(-9.8, -5.2), Vector2(-3.8, -5.2), Vector2(3.6, -5.2), Vector2(9.2, -5.2), Vector2(14.0, -5.2)]:
 		_prop("pylon:2.78", at.x, at.y)
 	for deg: float in [35.0, 145.0]:
 		var at := Coaster.spot(2.0 * Coaster.LONG + PI * Coaster.WIDE * deg / 180.0)
@@ -241,8 +241,8 @@ func _plazas() -> void:
 	_prop("flowerbed", 2.3, -7.7, 90)
 	_prop("teacup:1", -0.9, -7.6)
 	_prop("fence:1.3", -9.2, -14.7, 90)
-	_prop("fence:1.3", 7.4, -15.3, 90)
-	_prop("fence:1.2", 12.2, -14.5, 90)
+	_prop("fence:1.3", 5.4, -15.3, 90)
+	_prop("fence:1.2", 13.4, -14.5, 90)
 	for side: int in [1, -1]:  # 外周の塀の帯
 		for band: Array in [[0.25, 0.5, DARKER], [3.1, 0.35, Parts.MUSTARD.darkened(0.15)], [3.43, 0.14, DARKER]]:
 			_box(Vector3(0, band[0], -15.985 * side), Vector3(50, band[1], 0.04), band[2], false)
@@ -334,10 +334,10 @@ func _spots() -> void:
 	_respawn(-22.0, -3.0, -90)
 	_respawn(-19.6, -14.6, -120)
 	_respawn(-13.4, -11.6, -90)
-	_respawn(-4.2, -8.0, 150)
+	_respawn(-7.9, -8.4, -90)
 	_respawn(-12.4, -15.1, -90)
-	_respawn(-1.9, -13.6, -150)
-	_respawn(5.2, -12.4, -150)
+	_respawn(4.6, -15.0, 90)
+	_respawn(5.0, -7.0, 0)
 	_respawn(12.9, -8.4, 60)
 	_respawn(19.9, -14.2, 130)
 	_respawn(-5.0, -12.6, 90, UP)

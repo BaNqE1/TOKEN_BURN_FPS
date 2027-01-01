@@ -19,10 +19,14 @@ const INNER := 0.7 + 0.34  # 落とすときに、線路の中心から離す距
 var map: Node3D
 var _cars: Array[AnimatableBody3D] = []
 var _places: Array[float] = []  # 車両の、列車の真ん中からのずれ
+var _skip: Array[RID] = []
+var _person := CapsuleShape3D.new()
 var _going := false
 
 
 func _ready() -> void:
+	_person.radius = 0.3
+	_person.height = 1.7
 	_build_track()
 	for train in 2:
 		for i: int in [-1, 0, 1]:
@@ -36,6 +40,7 @@ func _ready() -> void:
 				_wall(car, Vector3(0, FLOOR + size.y / 2, (size.z / 2 - 0.04) * i), Vector3(size.x, size.y, 0.08))
 			add_child(car)
 			_cars.append(car)
+			_skip.append(car.get_rid())
 			_places.append(train * LAP / 2 - i * GAP)
 	_place()
 
@@ -93,7 +98,7 @@ func _physics_process(_delta: float) -> void:
 			_push(car)
 
 
-## 車両の前や下にいる人を、輪の内側へ出す。乗っている人と、床に立つ人には触らない
+## 車両の前や下にいる人を、輪の内側へ出す。乗り場の縁で車両に触れている人は、外へ離すか、壁があれば乗せる。乗っている人には触らない
 func _push(car: AnimatableBody3D) -> void:
 	var box := BoxShape3D.new()
 	box.size = Parts.CAR + Vector3(0, 0.15, 0.3)
@@ -106,6 +111,15 @@ func _push(car: AnimatableBody3D) -> void:
 		var at := car.transform.affine_inverse() * body.global_position
 		if at.y < FLOOR - 0.05 and at.y > -1.6 and at.x > -INNER:
 			body.global_position = car.transform * Vector3(-INNER, at.y, at.z)
+		elif at.y < 1.0 and at.x > 0.7 and at.x < INNER:
+			var out := car.transform * Vector3(INNER, at.y, at.z)
+			var body_room := PhysicsShapeQueryParameters3D.new()
+			body_room.shape = _person
+			body_room.transform.origin = out + Vector3.UP * 0.95
+			body_room.collision_mask = 1 | 4 | 16
+			body_room.exclude = _skip
+			var free := get_world_3d().direct_space_state.intersect_shape(body_room, 1).is_empty()
+			body.global_position = out if free else car.transform * Vector3(0.35, maxf(at.y, FLOOR), at.z)
 
 
 ## 板とレール。板だけに当たり判定がある

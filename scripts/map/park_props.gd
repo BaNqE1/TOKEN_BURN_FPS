@@ -285,8 +285,8 @@ func _carousel() -> void:
 
 ## 木馬。-Z を向く。柱は天井まで
 func _horse(tint := 0.0) -> void:
-	var coat: Color = [CREAM, PINKY, Color(0.5, 0.6, 0.62)][int(tint)]
-	var mane: Color = [MUSTARD, PLUM, CREAM][int(tint)]
+	var coat: Color = [CREAM, Color(0.56, 0.53, 0.68), Color(0.5, 0.6, 0.62)][int(tint)]
+	var mane: Color = [MUSTARD, CREAM, CREAM][int(tint)]
 	tube(Vector3(0, 1.5, 0), 0.03, 0.03, 3.4, MUSTARD, Vector3.ZERO, true, 8)
 	ball(Vector3(0, 0.98, 0), Vector3(0.44, 0.5, 1.15), coat, Vector3.ZERO, true)
 	ball(Vector3(0, 1.04, -0.42), Vector3(0.38, 0.48, 0.45), coat, Vector3.ZERO, true)
@@ -455,7 +455,7 @@ func _skyline() -> void:
 func _float_balloons() -> void:
 	for i in 7:
 		var at := Vector3(0.18 * (i % 2 * 2 - 1), 0.75 + 0.28 * (i % 3 % 2), -2.1 + i * 0.7)
-		ball(at, Vector3(0.62, 0.74, 0.62), [MUSTARD, PINKY, AQUA.lightened(0.25), CREAM][i % 4], Vector3.ZERO, true)
+		ball(at, Vector3(0.82, 0.96, 0.82), [MUSTARD, PINKY, AQUA.lightened(0.25), CREAM][i % 4], Vector3.ZERO, true)
 		tube(Vector3(at.x / 2, at.y / 2 - 0.1, at.z), 0.008, 0.008, at.y - 0.3, CREAM, Vector3.ZERO, false, 4)
 
 
