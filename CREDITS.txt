@@ -1,4 +1,4 @@
-このゲームは、次の27の3Dモデルを改変して使っています。
+このゲームは、次の28の3Dモデルを改変して使っています。
 This game uses modified versions of the following 3D models.
 
 "[Blue Archive Weapon] - Shokuhou Misaki" (https://skfb.ly/oMONx) by yochan.176 is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
@@ -80,6 +80,9 @@ This game uses modified versions of the following 3D models.
 
 "Joumae Saori" (https://skfb.ly/pqWFE) by Voon Hong Liang is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
   改変: 表情の部品を除去、骨をまとめて姿勢を付ける、指を曲げる、コートの裾の広がりを変更、一部の部品に色を付ける、大きさを変更、敵として出るときは赤く表示する
+
+"Aris-Contour"(アリス) 制作: BaNqE1 の友人
+  改変: 面の数を減らす、輪郭線を除去、頂点の色を画像に変換、骨と当たり判定を追加、左腕を右腕の左右反転に置き換え、髪の広がりを小さくする、スカートの中の色を変更、大きさを変更、敵として出るときは赤く表示する
 
 "[Blue Archive Mech] - Asuma Toki" (https://skfb.ly/pwO9Y) by A-Time is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
   改変: 部品ごとに分けて動くようにする、当たり判定とシールドを追加、大きさと材質を変更、敵として出るときは赤く表示する

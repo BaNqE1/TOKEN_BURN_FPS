@@ -95,7 +95,7 @@ func _change() -> void:
 	dummy.body = Dummy.Body.PERSON
 	add_child(dummy)
 	dummy.paint(true)
-	for who: String in ["saori", "miyu", "aru", "arona"]:
+	for who: String in ["saori", "miyu", "aris", "aru", "arona"]:
 		Characters.current = who
 		dummy.rebuild()
 		check(dummy._figure.title == who and dummy._radius == Characters.radii(who) and dummy.parts.size() == dummy._radius.size()

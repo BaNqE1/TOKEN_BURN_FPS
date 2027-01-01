@@ -63,10 +63,10 @@ func face(i: int) -> void:
 
 
 ## 離すまで、i の胸を撃ち続ける
-func spray(i: int, time: float) -> void:
+func spray(i: int, time: float, only_mech := false) -> void:
 	var player: Node = main.player
 	var until := Time.get_ticks_msec() + time * 1000.0
-	while Time.get_ticks_msec() < until:
+	while Time.get_ticks_msec() < until and (not only_mech or body(i).mech):  # only_mech: 壊れたらすぐやめる。降りた体に当てない
 		face(i)
 		player.cmd.fire = true
 		await get_tree().physics_frame
@@ -104,7 +104,7 @@ func _on_phase(phase: int) -> void:
 			await wait(0.5)  # 全員が書き終わるまで、次を撃たない
 			for i in 60:  # 壊れるまで、2人で撃つ
 				if me != 1 and body(1).mech and not player.weapon.reloading():
-					await spray(1, 0.05)
+					await spray(1, 0.05, true)
 				else:
 					await wait(0.05)
 			await wait(0.5)

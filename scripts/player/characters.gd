@@ -84,6 +84,25 @@ const LIST := {
 		},
 		"head": 0.120,
 	},
+	"aris": {
+		"name": "アリス", "scene": "res://models/aris.scn",
+		"scale": 1.204, "skull": Vector3(0.014, 1.37, -0.002), "ankle": 0.12, "hand": 0.05,
+		"shorts": [0.095, 0.05],
+		"enemy": {"cloth": [2.0, 0.75], "hair": [2.0, 0.6], "halo": [2.0, 1.0]},
+		"spine": {
+			"neck": [Vector3(0.01, 1.28, 0), Vector3(0.005, 1.22, 0), 0.05],
+			"chest": [Vector3(-0.045, 1.1, 0.005), Vector3(0.045, 1.1, 0.005), 0.13],
+			"belly": [Vector3(-0.04, 0.96, 0), Vector3(0.04, 0.96, 0), 0.115],
+			"skirt": [Vector3(-0.05, 0.8, 0), Vector3(0.05, 0.8, 0), 0.14]},
+		"limbs": {
+			"upper_arm": [Vector3(0.116, 1.149, -0.005), Vector3(0.17, 0.967, 0.005), 0.058],
+			"forearm": [Vector3(0.177, 0.971, 0.01), Vector3(0.302, 0.764, 0.065), 0.06],
+			"thigh": [Vector3(0.064, 0.8, -0.003), Vector3(0.072, 0.45, 0.009), 0.055],
+			"shin": [Vector3(0.086, 0.45, 0.007), Vector3(0.102, 0.1, 0.001), 0.045],
+			"foot": [Vector3(0.093, 0.039, 0.004), Vector3(0.093, 0.039, 0.079), 0.045],
+		},
+		"head": 0.120,
+	},
 }
 
 static var current := "arona"
