@@ -344,7 +344,7 @@ func _on_event(title: String, d: Array, who: int) -> void:
 				var fell: bool = down and not player.dead
 				if fell:
 					felled.emit(who, victim, d[2], d[5])
-				player.hurt(damage, down, _main.remotes[who].global_position)
+				player.hurt(damage, down, _main.remotes[who].global_position, d[2] == "burn")
 				stats.add(who, victim, player.lost, fell)
 				if d[2] == Melee.BLOCKED:
 					player.knock_shield()
@@ -355,6 +355,8 @@ func _on_event(title: String, d: Array, who: int) -> void:
 				stats.add(who, victim, _main.remotes[victim].lost, _main.remotes[victim].dead)
 				if _main.remotes[victim].dead:
 					felled.emit(who, victim, d[2], d[5])
+			if KillInfo.ignites(d[5], d[2]) and victim != who:
+				_main.fires.ignite(who, body)
 		"start":  # 中身は start_fits を見る
 			if Net.is_host or not start_fits(d):
 				return

@@ -3,14 +3,14 @@ extends Node
 ## own: 自分の音・画面の音。 at: その場所から聞こえる音。reach(m)より遠いと聞こえない。
 
 const Synth := preload("res://scripts/audio/synth.gd")
-const VARIANTS := {"step": 5, "mech_step": 3, "shield": 3, "gun": 3, "pistol": 3, "magnum": 2, "shotgun": 2, "scar": 3, "smg": 3, "twin": 3, "blaster": 2, "lmg": 3, "luger": 3, "revolver": 2, "dmr": 3, "cake": 3, "clang": 3, "pierce": 3, "bounce": 2, "impact": 3, "hit": 3, "head": 3,
+const VARIANTS := {"step": 5, "mech_step": 3, "shield": 3, "gun": 3, "pistol": 3, "magnum": 2, "shotgun": 2, "scar": 3, "smg": 3, "twin": 3, "blaster": 2, "slug": 2, "burn": 3, "lmg": 3, "luger": 3, "revolver": 2, "dmr": 3, "cake": 3, "clang": 3, "pierce": 3, "bounce": 2, "impact": 3, "hit": 3, "head": 3,
 	"mag_out": 3, "mag_in": 3, "bolt": 3, "cover": 2, "belt": 2}  # 同じ音の繰り返しに聞こえないように
-const NAMES := ["gun", "pistol", "sniper", "silenced", "magnum", "shotgun", "scar", "smg", "twin", "blaster", "lmg", "cannon", "luger", "revolver", "dmr", "swing", "cake", "clang", "pin", "throw", "bounce", "burst", "door", "locked", "glass", "draw", "hit", "head", "kill", "impact", "step", "land", "slide", "vault",
+const NAMES := ["gun", "pistol", "sniper", "silenced", "magnum", "shotgun", "scar", "smg", "twin", "blaster", "slug", "burn", "lmg", "cannon", "luger", "revolver", "dmr", "swing", "cake", "clang", "pin", "throw", "bounce", "burst", "door", "locked", "glass", "draw", "hit", "head", "kill", "impact", "step", "land", "slide", "vault",
 	"pierce", "mag_out", "mag_in", "bolt", "cover", "belt", "zone_open", "zone_tick", "zone_done",
 	"mech_call", "mech_alarm", "mech_land", "mech_step", "shell", "shield", "shield_break"]
 
 ## 銃声の種類と音量の設定が効く音。消音拳銃は元から小さいので、種類は変えない
-const GUNS := ["gun", "pistol", "sniper", "magnum", "shotgun", "scar", "smg", "twin", "blaster", "lmg", "cannon", "luger", "revolver", "dmr", "silenced"]
+const GUNS := ["gun", "pistol", "sniper", "magnum", "shotgun", "scar", "smg", "twin", "blaster", "slug", "lmg", "cannon", "luger", "revolver", "dmr", "silenced"]
 const MUSIC := ["ゆったりした曲", "緊張感のある曲", "風と街の音"]
 const MUSIC_FILES := ["res://audio/music/calm.res", "res://audio/music/tense.res", "res://audio/music/wind.res"]
 ## 戦闘の曲。1つめは試合中ずっと、2つめ(打楽器と旋律)は撃ち合いの間だけ重なる

@@ -171,8 +171,8 @@ func _on_shot(who: int, ends: PackedVector3Array, kind: int) -> void:
 	if not gun.quiet:  # 消音拳銃は、光も弾の線も出ない
 		_flash = 0.03
 		for end in ends:
-			_effects.show_shot({"marks": [], "end": end, "dir": (end - muzzle).normalized()}, muzzle)
-	Sfx.at(GunModels.SOUNDS[kind], muzzle, GunModels.REACH[kind], 2.0)
+			_effects.show_shot({"marks": [], "end": end, "dir": (end - muzzle).normalized()}, muzzle, GunModels.fiery(kind, ends.size()))
+	Sfx.at(GunModels.sound(kind, ends.size()), muzzle, GunModels.REACH[kind], 2.0)
 
 
 func _sample(want: float) -> Snapshot:

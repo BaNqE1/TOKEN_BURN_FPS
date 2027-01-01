@@ -210,6 +210,12 @@ karin = [glb_part("mag" if i == 8 else "body", "weapon", *q[2:], np.array([0, 0.
          for i, q in enumerate(B.split(parts[0]))]
 karin_images = {"weapon": glb_picture(images[0], "karin")}
 
+# ---- 千鳥ミチルの散弾銃。前が -X。原点は照星のてっぺんの高さ。前の持ち手(pump)は、撃つたびに手で引く
+parts, mats, images = glb("*chidori_michiru*.glb")
+michiru = [glb_part("pump" if i == 9 else "body", "weapon", *q[2:], np.array([-0.147, 0.0505, 0]), 1.15, turn)
+           for i, q in enumerate(B.split(parts[0])) if i != 17]  # 17 は後ろの小さな輪。狙うと照星を隠すので外す
+michiru_images = {"weapon": glb_picture(images[0], "michiru")}
+
 # ---- ロールケーキ。輪郭線用の外側の面は使わない。原点は持つ側の端で、-Z へ伸びる
 parts, mats, images = glb("roll_cake.glb")
 cake = [glb_part("body", "weapon", *parts[0][2:], np.array([1.97, 0.055, 0]), 0.115, turn)]
@@ -303,6 +309,7 @@ for title, each in (("ヘリ", heli), ("バイク", bike), ("戦車", tank)):
 
 json.dump({"hina": {"parts": hina, "images": hina_images},
            "karin": {"parts": karin, "images": karin_images},
+           "michiru": {"parts": michiru, "images": michiru_images},
            "himari": {"parts": himari, "images": himari_images}, "midori": {"parts": midori, "images": midori_images},
            "toki": {"parts": toki, "images": toki_images}, "cake": {"parts": cake, "images": cake_images}, "helicopter": heli, "bike": bike, "tank": tank,
            "ako": {"parts": ako, "images": ako_images}, "kisaki": {"parts": kisaki, "images": kisaki_images}, "scar": {"parts": scar, "images": scar_images}, "rio": {"parts": rio, "images": rio_images}, "tsurugi": {"parts": tsurugi, "images": tsurugi_images},

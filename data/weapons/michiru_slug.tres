@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "炎のショットガン"
+model = 14
+bolt_action = true
+ammo_name = "炎スラグ"
+burns = true
+head_kills = false
+move_scale = 0.97
+chest_damage = 64.0
+belly_damage = 58.0
+falloff_start = 20.0
+falloff_end = 45.0
+falloff_min = 0.75
+wall_entry_loss = 0.35
+wall_loss_per_cm = 0.025
+automatic = false
+rounds_per_minute = 80.0
+magazine = 6
+reload_time = 2.6
+draw_time = 0.5
+ads_time = 0.26
+ads_zoom = 1.3
+hip_spread = 3.0
+hip_spread_moving = 1.6
+hip_spread_per_shot = 0.0
+recoil_pattern = PackedVector2Array(0.35, 4.6)
+kick_time = 0.05
+recover_delay = 0.15
+recover_rate = 8.0

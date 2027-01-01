@@ -470,9 +470,43 @@ func twin() -> AudioStreamWAV:
 	return _finish(out, 0.82, 1.0)
 
 
-## ミチルのショットガン(仮)
+## ミチルの散弾: ツルギの銃より短く軽い「ドッ」。響きは少なく、粒の散る低いざらつきが後ろに付く
 func blaster() -> AudioStreamWAV:
-	return shotgun()
+	var out := _blank(0.55)
+	for i in 28:
+		out[i] += 2.2 * (1.0 - i / 14.0)
+	_band(out, 0.0, 0.7, 150.0, 900.0, 5200.0)
+	_band(out, 0.0004, 1.9, 58.0, 220.0, 1500.0)
+	_band(out, 0.001, 2.0, 30.0, 55.0, 260.0)
+	_band(out, 0.012, 0.35, 42.0, 500.0, 2200.0, 0.006)
+	for i in out.size():
+		out[i] = tanh(out[i] * 1.0) * (1.0 + 0.7 * exp(-240.0 * i / RATE))
+	_reflect(out, [[0.015, 0.24], [0.033, 0.15]])
+	return _finish(out, 0.9, 1.0)
+
+
+## 炎上スラグ: 芯の低い「ボンッ」のあとに、火の玉が「ゴォッ」と尾を引く
+func slug() -> AudioStreamWAV:
+	var out := _blank(0.85)
+	for i in 40:
+		out[i] += 2.4 * (1.0 - i / 20.0)
+	_band(out, 0.0, 0.5, 130.0, 700.0, 3600.0)
+	_band(out, 0.0005, 2.1, 34.0, 110.0, 800.0)
+	_band(out, 0.001, 2.3, 17.0, 38.0, 170.0)
+	_band(out, 0.05, 0.75, 7.5, 180.0, 1100.0, 0.07)
+	for i in out.size():
+		out[i] = tanh(out[i] * 1.0) * (1.0 + 0.7 * exp(-200.0 * i / RATE))
+	_reflect(out, [[0.016, 0.3], [0.037, 0.2], [0.07, 0.12]])
+	return _finish(out, 0.93, 1.0)
+
+
+## 体が燃える音: こもった「ボッ」と、小さなはぜる音
+func burn() -> AudioStreamWAV:
+	var out := _blank(0.5)
+	_band(out, 0.0, 1.0, 11.0, 120.0, 900.0, 0.03)
+	for i in 5:
+		_band(out, _rng.randf_range(0.03, 0.36), _rng.randf_range(0.3, 0.7), 260.0, 500.0, 2400.0)
+	return _finish(out, 0.5, 1.0)
 
 
 ## ヒナの機関銃: SCARより低く太い「ドドド」。連射が速いので、低い芯だけを残して短く切る

@@ -18,5 +18,14 @@ const LONG := [AR, SNIPER, TSURUGI, SCAR, KISAKI, MIDORI, MICHIRU, HINA, KARIN] 
 const TWIN := [TOKI]  # 両手に1丁ずつ持ち、左右交互に撃つ銃
 
 
+## 散弾と炎上スラグを選べる銃で、スラグを撃ったか。番号は同じなので、飛んだ粒の数で見分ける
+static func fiery(kind: int, count: int) -> bool:
+	return kind == MICHIRU and count == 1
+
+
+static func sound(kind: int, count: int) -> String:
+	return "slug" if fiery(kind, count) else SOUNDS[kind]
+
+
 static func create(kind: int) -> GunModel:
 	return MODELS[kind].new()

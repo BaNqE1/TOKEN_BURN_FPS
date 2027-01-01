@@ -142,10 +142,8 @@ func _enter_tree() -> void:
 				_apply(action)
 		if file.has_section("keys") and not file.has_section_key("keys", "melee"):
 			_make_room()
-		if file.has_section("keys") and not file.has_section_key("keys", "ammo") and KEY_B in binds.third_person:
-			bind_only("third_person", binds.third_person.find(KEY_B), 0)  # B は、三人称から弾の種類へ譲る
-			if not binds.values().any(func(codes: Array) -> bool: return KEY_N in codes):
-				bind_only("third_person", binds.third_person.find(0), KEY_N)
+		if file.has_section("keys") and not file.has_section_key("keys", "ammo"):
+			_give_ammo_key()
 		for added: String in ["ammo", "music", "scores", "mech"]:
 			if file.has_section("keys") and not file.has_section_key("keys", added):
 				_yield_key(added)
@@ -157,6 +155,16 @@ func _yield_key(action: String) -> void:
 		var code: int = binds[action][i]
 		if code != 0 and binds.keys().any(func(other: String) -> bool: return other != action and code in binds[other]):
 			bind_only(action, i, 0)
+
+
+## 弾の種類を変える操作がなかった頃の設定を読んだとき。B は三人称から譲り受け、三人称は N へ移る。
+## 自分で別の操作に B を割り当てていたら、そちらは奪わない(ammo は _yield_key が空ける)
+func _give_ammo_key() -> void:
+	var i: int = binds.third_person.find(KEY_B)
+	if i < 0:
+		return
+	var taken := binds.values().any(func(codes: Array) -> bool: return KEY_N in codes)
+	bind_only("third_person", i, 0 if taken else KEY_N)
 
 
 ## rules.gd の use() に渡す数

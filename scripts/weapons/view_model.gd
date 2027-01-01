@@ -69,6 +69,7 @@ func update(delta: float, player: Node) -> void:
 	_cycle = maxf(0.0, _cycle - delta / player.weapon.data.bolt_time)
 	model.left_hand.visible = player.guard < 0.0 or player.weapon.reloading()  # 盾を持つ間、左手は盾の裏
 	var reload: float = player.weapon.reload_progress()
+	var change: float = player.weapon.change_progress()
 	var lowered: bool = (player.sprinting and reload < 0.0 and not player.weapon.data.run_gun) or player.state == player.State.VAULT \
 			or player.throw_progress() >= 0.0 or player.swing_progress() >= 0.0
 	_low = move_toward(_low, 1.0 if lowered else 0.0, delta / 0.16)
@@ -93,7 +94,11 @@ func update(delta: float, player: Node) -> void:
 		position += Vector3(-0.02, -0.02, 0.05) * pull
 		rotation += Vector3(0.05, 0.05, 0.3) * pull
 	model.animate(delta, reload)
-	if not _twin():
+	if change >= 0.0 or reload >= 0.0:
+		model.show_shell(player.weapon.data.burns != (change >= 0.0))  # 入れ替え中は、これから込める弾の色
+	if change >= 0.0:
+		_animate_change(change)
+	elif not _twin():
 		_animate_reload(reload)
 	_animate_throw(player.throw_progress())
 	_animate_swing(player.swing_progress())
@@ -154,6 +159,16 @@ func _animate_reload(p: float) -> void:
 	else:
 		var back := Vector3(0, 0, 0.05) * _pulse(p, bolt + 0.02, 0.09)
 		model.left_hand.position = (model.at_bolt + back).lerp(Vector3.ZERO, smoothstep(bolt + 0.08, 0.98, p))
+
+
+## 弾の種類を入れ替える: 銃を傾け、左手が下から別の弾を持ってきて差し込む
+func _animate_change(p: float) -> void:
+	var tilt := smoothstep(0.0, 0.2, p) * (1.0 - smoothstep(0.75, 1.0, p))
+	position += Vector3(-0.03, 0.06, -0.08) * tilt + Vector3(0, 0.02, 0) * _pulse(p, 0.63, 0.1)
+	rotation += Vector3(0.2, 0.25, -0.6) * tilt
+	var away := smoothstep(0.05, 0.25, p) * (1.0 - smoothstep(0.35, 0.62, p))
+	model.mag.position = model.mag_drop * away
+	model.left_hand.position = model.at_mag * smoothstep(0.0, 0.2, p) * (1.0 - smoothstep(0.7, 1.0, p)) + model.mag_drop * away
 
 
 ## 時刻 at を中心に、幅 width で 0→1→0
