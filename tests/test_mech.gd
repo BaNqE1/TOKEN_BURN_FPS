@@ -19,7 +19,8 @@ func _ready() -> void:
 	Settings.read_only = true
 	Settings.map = "open"
 	Settings.shuffle = false
-	Settings.tough = false
+	Settings.tough = true
+	Settings.health = 200
 	Settings.primary = 0
 	Settings.sidearm = 0
 	main = load("res://scenes/main.tscn").instantiate()
@@ -43,7 +44,7 @@ func _run() -> void:
 	await _test_hits()
 	await _test_shells()
 	await _test_streak()
-	_test_rules()
+	await _test_rules()
 	await _test_maps()
 
 
@@ -67,7 +68,7 @@ func _test_ride() -> void:
 	near("速さは歩きの0.8倍", player.horizontal_speed(), c.walk_speed * 0.8, 0.05)
 	near("目の高さが上がる", player.eye_height, mechs.data.eye, 0.01)
 	check("当たりの円柱は、人と同じ太さで少し高いだけ", is_equal_approx(player._shape.radius, 0.32) and is_equal_approx(player._shape.height, mechs.data.height) and mechs.data.height < 2.3)
-	check("体力とは別に受ける。盾は構えない", player.guard < 0.0 and player.health == 100.0)
+	check("体力とは別に受ける。盾は構えない", player.guard < 0.0 and player.health == 200.0)
 
 	# できないこと
 	await reset(Vector3(0, 0, 6.5))
@@ -114,12 +115,12 @@ func _test_shield() -> void:
 	await reset(Vector3(0, 0, 5.5))
 	await ride()
 	var away := player.global_position + Vector3(0, 1.5, -5)
-	check("500から引く", mechs.soak(Net.my_id(), 120.0, away) and player.mech.shield == 380.0 and player.health == 100.0)
+	check("500から引く", mechs.soak(Net.my_id(), 120.0, away) and player.mech.shield == 380.0 and player.health == 200.0)
 	mechs.soak(Net.my_id(), 370.0, away)
 	check("残り10", player.mech.shield == 10.0)
 	mechs.soak(Net.my_id(), 400.0, away)
-	check("尽きたら壊れて降り、余りは本人に通らない", player.mech == null and player.health == 100.0 and not player.dead)
-	check("降りた後の、メカへの命中の知らせは誰にも効かない", not mechs.soak(Net.my_id(), 50.0, away) and player.health == 100.0)
+	check("尽きたら壊れて降り、余りは本人に通らない", player.mech == null and player.health == 200.0 and not player.dead)
+	check("降りた後の、メカへの命中の知らせは誰にも効かない", not mechs.soak(Net.my_id(), 50.0, away) and player.health == 200.0)
 	await ride()
 	main.grenades.clear()
 	check("ラウンドが変わると消える", player.mech == null and player._dummy.mech == null)
@@ -200,11 +201,11 @@ func _test_hits() -> void:
 	heard.clear()
 	var shot := {"target": foe, "part": Mech.HEAD, "damage": 280.0, "walls": 0, "wall": 1.0, "distance": 5.0, "end": front}
 	shot.killed = foe.take_hit(shot)
-	check("狙撃銃で頭に当てても、倒した扱いにならない", not shot.killed and heard == [[Mech.HEAD, 280.0, false]] and foe.mech.shield == 220.0 and foe.health == 100.0 and not foe.dead)
+	check("狙撃銃で頭に当てても、倒した扱いにならない", not shot.killed and heard == [[Mech.HEAD, 280.0, false]] and foe.mech.shield == 220.0 and foe.health == 200.0 and not foe.dead)
 	var cake := {"target": foe, "part": "melee", "damage": 100.0, "walls": 0, "wall": 1.0, "distance": 1.0}
 	check("ロールケーキもシールドが受ける", not foe.take_hit(cake) and cake.part == Mech.BODY and foe.mech.shield == 120.0 and heard[-1][2] == false)
 	foe.take_hit({"target": foe, "part": Mech.BODY, "damage": 140.0, "walls": 0, "wall": 1.0, "distance": 5.0})
-	check("相手も500で壊れ、体力は元のまま", foe.mech == null and foe.health == 100.0 and not foe.dead and heard[-1] == [Mech.BODY, 140.0, false])
+	check("相手も500で壊れ、体力は元のまま", foe.mech == null and foe.health == 200.0 and not foe.dead and heard[-1] == [Mech.BODY, 140.0, false])
 	hit = foe.raycast(front + Vector3(0, -0.23, 0), Vector3.FORWARD)
 	check("降りた後は、体に当たる", hit.get("part") in ["head", "neck", "chest"], str(hit))
 
@@ -226,7 +227,7 @@ func _test_shells() -> void:
 	await reset(Vector3(0, 0, 5.5))
 	await ride()
 	_stand(Vector3(0, 0, -0.5))
-	foe.health = 100.0
+	foe.health = 200.0
 	heard.clear()
 	player.yaw = 0.0
 	player.pitch = -0.08
@@ -235,7 +236,7 @@ func _test_shells() -> void:
 	check("射撃キーで1発撃つ", mechs.ammo == 3 and mechs.shells.get_child_count() > 0)
 	await ticks(70)
 	player.cmd.fire = false
-	check("直撃は90。体力100なら残る", heard.size() == 1 and heard[0] == ["shell", 90.0, false] and absf(foe.health - 10.0) < 0.01, str(heard))
+	check("直撃は127。体力200なら残る", heard.size() == 1 and heard[0][0] == "shell" and absf(heard[0][1] - 127.3) < 0.1 and not heard[0][2] and absf(foe.health - 72.7) < 0.1, str(heard))
 	check("離れた自分には当たらない", player.mech.shield == 500.0)
 	var space := player.get_world_3d().direct_space_state
 	var data: Resource = mechs.data.shell
@@ -246,7 +247,7 @@ func _test_shells() -> void:
 	player.cmd.fire = true
 	await seconds(1.1)
 	player.cmd.fire = false
-	check("足元に撃つと、自分のシールドが少し減る", player.mech.shield < 500.0 and player.mech.shield > 450.0 and player.health == 100.0, str(player.mech.shield))
+	check("足元に撃つと、自分のシールドが少し減る", player.mech.shield < 500.0 and player.mech.shield > 430.0 and player.health == 200.0, str(player.mech.shield))
 
 	# 連射と装填
 	await ride()
@@ -310,9 +311,9 @@ func _test_streak() -> void:
 	mechs._on_event("mech", [game.round_id], 2)
 	check("相手の知らせで、相手がメカに乗る", foe.mech != null)
 	game._on_event("hit", [game.round_id, me, Mech.HEAD, 280.0, true, 0], 2)
-	check("メカへの命中は、倒した印が付いていても本人に効かない", player.mech.shield == 220.0 and player.health == 100.0 and not player.dead)
+	check("メカへの命中は、倒した印が付いていても本人に効かない", player.mech.shield == 220.0 and player.health == 200.0 and not player.dead)
 	game._on_event("hit", [game.round_id, 2, Mech.BODY, 99999.0, false, 0], 2)
-	check("大きすぎる値でも、シールドが壊れるだけ", foe.mech == null and foe.health == 100.0)
+	check("大きすぎる値でも、シールドが壊れるだけ", foe.mech == null and foe.health == 200.0)
 	game._on_event("hit", [game.round_id, me, Mech.BODY, NAN, false, 0], 2)
 	check("数でない値は無視する", player.mech.shield == 220.0)
 	game.phase = game.Phase.IDLE
@@ -323,13 +324,47 @@ func _test_streak() -> void:
 
 
 func _test_rules() -> void:
-	check("体力100では、直撃2発で倒れる", mechs.data.direct_damage < 100.0 and mechs.data.direct_damage * 2.0 >= 100.0)
+	# 使えるのは、頭が一撃にならない、体力200以上のルールだけ
+	var said := []
+	mechs.told.connect(func(text: String, _kind: int) -> void: said.append(text))
+	await reset(Vector3(0, 0, 5.5))
+	mechs.clear()
+	for row: Array in [[0, false], [100, false], [150, false], [200, true], [1000, true]]:
+		Rules.use(row[0])
+		said.clear()
+		mechs.press()
+		check("ルール%d では、練習でも%s" % [row[0], "呼べる" if row[1] else "呼べず、理由が出る"], (player.mech != null) == row[1]
+				and (said.is_empty() if row[1] else said == ["このルールではメカは使えません(体力200以上のルールで使えます)"]), str(said))
+		mechs.clear()
+	var game: Node = main.game
+	_make_foe()
+	_stand(Vector3.ZERO)
+	game.phase = game.Phase.LIVE
+	mechs.count = 3
+	Rules.use(150)
+	mechs.press()
+	mechs._on_event("mech", [game.round_id], 2)
+	check("対戦でも、使えないルールでは、数が足りていても呼べず、相手の知らせも無視する", player.mech == null and mechs.count == 3 and foe.mech == null)
 	Rules.use(200)
+	mechs._on_event("mech", [game.round_id], 2)
+	check("体力200なら、相手の知らせで乗る", foe.mech != null)
+	# 復活のあるモード: 倒れて復活しても、試合の間は数え続ける
+	mechs.count = 2
+	game.felled.emit(2, Net.my_id(), "head", 0)
+	player.respawn()
+	for i in 3:
+		game.felled.emit(Net.my_id(), 2, "head", 0)
+	check("倒れて復活した後に3人で呼べる", mechs.ready_to_call() and mechs.why_not() == "", mechs.why_not())
+	game.phase = game.Phase.IDLE
+	mechs.clear()
+	mechs.count = 0
+	main.remotes.clear()
+	foe.queue_free()
+	Net.roster = {}
 	var ar: Resource = load("res://data/weapons/ar.tres")
 	check("体力200でも直撃2発。頭の倍率は同じ", mechs.data.direct_damage * mechs.data.power() < 200.0 and mechs.data.direct_damage * mechs.data.power() * 2.0 >= 200.0
 			and ar.final_damage(Mech.HEAD, 5.0, 1.0) == ar.chest_damage * 2.0, "%.1f" % (mechs.data.direct_damage * mechs.data.power()))
 	check("ARの弾倉1つ分で、シールドを壊せる", ar.chest_damage * ar.magazine >= 500.0)
-	Rules.use(0)
 	check("キルログに、メカの榴弾の名前と絵がある", KillInfo.weapon_name(0, "shell") == "メカの榴弾" and KillInfo.icon(0, "shell") != null and KillInfo.marks(0, "shell").is_empty())
 	check("キーの一覧にあり、初期は X", Settings.ACTIONS.mech[1] == [KEY_X])
 

@@ -224,7 +224,7 @@ func _streets() -> void:
 func _furnish() -> void:
 	for y: float in [0.0, UP]:
 		# 教室。机は黒板を向く。落とし戸の上と下は空けておく
-		for spot: Vector2 in [Vector2(-10.9, -7.6), Vector2(-11.9, -8.9), Vector2(-6.8, -6.6), Vector2(-6.9, -7.8), Vector2(-10.9, -6.5)]:
+		for spot: Vector2 in [Vector2(-10.9, -7.6), Vector2(-11.9, -8.9), Vector2(-6.8, -6.6), Vector2(-6.9, -7.8), Vector2(-12.1, -7.3)]:
 			_prop("school_desk", spot.x, spot.y, -90, y)
 		for spot: Vector2 in [Vector2(-1.0, -9.2), Vector2(-1.2, -8.1), Vector2(-1.0, -7.1), Vector2(2.9, -6.4), Vector2(2.9, -8.9)]:
 			_prop("school_desk", spot.x, spot.y, 90, y)

@@ -34,20 +34,20 @@ def same(name, who, kind, want=None, n=None):
 
 text = "".join(open(l + ".log", encoding="utf-8", errors="replace").read() for l in logs)
 check("エラーなし", "ERROR" not in text, "\n".join(l for l in text.splitlines() if "ERROR" in l or " at:" in l)[:2500])
-same("メカを呼ぶと、3人の画面でシールド500で乗っている", range(3), "called", ["-/100.0 500.0/100.0 -/100.0", "true"])
+same("メカを呼ぶと、3人の画面でシールド500で乗っている", range(3), "called", ["-/200.0 500.0/200.0 -/200.0", "true"])
 got = every(range(3), "hurt")
 left = float(got[0][0].split()[1].split("/")[0].replace("-", "0")) if len(got[0]) == 1 and len(got[0][0].split()) == 3 else 0
 check("2人に同時に撃たれても、残りが3人で同じ", got[0] == got[1] == got[2] and 100 < left < 450, str(got))
 got = every(range(3), "head")
 after = float(got[0][0].split()[1].split("/")[0].replace("-", "0")) if len(got[0]) == 1 and len(got[0][0].split()) == 3 else 0
-check("頭に当てても倒れず、胸の2倍減る", got[0] == got[1] == got[2] and left - after in (64.0, 128.0) and "/100.0" in got[0][0].split()[1], str(got))
-same("壊れて降り、体力は3人の画面で元のまま。また銃を持つ", range(3), "broke", ["-/100.0 -/100.0 -/100.0", "true"])
+check("頭に当てても倒れず、胸の2倍減る", got[0] == got[1] == got[2] and left - after in (64.0, 128.0) and "/200.0" in got[0][0].split()[1], str(got))
+same("壊れて降り、体力は3人の画面で元のまま。また銃を持つ", range(3), "broke", ["-/200.0 -/200.0 -/200.0", "true"])
 same("降りた後は、頭に当たると倒れる", range(3), "felled1", ["0", "1", "head"])
 told = every(range(3), "told1")
 check("味方と敵で、知らせの文が変わる。数が足りないと呼べない", told[0] == told[2] == ["-1", "敵がメカを呼んだ"] and told[1][0] == "0" and "あと3人" in told[1][1], str(told))
-same("榴弾の直撃は90", range(3), "shell", ["500.0/100.0 -/10.0 -/100.0", "3"])
+same("榴弾の直撃は127", range(3), "shell", ["500.0/200.0 -/72.7 -/200.0", "3"])
 same("榴弾2発で倒れ、メカの榴弾の印が付く", range(3), "felled2", ["0", "1", "shell"])
-same("次のラウンドでは消え、自分が倒した分だけ数えている", range(3), "clean", ["-/100.0 -/100.0 -/100.0", "1"])
-got = every(range(3), "damage")  # 壊したシールド500 + 倒した体力100 + 100
-check("シールドへの分も、与えたダメージに入る。表は3人で同じ", got[0] == got[1] == got[2] and got[0][-1] == "700", str(got))
+same("次のラウンドでは消え、自分が倒した分だけ数えている", range(3), "clean", ["-/200.0 -/200.0 -/200.0", "1"])
+got = every(range(3), "damage")  # 壊したシールド500 + 倒した体力200 + 200
+check("シールドへの分も、与えたダメージに入る。表は3人で同じ", got[0] == got[1] == got[2] and got[0][-1] == "900", str(got))
 print(f"失敗: {bad}件")

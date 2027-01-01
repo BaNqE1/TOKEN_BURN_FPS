@@ -22,7 +22,8 @@ func _ready() -> void:
 	Settings.sidearm = 0
 	Settings.map = "open"
 	Settings.shuffle = false
-	Settings.tough = false
+	Settings.tough = true  # 200以上のルールでだけ使える
+	Settings.health = 200
 	Settings.handicap = 0
 	main = load("res://scenes/main.tscn").instantiate()
 	main.get_node("Player").local_input = false
@@ -110,7 +111,8 @@ func _on_phase(phase: int) -> void:
 			line(["broke", shields(), player.can_fire() if me == 1 else body(1).gun.visible])
 			if me == 0:
 				player.weapon.ammo = 30
-				await shoot(1, "head", 1)
+				for i in 4:
+					await shoot(1, "head", 1)
 		2:
 			await wait(0.5)
 			if me == 0:

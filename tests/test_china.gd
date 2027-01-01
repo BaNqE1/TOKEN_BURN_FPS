@@ -32,6 +32,7 @@ func _run() -> void:
 	await _gong()
 	await _crackers()
 	await _dragons()
+	await _doorways()
 
 
 func stand(at: Vector3, yaw: float) -> void:
@@ -140,10 +141,10 @@ func _gong() -> void:
 	var walls: Array = map.uses[use].doors.slice(0, 2).map(func(i: int) -> Node: return map.doors[i])
 	var see := func() -> bool: return player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-9, 1.5, 1.6), Vector3(-3.6, 1.5, 1.6), Ballistics.WORLD_MASK)).is_empty()
 	check("初めは影壁が立っていて、向こうが見えない", walls.all(func(w: Node) -> bool: return absf(w.position.y - 1.2) < 0.01) and not see.call())
-	await stand(Vector3(-4.3, 0, -2.8), 0.0)
+	await stand(Vector3(-3.0, 0, -3.0), 0.0)
 	check("銅鑼に F の案内が出る", map.find_use(player.eye_position(), Vector3.FORWARD) == use and map.use_name(use).begins_with("銅鑼を鳴らす"))
 	await stand(Vector3(-9.3, 0, -2.2), 0.0)
-	await shoot(Vector3(-4.3, 1.24, -3.9))
+	await shoot(Vector3(-3.0, 1.24, -3.9))
 	await seconds(0.5)
 	check("銅鑼を遠くから撃つと、影壁が2枚とも沈み、射線が通る", walls.all(func(w: Node) -> bool: return w.position.y < -1.2) and see.call())
 	await stand(Vector3(-5.6, 0, 1.2), 0.0)
@@ -152,7 +153,7 @@ func _gong() -> void:
 	await stand(Vector3(-8, 0, 1.2), 0.0)
 	await seconds(0.6)
 	check("どくと、せり上がる", walls.all(func(w: Node) -> bool: return not w.is_open and absf(w.position.y - 1.2) < 0.01))
-	player.global_position = Vector3(4.3, 0, 2.8)
+	player.global_position = Vector3(3.0, 0, 3.0)
 	player.yaw = PI
 	await ticks(5)
 	player.used.emit()
@@ -214,3 +215,18 @@ func _dragons() -> void:
 	map.reset_doors()
 	await ticks(2)
 	check("次のラウンドで、龍は初めの位置に戻る", ring._parts[0][0].position.distance_to(ring.spot(0.0, 0, 0)) < 0.01)
+
+
+## 出入口の前に物がなく、幅のどこからでもまっすぐ通れる
+func _doorways() -> void:
+	var bad := []
+	for side: int in [1, -1]:
+		for x: float in [-5.1, -4.7, -4.3]:
+			for y: float in [0.0]:
+				await stand(Vector3(x * side, y, -5.6 * side), PI + (0.0 if side == 1 else PI))
+				player.cmd.move = Vector2(0, 1)
+				await seconds(0.7)
+				if absf(player.global_position.z - -5.6 * side) < 2.0:
+					bad.append("%s %s" % [Vector3(x * side, y, 0), player.global_position])
+	player.cmd = Player.Command.new()
+	check("楼から中庭への出入口を、銅鑼に引っかからず通れる", bad.is_empty(), str(bad))

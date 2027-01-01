@@ -289,6 +289,12 @@ func can_fire() -> bool:
 			and _throw <= 0.0 and _swing <= 0.0 and _knock_left <= 0.0
 
 
+## 空の銃で撃とうとしたとき、リロードを始めてよいか。can_fire と違い、走った直後の撃てない間でもよい
+func can_reload_empty() -> bool:
+	return mech == null and not frozen and state != State.VAULT and not weapon.data.shield \
+			and _throw <= 0.0 and _swing <= 0.0 and _knock_left <= 0.0
+
+
 ## 0..1。投げていなければ -1
 func throw_progress() -> float:
 	return 1.0 - _throw / THROW_TIME if _throw > 0.0 else -1.0

@@ -5,7 +5,7 @@ const NAMES := ["頭は一撃(体力100)", "頭は2倍(体力を選ぶ)"]
 const HEALTH_MIN := 100  # 頭が2倍のルールで選べる体力
 const HEALTH_MAX := 1000
 const HEALTH_STEP := 50
-const TOUGH_HEALTH := 200  # これ以上の体力では、反動が変わる武器がある
+const TOUGH_HEALTH := 200  # これ以上の体力では、反動が変わる武器があり、メカも使える
 const HEAD_SCALE := 2.0  # 頭が1発にならないとき、胸のダメージの何倍か
 const HANDICAPS := ["なし", "少ない側の体力を増やす", "少ない側のエリアを短くする", "体力とエリアの両方"]
 const HANDICAP_MAX := 2.0  # 3対1より差が開いても、体力は2倍、エリアは半分まで
@@ -23,6 +23,11 @@ static func use(rule: int) -> void:
 	tough = rule > 0
 	if tough:
 		health = rule
+
+
+## キルストリークのメカを使えるルールか
+static func mechs_allowed() -> bool:
+	return tough and health >= TOUGH_HEALTH
 
 
 static func valid(rule: int) -> bool:

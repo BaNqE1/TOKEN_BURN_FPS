@@ -302,7 +302,7 @@ func _test_twin() -> void:
 	var gun: Node = player.weapon
 	var view: Node = player._view_model
 	view._hold(Models.TOKI)  # テストでは画面の銃が自動では替わらない
-	check("2丁SMGは20ダメージ、60発、近くの胴に5発", gun.data.model == Models.TOKI and gun.ammo == 60 and gun.data.chest_damage == 20.0 and ceili(100.0 / gun.data.final_damage("chest", 5.0, 1.0) - 0.0001) == 5)
+	check("2丁SMGは20ダメージ、40発、近くの胴に5発", gun.data.model == Models.TOKI and gun.ammo == 40 and gun.data.chest_damage == 20.0 and ceili(100.0 / gun.data.final_damage("chest", 5.0, 1.0) - 0.0001) == 5)
 	check("相手にも2丁SMGと伝わる", Snapshot.unpack(player.snapshot().pack(1)).kind == Models.TOKI)
 	await seconds(0.6)
 	var hip: float = gun.spread(player)
@@ -329,7 +329,7 @@ func _test_twin() -> void:
 	view.model.animate(0.01, 0.3)
 	var fell: bool = view.model.mags.all(func(m: Node3D) -> bool: return m.position.y < -0.1)
 	view.model.animate(0.01, -1.0)
-	check("リロードで弾倉が落ち、60発と弾倉が戻る", fell and gun.ammo == 60 and view.model.mags.all(func(m: Node3D) -> bool: return m.visible and m.position == Vector3.ZERO))
+	check("リロードで弾倉が落ち、40発と弾倉が戻る", fell and gun.ammo == 40 and view.model.mags.all(func(m: Node3D) -> bool: return m.visible and m.position == Vector3.ZERO))
 
 	# 走りながら撃つ。前、横、斜め前は走れて、後ろは走れない
 	var pace: float = player.config.sprint_speed * gun.data.move_scale

@@ -186,6 +186,7 @@ func _stairs() -> void:
 			break
 	player.cmd = Player.Command.new()
 	check("階段をダッシュで上がれる", player.global_position.x > -7.1 and absf(player.global_position.y - 3.0) < 0.05 and air < 12, "%s 空中%d" % [player.global_position, air])
+	await _under_stairs()
 	# 手すりを越えて吹き抜けへ
 	await stand(Vector3(-5.5, 3, 3.2), -PI / 2)
 	await fire()
@@ -195,3 +196,66 @@ func _stairs() -> void:
 	player.cmd = Player.Command.new()
 	await seconds(0.8)
 	check("手すりを乗り越えて、エリアへ飛び降りられる", player.global_position.y < 0.05 and player.global_position.x > -5.0, str(player.global_position))
+
+
+## 階段の高い側の下をくぐって、部屋の出入口を通れる。両側とも調べる
+func _under_stairs() -> void:
+	var bad := []
+	for side: int in [1, -1]:
+		for z: Array in [[2.2, PI, 1.0], [5.7, 0.0, -1.0]]:  # ロビーから部屋へ、部屋からロビーへ
+			for x: float in [-9.4, -9.0, -8.6]:
+				for way: String in ["歩き", "ダッシュ", "しゃがみ", "ジャンプ", "メカ"]:
+					await reset(Vector3(x * side, 0, z[0] * side), z[1] + (0.0 if side == 1 else PI))
+					if way == "メカ":
+						main.mechs._board(player._dummy)
+						await seconds(0.9)
+					player.cmd.move = Vector2(0, 1)
+					player.cmd.sprint = way == "ダッシュ"
+					player.cmd.crouch = way == "しゃがみ"
+					player.cmd.jump = way == "ジャンプ"
+					await ticks(1)
+					player.cmd.jump = false
+					await seconds(1.9 if way == "しゃがみ" else 1.5 if way == "ジャンプ" else 1.1)
+					var at: Vector3 = player.global_position * side
+					if (at.z - 4.6) * z[2] < 0.6 or absf(player.global_position.y) > 0.6 or not _free():
+						bad.append("%s %s→%s" % [way, Vector3(x * side, 0, z[0] * side), player.global_position])
+					main.mechs.clear()
+	check("階段の下をくぐって、出入口を通れる", bad.is_empty(), str(bad))
+
+	# 下の空間のどこからどちらへ動いても、挟まらず、坂の裏や2階へ抜けない
+	bad.clear()
+	for x: float in [-9.45, -9.0, -8.3]:
+		for z: float in [3.2, 3.7, 4.1]:
+			for turn in 8:
+				await reset(Vector3(x, 0, z), turn * PI / 4)
+				player.cmd.move = Vector2(0, 1)
+				player.cmd.jump = true
+				await ticks(2)
+				player.cmd.jump = false
+				var ok := true
+				for i in 8:
+					await ticks(8)
+					ok = ok and _free() and player.global_position.y < 0.7
+				var far := player.global_position
+				player.cmd.move = Vector2(0, -1)  # 戻れる
+				await seconds(0.5)
+				if not ok or far.distance_to(player.global_position) < 0.4:
+					bad.append("%s %d度 %s" % [Vector3(x, 0, z), turn * 45, far])
+	check("階段の下で、挟まったり、裏側へめり込んだりしない", bad.is_empty(), str(bad))
+
+	# 段の上は今までどおり。くぐる所の真上でも立てる
+	bad.clear()
+	for i in 29:
+		var x := -14.4 + i * 0.2
+		var hit := player._ray(Vector3(x, 4.5, 3.7), Vector3(x, -1, 3.7), Player.WORLD_MASK)
+		if absf(hit.position.y - (x + 14.6) * 0.5) > 0.01:
+			bad.append("%.1f %.2f" % [x, hit.position.y])
+	check("段の上の高さは変わらない", bad.is_empty(), str(bad))
+
+
+## 体が、壁や坂にめり込んでいない
+func _free() -> bool:
+	var body := CapsuleShape3D.new()
+	body.radius = Player.RADIUS - 0.03
+	body.height = player._shape.height - 0.06
+	return not player._overlaps(body, player.global_position + Vector3.UP * player._shape.height * 0.5)

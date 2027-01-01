@@ -238,8 +238,8 @@ func _window(x0: float, x1: float, z0: float, z1: float, sill: float, top: float
 	_pair(x0, x1, z0, z1, height - top, color, 0.0, base + top)
 
 
-## up の向き(x, z)へ上る坂。反対側にも、180度回した同じものを置く
-func _ramp(x0: float, x1: float, z0: float, z1: float, height: float, up: Vector2, base := 0.0) -> void:
+## up の向き(x, z)へ上る坂。反対側にも、180度回した同じものを置く。thick を入れると、その厚さの板になり、下が空く
+func _ramp(x0: float, x1: float, z0: float, z1: float, height: float, up: Vector2, base := 0.0, thick := 0.0, color := STEP) -> void:
 	for side: int in [1, -1]:
 		var size := Vector3(x1 - x0, height, z1 - z0)
 		var at := Vector3((x0 + x1) / 2 * side, base + height / 2, (z0 + z1) / 2 * side)
@@ -251,6 +251,10 @@ func _ramp(x0: float, x1: float, z0: float, z1: float, height: float, up: Vector
 			points.append(spot)
 			if corner.dot(way) > 0.0:
 				points.append(spot + Vector3.UP * height)
+				if thick > 0.0:
+					points[-2] = spot + Vector3.UP * (height - thick)
+			elif thick > 0.0:
+				points.append(spot + Vector3(way.x * size.x, 0, way.y * size.z) * thick / height)
 		var shape := ConvexPolygonShape3D.new()
 		shape.points = points
 		# 見た目は、当たり判定と同じ形の三角形から作る
@@ -275,7 +279,7 @@ func _ramp(x0: float, x1: float, z0: float, z1: float, height: float, up: Vector
 							tool.set_normal(normal)
 							tool.add_vertex(p)
 		var material := StandardMaterial3D.new()
-		material.albedo_color = STEP
+		material.albedo_color = color
 		material.roughness = 1.0
 		var visual := MeshInstance3D.new()
 		visual.mesh = tool.commit()

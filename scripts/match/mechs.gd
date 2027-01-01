@@ -1,6 +1,6 @@
 extends Node
 ## キルストリークのメカ。呼べるかの判断、乗り降り、榴弾を撃つ操作、ほかの人への知らせ。
-## 続けて倒した数は、それぞれの人が自分の分だけ数える。シールドは、体力と同じく全員が同じ命中の知らせで減らす。
+## 使えるのは、体力が200以上のルールだけ(Rules.mechs_allowed)。続けて倒した数は、それぞれの人が自分の分だけ数える。シールドは、体力と同じく全員が同じ命中の知らせで減らす。
 ## 部位の名前が mech の命中はシールドだけ、ほかは体だけに効くので、知らせの届く順が入れ替わっても全員で合う。
 
 const Mech := preload("res://scripts/player/mech.gd")
@@ -9,6 +9,7 @@ const MechView := preload("res://scripts/player/mech_view.gd")
 const MechHud := preload("res://scripts/ui/mech_hud.gd")
 const Dummy := preload("res://scripts/player/dummy.gd")
 const Player := preload("res://scripts/player/player.gd")
+const Rules := preload("res://scripts/match/rules.gd")
 
 signal told(text: String, kind: int)  # 画面に出す文。kind: 0=案内 1=味方のこと -1=敵のこと
 
@@ -69,6 +70,8 @@ func ready_to_call() -> bool:
 
 ## いま呼べない理由。呼べるなら空
 func why_not() -> String:
+	if not Rules.mechs_allowed():
+		return "このルールではメカは使えません(体力%d以上のルールで使えます)" % Rules.TOUGH_HEALTH
 	var player: Player = _main.player
 	if _main.online():
 		if not ready_to_call():
@@ -263,7 +266,7 @@ func soaked(id: int) -> float:
 
 
 func _on_event(title: String, d: Array, who: int) -> void:
-	if title != "mech" or d.size() != 1 or not d[0] is int or d[0] != _main.game.round_id or not _main.game.running():
+	if title != "mech" or d.size() != 1 or not d[0] is int or d[0] != _main.game.round_id or not _main.game.running() or not Rules.mechs_allowed():
 		return
 	var body := _body(who)
 	if body == null or body.mech or body.dead or not body.playing or Net.team_of(who) == Net.WATCH:

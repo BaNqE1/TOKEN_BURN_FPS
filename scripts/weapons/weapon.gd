@@ -154,15 +154,16 @@ func tick(delta: float, player: Node) -> void:
 
 	# 端数を持ち越すので、物理フレームの刻みに関係なく連射速度は正確になる
 	_cooldown = maxf(_cooldown - delta, -delta)
+	# 空で撃とうとしたら、リロードする。押した瞬間なら次の1発を待つ間でもよく、押しっぱなしなら待ち終わってから
+	if ammo <= 0 and (_click > 0.0 or player.cmd.fire and _cooldown <= 0.0001) and player.can_reload_empty():
+		_click = 0.0
+		start_reload()
 	if not ((player.cmd.fire and data.automatic) or _click > 0.0):
 		_cooldown = maxf(_cooldown, 0.0)
 		return
-	if data.shield or _cooldown > 0.0001 or reloading() or not player.can_fire():
+	if data.shield or ammo <= 0 or _cooldown > 0.0001 or reloading() or not player.can_fire():
 		return
 	_click = 0.0
-	if ammo <= 0:
-		start_reload()
-		return
 	_fire(player)
 	_cooldown += 60.0 / data.rounds_per_minute
 

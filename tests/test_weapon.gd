@@ -24,6 +24,7 @@ func _run() -> void:
 	await _test_walls()
 	await _test_firing()
 	await _test_recoil()
+	await _test_empty()
 
 
 func trace(from: Vector3, to: Vector3) -> Dictionary:
@@ -252,3 +253,83 @@ func _test_recoil() -> void:
 	player.weapon.recoil = Vector2(0, 3)
 	var rest := player.weapon.absorb(Vector2(0, -4))
 	check("抑えた分だけ反動が消える", is_equal_approx(rest.y, -1.0) and is_zero_approx(player.weapon.recoil.y))
+
+
+## 空で射撃を押すと、どの銃でもリロードが始まる
+func _test_empty() -> void:
+	const Loadout := preload("res://scripts/weapons/loadout.gd")
+	var gun: Node = player.weapon
+	var bad := []
+	for slot in 2:
+		for data: Resource in [Loadout.PRIMARY, Loadout.SIDEARM][slot]:
+			if data.shield:
+				continue
+			await reset(Vector3(-11, 0, 6.5), -PI / 2)
+			gun.setup(data if slot == 0 else Loadout.PRIMARY[0], Loadout.SIDEARM[0] if slot == 0 else data)
+			if slot == 1:
+				gun.select(1)
+				await seconds(data.draw_time + 0.05)
+			gun.ammo = 1
+			await click()
+			var calm: bool = gun.ammo == 0 and not gun.reloading()
+			await seconds(0.1)
+			calm = calm and not gun.reloading()  # 押さなければ始まらない
+			await click()  # 次の1発を待つ間でもよい
+			var began: bool = gun.reloading()
+			await seconds(data.reload_time + 0.05)
+			if not calm or not began or gun.ammo != data.magazine:
+				bad.append("%s %s %s %d" % [data.display_name, calm, began, gun.ammo])
+			gun.ammo = 1  # 撃ち切っても押し続ける
+			player.cmd.fire = true
+			player.cmd.fire_pressed = true
+			await ticks(1)
+			player.cmd.fire_pressed = false
+			await seconds(60.0 / data.rounds_per_minute + 0.1)
+			if not gun.reloading():
+				bad.append("%s 押しっぱなし" % data.display_name)
+			player.cmd.fire = false
+	check("どの銃も、空で射撃を押すか、押し続けると、リロードが始まる", bad.is_empty(), str(bad))
+
+	gun.setup(Loadout.PRIMARY[1], Loadout.SIDEARM[0])
+	await reset(Vector3(-11, 0, 6.5), -PI / 2)
+	gun.ammo = 0
+	sprint()
+	await seconds(0.4)
+	await click()
+	check("走っていても、押せば始まる", gun.reloading())
+	await reset(Vector3(-11, 0, 6.5), -PI / 2)
+	gun.ammo = 0
+	gun.select(1)
+	gun.ammo = 0
+	await click()
+	check("持ち替え中は始まらない", not gun.reloading() and gun.switching())
+	await seconds(0.6)
+	player.cmd.melee = true
+	await ticks(1)
+	player.cmd.melee = false
+	player.cmd.fire = true
+	await ticks(5)
+	check("殴っている間は始まらない", not gun.reloading() and player.swing_progress() >= 0.0)
+	await seconds(1.0)
+	check("殴り終わると始まる", gun.reloading())
+	player.cmd.fire = false
+	gun.reload_left = 0.0
+	player._knock_left = 0.3
+	await click()
+	check("盾を弾かれている間は始まらない", not gun.reloading())
+	await seconds(0.5)
+	player.frozen = true
+	await click()
+	check("開始前は始まらない", not gun.reloading())
+	player.frozen = false
+	gun.setup(Loadout.PRIMARY[2], Loadout.SIDEARM[0])
+	await click()
+	check("盾では何も起きない", not gun.reloading())
+
+
+func click() -> void:
+	player.cmd.fire = true
+	player.cmd.fire_pressed = true
+	await ticks(1)
+	player.cmd.fire = false
+	player.cmd.fire_pressed = false

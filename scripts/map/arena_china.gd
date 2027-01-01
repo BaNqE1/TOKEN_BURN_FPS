@@ -435,7 +435,7 @@ func _tricks() -> void:
 		group.append(wall)
 	for side: int in [1, -1]:
 		var gong := Gong.new()
-		gong.closed_at = Vector3(-4.3 * side, 0, -3.9 * side)
+		gong.closed_at = Vector3(-3.0 * side, 0, -3.9 * side)  # 楼の出入口(x=-5.5..-3.9)の前を空ける
 		gong.rotation.y = PI * float(side < 0)
 		gong.use = uses.size()
 		add_child(gong)
