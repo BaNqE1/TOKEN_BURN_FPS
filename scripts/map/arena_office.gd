@@ -83,17 +83,43 @@ func _ground_floor() -> void:
 	_pair(-5.25, -4.75, 4.2, 4.7, TOP, WALL_COLOR)
 	_pair(4.55, 4.85, -9.75, -8.8, UP - SLAB, WALL_COLOR)
 	_pair(5.0, 5.25, -3.6, -2.1, UP - SLAB, ACCENT)  # 事務室から向こうの玄関への見通しを切る
-	# 階段。ロビーから東へ上る
-	_ramp(-14.6, -8.6, 3.0, 4.475, UP, Vector2(1, 0))
-	for i in 15:  # 段の縁
-		var x := -14.4 + i * 0.4
-		_box(Vector3(x, (x + 14.6) * 0.5 + 0.004, 3.74), Vector3(0.05, 0.03, 1.47), METAL_TRIM, false)
-		_box(Vector3(-x, (x + 14.6) * 0.5 + 0.004, -3.74), Vector3(0.05, 0.03, 1.47), METAL_TRIM, false)
+	_stairs()
 	# 床の色: ロビーは明るい石、部屋はカーペットと板張り
 	_carpet(-15.75, -5, -4.475, 4.475, Color(0.72, 0.72, 0.7))
 	_carpet(-5, 0, -4.475, 4.475, Color(0.5, 0.52, 0.54))
 	_carpet(-15.75, 3.08, -9.75, -4.725, Color(0.27, 0.34, 0.42))
 	_carpet(3.32, 15.75, -9.75, -4.725, Color(0.55, 0.42, 0.3))
+
+
+## ロビーから東へ上る階段。高い側の下は、南の部屋の出入口(x=-9.8..-8.2)へ通り抜けられる。低い側の下は物置でふさぐ
+func _stairs() -> void:
+	const FOOT := -14.6
+	const WAY := -9.8  # ここから東が通り道。段の裏は、低い所で2.15m
+	_ramp(FOOT, -8.6, 3.0, 4.475, UP, Vector2(1, 0), 0.0, SLAB)
+	_ramp(FOOT + SLAB * 2, WAY, 3.0, 4.475, (WAY - FOOT) / 2 - SLAB, Vector2(1, 0), 0.0, 0.0, WALL_COLOR)
+	for side: int in [1, -1]:
+		var turn := Vector3(side, 1, side)
+		for i in 15:  # 段の縁。通り道の上では、裏にも桟を出す
+			var x := FOOT + 0.2 + i * 0.4
+			var y := (x - FOOT) * 0.5
+			_box(Vector3(x, y + 0.004, 3.74) * turn, Vector3(0.05, 0.03, 1.47), METAL_TRIM, false)
+			if x > WAY:
+				_box(Vector3(x, y - SLAB - 0.01, 3.74) * turn, Vector3(0.1, 0.06, 1.47), METAL_TRIM, false)
+		# 側板。坂に沿わせる
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(6.65, 0.25, 0.03)
+		mesh.material = StandardMaterial3D.new()
+		mesh.material.albedo_color = METAL_TRIM
+		var board := MeshInstance3D.new()
+		board.mesh = mesh
+		board.position = Vector3(-11.6, UP / 2 - SLAB / 2, 2.985) * turn
+		board.rotation.z = atan(0.5) * side
+		add_child(board)
+		# 通り道の角の柱と、物置の扉
+		_box(Vector3(WAY - 0.05, 1.06, 2.985) * turn, Vector3(0.1, 2.12, 0.03), METAL_TRIM, false)
+		_box(Vector3(-10.75, 0.72, 2.99) * turn, Vector3(0.96, 1.34, 0.02), METAL_TRIM, false)
+		_box(Vector3(-10.75, 0.71, 2.985) * turn, Vector3(0.88, 1.28, 0.02), ACCENT, false)
+		_box(Vector3(-10.42, 0.75, 2.96) * turn, Vector3(0.04, 0.16, 0.04), METAL_TRIM, false)
 
 
 func _upper_floor() -> void:
