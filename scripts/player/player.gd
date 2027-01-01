@@ -20,6 +20,7 @@ signal respawn_pressed
 signal used
 signal threw(from: Vector3, velocity: Vector3)
 signal watch_next
+signal ping_pressed
 signal streak_key(down: bool)  # キルストリークを選ぶキー
 signal pick_moved(by: Vector2)  # 選んでいる間のマウスの動き
 signal pick_clicked(use: bool)
@@ -472,6 +473,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_want_slot = 1 - weapon.slot
 	elif event.is_action_pressed("use"):
 		used.emit()
+	elif event.is_action_pressed("ping"):
+		ping_pressed.emit()
 	elif event.is_action_pressed("third_person") and can_third_person:
 		third_person = not third_person
 	elif event.is_action_pressed("respawn"):

@@ -15,8 +15,8 @@ func _ready() -> void:
 
 	# ---- 橋。両方の2階をつなぎ、エリアの真上を通る
 	_box(Vector3(0, UP - 0.1, 0), Vector3(13.4, 0.2, 1.7), DECK_COLOR)
-	for side: int in [-1, 1]:  # 膝までの手すり
-		_box(Vector3(0, UP + 0.2, 0.8 * side), Vector3(13.4, 0.4, 0.1), LOW)
+	for side: int in [-1, 1]:  # 膝までの手すり。乗り越えて通りへ飛び降りられる高さ
+		_box(Vector3(0, UP + 0.25, 0.8 * side), Vector3(13.4, 0.5, 0.1), LOW)
 
 	# ---- 通り: エリアの中の壁と、端の低い壁
 	_pair(-1.9, -1.6, 0.9, 3.1, 1.3, LOW)
@@ -61,7 +61,8 @@ func _house() -> void:
 	_pair(-12.7, -6.7, -6.5, -1.4, SLAB, DECK_COLOR, 0.0, UP - SLAB)
 	_pair(-11.1, -6.7, -1.4, 6.5, SLAB, DECK_COLOR, 0.0, UP - SLAB)
 	_ramp(-12.7, -11.1, -1.4, 4.0, UP, Vector2(0, -1))
-	_pair(-11.1, -11.0, -0.4, 4.0, 0.9, LOW, 0.0, UP)     # 階段の手すり
+	_pair(-11.1, -11.0, 0.7, 4.0, 0.9, LOW, 0.0, UP)      # 階段の手すり
+	_pair(-11.1, -11.0, -0.4, 0.7, 0.5, LOW, 0.0, UP)     # 上の端は低く、階段の側からも乗り越えられる
 	# 1階と2階の家具
 	_pair(-9.6, -8.4, -1.6, -0.4, UP - SLAB, METAL)
 	_pair(-9.4, -8.6, 3.1, 5.0, UP - SLAB, METAL)         # 出入口から窓への見通しを切る

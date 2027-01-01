@@ -21,7 +21,7 @@ static func valid(info: int) -> bool:
 
 ## 当たった人が燃え始めるか。盾とメカのシールドとドローンに当たった弾では燃えない
 static func ignites(info: int, part: String) -> bool:
-	return info & FIRE != 0 and part not in ["burn", "shield", "shield_break", "grenade", "melee", "shell", "drone", "drone_body"] and not part.begins_with("mech")
+	return info & FIRE != 0 and part not in ["burn", "shield", "shield_break", "grenade", "melee", "shell", "drone", "drone_body", "uav_body"] and not part.begins_with("mech")
 
 
 ## 武器の名前。グレネード、近接攻撃、メカの榴弾は、当たった部位の名前で分かる

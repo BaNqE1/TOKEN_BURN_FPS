@@ -19,7 +19,7 @@ func _ready() -> void:
 	_ramp(-6.4, -3.4, 7.5, 11.5, PAD, Vector2(0, -1))
 	for bar: Array in [[Vector3(-0.75, 0, 0), Vector3(0.35, 0.01, 2.6)], [Vector3(0.75, 0, 0), Vector3(0.35, 0.01, 2.6)], [Vector3.ZERO, Vector3(1.2, 0.01, 0.35)]]:
 		_box(bar[0] + Vector3.UP * (PAD + 0.01), bar[1], PAINT, false)
-	_vehicle(HELICOPTER, Vector3(-4.7, PAD, -1.6), 0)
+	_vehicle(HELICOPTER, Vector3(-4.7, PAD, -1.62), 0)
 	_pair(-2.4, -0.9, 2.4, 2.7, LOW_HEIGHT, LOW, 0.0, PAD)
 	_vehicle(BIKE, Vector3(1.6, PAD, -4.6), 60)
 	_zone(4.9, [Vector3(0, PAD, 0)] as Array[Vector3])

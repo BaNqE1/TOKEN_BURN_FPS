@@ -19,6 +19,9 @@ func _go() -> void:
 	things["grenade"] = preload("res://scripts/weapons/grenade_model.gd").new()
 	things["shell"] = preload("res://scripts/weapons/shell.gd").make_model()
 	things["drone"] = preload("res://models/drone.scn").instantiate()
+	things["uav"] = preload("res://models/uav.scn").instantiate()  # 選ぶサークルにだけ出す
+	things["uav"].get_node("rotor").position = Vector3(0, 0, -0.825)
+	things["uav"].get_node("tail").position = Vector3(0.221, 0.941, 3.366)
 	var mech: Node3D = load("res://scripts/player/mech.gd").new()  # 音を使うので、始まってから読む
 	mech._bubble.visible = false
 	mech._beam.visible = false

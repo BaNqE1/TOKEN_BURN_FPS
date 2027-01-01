@@ -153,19 +153,22 @@ func _pair(x0: float, x1: float, z0: float, z1: float, height: float, color: Col
 ## 物の当たり判定の層。壁や床は 1 だけ。乗り物は、人がぶつかる大まかな形と、弾が当たる見た目どおりの形を分ける
 const ROUGH := 4
 const EXACT := 8
+const BARREL := 1.82  # 虎丸の砲身の下端。身長 1.8 より高い
+const TANK_SIGN: Array[AABB] = [  # 虎丸の「巡回中」の札と、それをつるす2つの輪
+	AABB(Vector3(-0.03, 1.38, -3.27), Vector3(0.06, 0.41, 0.9)),
+	AABB(Vector3(-0.2, 1.68, -3.17), Vector3(0.4, 0.5, 0.04)),
+	AABB(Vector3(-0.2, 1.68, -2.5), Vector3(0.4, 0.5, 0.05))]
 static var _exact := {}  # 乗り物 -> 見た目どおりの形。作るのは1回だけ
 
 
-## 乗り物を1つ作る。弾、グレネード、爆風、殴りは、見えている面だけに当たる
+## 乗り物を1つ作る。弾、グレネード、爆風、殴りは、見えている面だけに当たる。
+## 人には、角の立たない箱の集まりとしてぶつかる。とがった所に引っかからず、上にも立てる
 static func make_vehicle(scene: PackedScene) -> Node3D:
 	var out: Node3D = scene.instantiate()
-	out.get_node("solid").collision_layer = ROUGH
+	_box_up(out.get_node("solid"), scene)
 	if not _exact.has(scene):
-		var faces := PackedVector3Array()
-		for each: MeshInstance3D in out.find_children("*", "MeshInstance3D", true, false):
-			faces.append_array(each.transform * each.mesh.get_faces())
 		var shape := ConcavePolygonShape3D.new()
-		shape.set_faces(faces)
+		shape.set_faces(vehicle_faces(scene, out))
 		shape.backface_collision = true
 		_exact[scene] = shape
 	var collider := CollisionShape3D.new()
@@ -176,6 +179,48 @@ static func make_vehicle(scene: PackedScene) -> Node3D:
 	body.add_child(collider)
 	out.add_child(body)
 	return out
+
+
+## 弾が当たる面。虎丸の砲身に下がった「巡回中」の札と、つるす輪は、飾りなので外す
+static func vehicle_faces(scene: PackedScene, from: Node3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for each: MeshInstance3D in from.find_children("*", "MeshInstance3D", true, false):
+		var faces: PackedVector3Array = each.transform * each.mesh.get_faces()
+		if scene != TANK:
+			out.append_array(faces)
+			continue
+		for i in range(0, faces.size(), 3):
+			if not TANK_SIGN.any(func(box: AABB) -> bool: return box.has_point(faces[i]) and box.has_point(faces[i + 1]) and box.has_point(faces[i + 2])):
+				out.append_array(faces.slice(i, i + 3))
+	return out
+
+
+## 人がぶつかる形を、箱に置き換える。バイクは全体で1つ。虎丸は、砲身の下を立ったまま通れる
+static func _box_up(body: StaticBody3D, scene: PackedScene) -> void:
+	body.collision_layer = ROUGH
+	var boxes: Array[AABB] = []
+	for each: CollisionShape3D in body.get_children():
+		var points: PackedVector3Array = each.shape.points
+		var box := AABB(points[0], Vector3.ZERO)
+		for point in points:
+			box = box.expand(point)
+		body.remove_child(each)
+		each.free()
+		if scene == BIKE and not boxes.is_empty():
+			boxes[0] = boxes[0].merge(box)
+			continue
+		if scene == TANK and box.end.z < -1.4 and box.position.y > 1.4:
+			if box.end.y < BARREL:  # 札
+				continue
+			box = AABB(Vector3(box.position.x, BARREL, box.position.z), Vector3(box.size.x, box.end.y - BARREL, box.size.z))
+		boxes.append(box)
+	for box in boxes:
+		var shape := BoxShape3D.new()
+		shape.size = box.size
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		collider.position = box.get_center()
+		body.add_child(collider)
 
 
 ## 乗り物。撃ち抜けない。turn(度)=0 で前が -Z。反対側にも、180度回した同じものを置く

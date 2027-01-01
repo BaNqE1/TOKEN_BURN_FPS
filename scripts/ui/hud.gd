@@ -90,7 +90,7 @@ func _ready() -> void:
 		label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 		if label not in [_headline, _subline]:
 			_play.add_child(label)
-	_status.position = Vector2(20, 14)
+	_status.position = Vector2(20, 240)  # ミニマップ(minimap.gd)の下
 	_status.modulate.a = 0.85
 	_hit.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 120)
 	_hit.grow_horizontal = Control.GROW_DIRECTION_BOTH

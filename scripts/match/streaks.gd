@@ -8,14 +8,16 @@ const Streak := preload("res://scripts/match/streak.gd")
 const Mechs := preload("res://scripts/match/mechs.gd")
 const Drones := preload("res://scripts/match/drones.gd")
 const Twins := preload("res://scripts/match/twins.gd")
+const Uavs := preload("res://scripts/match/uavs.gd")
 const StreakWheel := preload("res://scripts/ui/streak_wheel.gd")
 const StreakHud := preload("res://scripts/ui/streak_hud.gd")
 
 var mechs := Mechs.new()
 var drones := Drones.new()
 var twins := Twins.new()
+var uavs := Uavs.new()
 var wheel := StreakWheel.new()
-var list: Array[Streak] = [drones, mechs, twins]  # 画面に出す順。要る人数の少ないものから
+var list: Array[Streak] = [drones, uavs, mechs, twins]  # 画面に出す順。要る人数の少ないものから
 var count := 0  # 倒れずに続けて倒した数。いちばん多く要るものに届いたら、0から数え直す
 
 

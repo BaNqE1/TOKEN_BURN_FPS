@@ -4,10 +4,10 @@ extends Node
 
 const Synth := preload("res://scripts/audio/synth.gd")
 const VARIANTS := {"step": 5, "mech_step": 3, "shield": 3, "gun": 3, "pistol": 3, "magnum": 2, "shotgun": 2, "scar": 3, "smg": 3, "twin": 3, "blaster": 2, "slug": 2, "burn": 3, "lmg": 3, "carbine": 3, "burp": 3, "luger": 3, "revolver": 2, "dmr": 3, "cake": 3, "clang": 3, "pierce": 3, "bounce": 2, "impact": 3, "hit": 3, "head": 3,
-	"mag_out": 3, "mag_in": 3, "bolt": 3, "cover": 2, "belt": 2, "drone_beep": 2, "drone_gun": 3}  # 同じ音の繰り返しに聞こえないように
+	"mag_out": 3, "mag_in": 3, "bolt": 3, "cover": 2, "belt": 2, "uav_rotor": 2, "drone_beep": 2, "drone_gun": 3}  # 同じ音の繰り返しに聞こえないように
 const NAMES := ["gun", "pistol", "sniper", "silenced", "magnum", "shotgun", "scar", "smg", "twin", "blaster", "slug", "burn", "lmg", "cannon", "carbine", "burp", "luger", "revolver", "dmr", "swing", "cake", "clang", "pin", "throw", "bounce", "burst", "door", "locked", "glass", "draw", "hit", "head", "kill", "impact", "step", "land", "slide", "vault",
 	"pierce", "mag_out", "mag_in", "bolt", "cover", "belt", "zone_open", "zone_tick", "zone_done",
-	"drone_up", "drone_alarm", "drone_beep", "drone_lock", "drone_gun", "drone_fall", "mech_call", "mech_alarm", "mech_land", "mech_step", "shell", "shield", "shield_break"]
+	"drone_up", "drone_alarm", "drone_beep", "drone_lock", "drone_gun", "drone_fall", "uav_rotor", "uav_alarm", "uav_sweep", "uav_fall", "ping", "mech_call", "mech_alarm", "mech_land", "mech_step", "shell", "shield", "shield_break"]
 
 ## 銃声の種類と音量の設定が効く音。消音拳銃は元から小さいので、種類は変えない
 const GUNS := ["gun", "pistol", "sniper", "magnum", "shotgun", "scar", "smg", "twin", "blaster", "slug", "lmg", "cannon", "carbine", "burp", "luger", "revolver", "dmr", "silenced"]

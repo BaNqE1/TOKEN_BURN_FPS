@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/match/uav_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "アヤネのUAV"
+action = "uav"
+icon = "uav"
+kills_needed = 3
+verb = "飛ばす"
+alert = "%sのUAVが上空を旋回中"
+enemy_word = "敵"
+alert_sound = "uav_alarm"

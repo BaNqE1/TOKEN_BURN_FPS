@@ -52,7 +52,8 @@ func _vehicles() -> void:
 		await ticks(2)
 		space = it.get_world_3d().direct_space_state
 		var mesh: MeshInstance3D = it.find_children("*", "MeshInstance3D")[0]
-		var tri := mesh.mesh.generate_triangle_mesh()
+		var tri := TriangleMesh.new()
+		tri.create_from_faces(MapBase.vehicle_faces(each[1], it))
 		var box := mesh.mesh.get_aabb()
 		var through := 0  # 見えているのに弾が抜ける
 		var ghost := 0    # 何もない所で弾が止まる
@@ -65,7 +66,31 @@ func _vehicles() -> void:
 			through += int(not seen.is_empty() and hit.is_empty())
 			ghost += int(seen.is_empty() and not hit.is_empty())
 		check("%s: 見た目と当たる形が合っている" % each[0], through <= 3 and ghost <= 3, "3000本中 すり抜け%d 見えない壁%d" % [through, ghost])
+		for lump: CollisionShape3D in it.get_node("solid").get_children():
+			if not lump.shape is BoxShape3D:
+				check("%s: 人には箱としてぶつかる" % each[0], false)
+		if each[0] == "バイク":
+			check("バイク: 人には箱1つ、弾は車輪のすき間を通る", it.get_node("solid").get_child_count() == 1 and _bike_gap())
+		if each[0] == "戦車":
+			var sign_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-3, 1.6, -2.9), Vector3(3, 1.6, -2.9), 0xff))
+			var tall := PhysicsShapeQueryParameters3D.new()
+			tall.shape = CapsuleShape3D.new()
+			tall.shape.radius = 0.32
+			tall.shape.height = 1.8
+			tall.transform.origin = Vector3(0, 0.91, -3.0)
+			check("戦車: 「巡回中」の札は、弾も人も通す", sign_hit.is_empty() and space.intersect_shape(tall).is_empty())
+			check("戦車: 砲身には弾が当たる", not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-3, 1.96, -2.9), Vector3(3, 1.96, -2.9), 8)).is_empty())
 		it.free()
+
+
+## 箱の中なのに、弾が抜ける所があるか
+func _bike_gap() -> bool:
+	for y in 24:
+		for z in 34:
+			var at := Vector3(0, 0.05 + y * 0.04, -0.7 + z * 0.04)
+			if space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.LEFT * 3, at + Vector3.RIGHT * 3, 8)).is_empty():
+				return true
+	return false
 
 
 func _check(which: String) -> void:

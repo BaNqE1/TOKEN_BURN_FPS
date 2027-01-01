@@ -97,7 +97,7 @@ func part_damage(part: String) -> float:
 		return chest_damage * (Rules.HEAD_SCALE if mech_scale == 1.0 else mech_scale)
 	if part == "mech":
 		return chest_damage * mech_scale
-	if part in ["chest", "neck", "drone_body"]:
+	if part in ["chest", "neck", "drone_body", "uav_body"]:
 		return chest_damage
 	if part == "belly" or part == "skirt":  # キャラの腰まわりは腹と同じ
 		return belly_damage

@@ -23,6 +23,7 @@ const ACTIONS := {
 	"weapon_swap": ["持ち替え", [-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN]],
 	"grenade": ["グレネード", [KEY_G, -MOUSE_BUTTON_XBUTTON1]], "melee": ["近接攻撃(ロールケーキ)", [KEY_V, -MOUSE_BUTTON_XBUTTON2]],
 	"streak": ["キルストリークを選ぶ(押している間)", [KEY_X]], "use": ["ドア・落とし戸・スイッチ", [KEY_F]],
+	"ping": ["味方に場所を教える(PING)", [-MOUSE_BUTTON_MIDDLE]],
 	"music": ["背景音のオン・オフ", [KEY_M]], "scores": ["成績(押している間)", [KEY_TAB]],
 	"respawn": ["やり直す・もう一度", [KEY_T]], "third_person": ["三人称(練習だけ)", [KEY_N]],
 	"hitboxes": ["当たり判定の表示(練習だけ)", [KEY_H]],
@@ -148,7 +149,7 @@ func _enter_tree() -> void:
 			_make_room()
 		if file.has_section("keys") and not file.has_section_key("keys", "ammo"):
 			_give_ammo_key()
-		for added: String in ["ammo", "music", "scores"]:
+		for added: String in ["ammo", "music", "scores", "ping"]:
 			if file.has_section("keys") and not file.has_section_key("keys", added):
 				_yield_key(added)
 		if file.has_section("keys") and not file.has_section_key("keys", "streak"):

@@ -807,6 +807,52 @@ func drone_fall() -> AudioStreamWAV:
 	return _finish(out, 0.8, 1.3)
 
 
+# ---- UAVとPING ----
+
+## ヘリの羽根の音。続けて鳴らすと、途切れずにつながる
+func uav_rotor() -> AudioStreamWAV:
+	var out := _blank(1.0)
+	for i in 9:
+		_band(out, i * 0.1, 0.9, 26.0, 45.0, 260.0, 0.012)
+		_band(out, i * 0.1 + 0.01, 0.22, 40.0, 500.0, 1800.0, 0.006)
+	return _finish(out, 0.6)
+
+
+## 敵のUAVが来た知らせ。低くうなってから、電子音が2つ
+func uav_alarm() -> AudioStreamWAV:
+	var out := _blank(1.1)
+	_tone(out, 0.0, 0.7, 2.6, 196.0, 392.0, 4.0)
+	_blip(out, 0.5, 0.12, 880.0)
+	_blip(out, 0.72, 0.2, 660.0)
+	return _finish(out, 0.6, 1.3)
+
+
+## 敵の位置を探った合図。自分の画面だけで、小さく鳴る
+func uav_sweep() -> AudioStreamWAV:
+	var out := _blank(0.35)
+	_tone(out, 0.0, 0.6, 14.0, 1400.0, 1150.0, 6.0)
+	return _finish(out, 0.5)
+
+
+## 撃ち落とされた爆発
+func uav_fall() -> AudioStreamWAV:
+	var out := _blank(1.4)
+	_band(out, 0.0, 1.5, 5.0, 40.0, 900.0)
+	_noise(out, 0.0, 0.8, 9.0, 3200.0, 300.0)
+	_clunk(out, 0.35, 0.6, 0.7)
+	_clunk(out, 0.55, 0.4, 0.9)
+	return _finish(out, 0.9, 1.6)
+
+
+## 味方のPING。澄んだ音を2つ、続けて上げる
+func ping() -> AudioStreamWAV:
+	var out := _blank(0.5)
+	_tone(out, 0.0, 0.7, 12.0, 1318.5)
+	_tone(out, 0.085, 0.8, 9.0, 1975.5)
+	_tone(out, 0.085, 0.2, 14.0, 3951.0)
+	return _finish(out, 0.55)
+
+
 # ---- メカ ----
 
 ## 上から降ってくる風切り音
