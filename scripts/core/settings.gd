@@ -51,13 +51,21 @@ var sidearm := 0
 var map := "arena"   # 部屋を作ったときのマップ
 var shuffle := false  # true なら、部屋を作ったときに pool の中からラウンドごとにマップを変える
 var pool: Array = []  # ランダムで回すマップ。空なら全部
+var mode := 0          # 部屋を作ったときの対戦モード。modes.gd の番号
+var kill_goal := 1     # チームデスマッチの、勝ちになるキル数。match_config.gd の kill_goals の番号
+var mode_pools := {}   # モードの名前 -> そのモードで前に選んだマップの一覧。「殲滅・制圧」は map と pool
 var handicap := 0      # 部屋を作ったときの、人数が少ない側へのハンデ。rules.gd の HANDICAPS の番号
 var character := "arona"  # 部屋を作ったときに、全員が使うキャラ。characters.gd の名前
 var tough := false    # true なら、部屋を作ったときに頭が2倍のルールにする
 var health := 200     # そのときの体力
 var details := false  # true なら、速さや姿勢も画面に出す
 var binds := {}      # 操作 -> [番号, 番号]。0 は空き
-var read_only := false  # テスト用。true なら保存しない
+var read_only := false:  # テスト用。true なら保存せず、保存してあったモードも使わない
+	set(value):
+		read_only = value
+		if value:
+			mode = 0
+			mode_pools = {}
 
 
 ## 開発用: tools/test_window.sh から開いた画面。マウスを捕まえず、ほかのゲームの邪魔をしない
@@ -104,6 +112,10 @@ func _enter_tree() -> void:
 		elif file.get_value("play", "health", 300) != 300:  # 300 は前の初期値。選んだ値だけ引き継ぐ
 			health = clampi(file.get_value("play", "health"), 100, 1000)
 		tough = file.get_value("play", "tough", tough) == true
+		mode = clampi(file.get_value("play", "mode", mode), 0, 2)
+		kill_goal = clampi(file.get_value("play", "kill_goal", kill_goal), 0, 2)
+		var kept: Variant = file.get_value("play", "mode_pools", {})
+		mode_pools = kept if kept is Dictionary else {}
 		handicap = clampi(file.get_value("play", "handicap", handicap), 0, 3)
 		gun_sound = clampi(file.get_value("audio", "gun_sound", gun_sound), 0, 4)
 		for each: String in LEVELS:
@@ -167,6 +179,9 @@ func save() -> void:
 	file.set_value("play", "tough", tough)
 	file.set_value("play", "head2_health", health)
 	file.set_value("play", "handicap", handicap)
+	file.set_value("play", "mode", mode)
+	file.set_value("play", "kill_goal", kill_goal)
+	file.set_value("play", "mode_pools", mode_pools)
 	file.set_value("audio", "volume", volume)
 	file.set_value("audio", "gun_sound", gun_sound)
 	for each: String in LEVELS:

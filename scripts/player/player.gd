@@ -91,6 +91,8 @@ var _own_shield: Node3D       # 自分の画面の、透けて見える盾
 var health := Rules.max_health()
 var lost := 0.0           # 直前の hurt で、実際に減った体力。成績に使う
 var dead := false
+var life := 0             # 何回目の命か。途中で復活するモードだけ数える(lives.gd)
+var protect := 0.0        # 復活した直後の、弾が当たらない残り秒数
 var frozen := false  # ラウンド開始前と、倒れている間。視点だけ動かせる
 var _fall := 0.0
 var watching: Node3D  # 倒れた後に見ている味方。main が決める
@@ -207,6 +209,7 @@ func snapshot() -> Snapshot:
 	out.guard = guard
 	out.swing = swing_progress()
 	out.knock = pose_knock()
+	out.life = life
 	return out
 
 

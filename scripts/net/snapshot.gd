@@ -1,7 +1,7 @@
 extends RefCounted
-## ある瞬間の体の状態。通信ではこの形だけを送る(45バイト)。
+## ある瞬間の体の状態。通信ではこの形だけを送る(46バイト)。
 
-const SIZE := 45
+const SIZE := 46
 const LAST_KIND := 13  # 武器の番号の最後。gun_models.gd に足したら増やす
 
 var time := 0.0
@@ -16,6 +16,7 @@ var state := 0  # player.gd の State と同じ番号
 var kind := 0   # 持っている武器。gun_models.gd の番号
 var guard := -1.0  # 盾の構え。負なら盾なし
 var swing := -1.0  # 近接攻撃の進み具合 0..1。負なら振っていない
+var life := 0      # 何回目の命か。途中で復活するモードで、倒れる前の位置の知らせと見分ける
 var knock := 0.0   # 盾がのけぞっている度合い 0..1
 
 
@@ -37,6 +38,7 @@ func pack(seq: int) -> PackedByteArray:
 	out.encode_u8(42, 255 if guard < 0.0 else roundi(guard * 200.0))
 	out.encode_u8(43, 255 if swing < 0.0 else roundi(swing * 200.0))
 	out.encode_u8(44, roundi(knock * 200.0))
+	out.encode_u8(45, life & 0xff)
 	return out
 
 
@@ -59,6 +61,7 @@ static func unpack(data: PackedByteArray) -> RefCounted:
 	out.guard = -1.0 if data.decode_u8(42) > 200 else data.decode_u8(42) / 200.0
 	out.swing = -1.0 if data.decode_u8(43) > 200 else data.decode_u8(43) / 200.0
 	out.knock = minf(data.decode_u8(44) / 200.0, 1.0)
+	out.life = data.decode_u8(45)
 	if not (is_finite(out.time) and out.position.is_finite() and out.velocity.is_finite()
 			and is_finite(out.yaw) and is_finite(out.phase)):
 		return null

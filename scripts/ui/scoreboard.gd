@@ -3,6 +3,7 @@ extends Control
 
 const Look := preload("res://scripts/ui/look.gd")
 const Maps := preload("res://scripts/map/maps.gd")
+const Modes := preload("res://scripts/match/modes.gd")
 const WIDE := 590.0   # 片方のチームの幅
 const GAP := 16.0
 const ROW := 34.0
@@ -40,7 +41,7 @@ func _draw() -> void:
 func _draw_head(middle: float) -> void:
 	var mine: int = _game.score[_game.me()]
 	var theirs: int = _game.score[1 - _game.me()]
-	var words := "ラウンド %d   %s" % [maxi(1, _game.round_id), Maps.LIST[_game._main.map_name][0]]
+	var words := "%s   %s" % [Modes.NAMES[Modes.current] if Modes.respawning() else "ラウンド %d" % maxi(1, _game.round_id), Maps.LIST[_game._main.map_name][0]]
 	var wide := 132.0 + _width(words, 19) + 32.0
 	var x := middle - wide / 2
 	draw_style_box(Look.flat(Color(Look.SHADE, 0.72), 10, 0), Rect2(x, _top, wide, HEAD))

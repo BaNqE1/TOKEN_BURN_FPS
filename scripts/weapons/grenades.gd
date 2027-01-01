@@ -68,7 +68,7 @@ func _explode(at: Vector3, from: Node = null) -> void:
 			hit.emit(shot)
 			Sfx.own("hit", -3.0)
 	var player: Node = _main.player
-	if not player.dead:
+	if not player.dead and player.protect <= 0.0:
 		var own := blast(space, at, player.parts_in_world(), player.shield_plate(), data) * data.self_scale * _power()
 		if own > 0.0:
 			_main.game.report_self(own, player.health - own <= 0.001, at, part)

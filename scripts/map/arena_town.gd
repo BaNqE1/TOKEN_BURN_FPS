@@ -38,6 +38,25 @@ func _ready() -> void:
 	_pair(-14.6, -12.0, -9.6, -9.2, LOW_HEIGHT, HEDGE)
 	_pair(-6.4, -4.6, 9.0, 9.4, LOW_HEIGHT, LOW)
 	_light()
+	_long_match()
+
+
+## 途中で復活するモード用。復活できる場所と、コンクエストの地点。地点は、通りの北と南の端で戦車を盾にする
+func _long_match() -> void:
+	flags = [Vector3(0, 0, -6.2), Vector3(0, 0, 6.2)]
+	flag_half = 3.0
+	_respawn(-22.4, -12.8, -90)
+	_respawn(-22.4, 12.8, -90)
+	_respawn(-21.0, -4.0, -90)
+	_respawn(-21.0, 4.5, -90)
+	_respawn(-15.6, -13.8, -90)
+	_respawn(-15.4, 13.8, -90)
+	_respawn(-16.4, -5.0, -90)
+	_respawn(-12.3, 1.0, 180)
+	_respawn(-6.6, -13.6, -90)
+	_respawn(-7.4, 13.6, -90)
+	_respawn(-16.2, -4.6, -90, UP)
+	_respawn(-12.4, 5.0, 0, UP)
 
 
 ## 西の家。x -17.7..-11, z -6..6

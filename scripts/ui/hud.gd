@@ -12,6 +12,7 @@ const Look := preload("res://scripts/ui/look.gd")
 const Scoreboard := preload("res://scripts/ui/scoreboard.gd")
 const MapPicker := preload("res://scripts/ui/map_picker.gd")
 const Synth := preload("res://scripts/audio/synth.gd")
+const Modes := preload("res://scripts/match/modes.gd")
 const GOLD := Color(1.0, 0.78, 0.25)  # 頭に当たった印
 const MARK_TIME := 0.22
 const KILL_TIME := 0.9
@@ -129,7 +130,7 @@ func _ready() -> void:
 	add_child(_bgm_timer)
 
 
-## メカの表示(mech_hud.gd)を載せる
+## メカの表示(mech_hud.gd)や、モードの表示(mode_hud.gd)を載せる
 func add_mech(view: Control, mechs: Node) -> void:
 	_play.add_child(view)
 	view.setup(self, mechs)
@@ -539,7 +540,7 @@ func _update_menu(main: Node, game: Node) -> void:
 		_picker.hide()
 	_pool_button.text = MapPicker.summary(main.shown_pool())
 	_map_choice.selected = Maps.LIST.keys().find(main.map_name)
-	_map_note.text = "部屋を作った人が選びます" if not free else "次のラウンドから変わります" if game.running() else ""
+	_map_note.text = "部屋を作った人が選びます" if not free else ("次の試合から変わります" if Modes.respawning() else "次のラウンドから変わります") if game.running() else ""
 	_gear[0].selected = Settings.primary
 	_gear[1].selected = Loadout.sidearm_for(Settings.primary, Settings.sidearm)
 	_gear[1].disabled = Loadout.PRIMARY[Settings.primary].shield
@@ -609,7 +610,7 @@ func _draw_board() -> void:
 		if not player.dead:
 			_draw_health()
 	var zone: Node3D = main.map.zone if main.map else null
-	if zone and (not main.online() or game.phase == game.Phase.LIVE):
+	if zone and not Modes.respawning() and (not main.online() or game.phase == game.Phase.LIVE):
 		_draw_zone(zone, middle)
 	if not player.dead and player.mech == null:
 		_draw_ammo()

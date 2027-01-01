@@ -11,6 +11,7 @@ signal seat_pressed(partner: int)  # 観戦と試合を行き来する。partner
 signal loadout_changed
 signal pool_chosen(pool: Array)
 signal character_chosen(title: String)
+signal mode_chosen(mode: int, goal: int)
 signal rule_chosen(tough: bool)
 signal health_chosen(value: int)
 signal handicap_chosen(kind: int)
@@ -23,6 +24,7 @@ const Maps := preload("res://scripts/map/maps.gd")
 const MatchConfig := preload("res://scripts/match/match_config.gd")
 const Look := preload("res://scripts/ui/look.gd")
 const MapPicker := preload("res://scripts/ui/map_picker.gd")
+const Modes := preload("res://scripts/match/modes.gd")
 const PANEL_WIDTH := 500.0
 
 var stage := Stage.new()
@@ -53,12 +55,16 @@ var _gear: Array[OptionButton] = []
 var _map: Button           # 押すとマップを選ぶ画面が開く
 var picker := MapPicker.new()
 var _map_note := Label.new()
+var _mode := OptionButton.new()
+var _goal := OptionButton.new()  # チームデスマッチのときだけ出す
 var _character := OptionButton.new()
 var _rule := OptionButton.new()
 var _health := SpinBox.new()
 var _handicap := OptionButton.new()
 var _handicap_row: Control  # 2人以上いるときだけ出す
+var _title := Look.label("CQB", 32, Look.BLUE)
 var _intro: Label
+var _line: HSeparator
 var _other: Control  # Steamでつながらないときの欄
 
 
@@ -113,16 +119,15 @@ func _build_panel() -> void:
 	panel.custom_minimum_size.x = PANEL_WIDTH
 	_root.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
 
-	var title := Look.label("CQB", 48, Look.BLUE)
-	box.add_child(title)
-	var intro := Look.label("%d本先取。相手を全滅させるか、%d秒後に開くエリアを\n累計%d秒踏むとラウンド獲得(両チームが中にいる間は停止)" % [
-			_config.win_score, _config.zone_appear_time, _config.zone_hold_time], 17)
+	box.add_child(_title)
+	var intro := Look.label(Modes.describe(Modes.ROUNDS, 0), 17)
 	box.add_child(intro)
 	_intro = intro
-	box.add_child(HSeparator.new())
+	_line = HSeparator.new()
+	box.add_child(_line)
 
 	# ---- マップと装備
 	_map = Look.button("", func() -> void: picker.open(get_parent().shown_pool()))
@@ -142,6 +147,18 @@ func _build_panel() -> void:
 			refresh())
 		_gear.append(list)
 		box.add_child(Look.choice(item[0], list))
+	for i in Modes.NAMES.size():
+		_mode.add_item(Modes.NAMES[i])
+		_mode.set_item_disabled(i, not Modes.usable(i))
+	for count: int in _config.kill_goals:
+		_goal.add_item("%dキル" % count)
+	for list: OptionButton in [_mode, _goal]:
+		list.item_selected.connect(func(_index: int) -> void:
+			mode_chosen.emit(_mode.selected, _goal.selected)
+			refresh())
+	var modes := Look.row([_mode, _goal])
+	_goal.size_flags_horizontal = Control.SIZE_SHRINK_END
+	box.add_child(Look.choice("モード", modes))
 	box.add_child(Look.choice("マップ", _map))
 	box.add_child(_map_note)
 	for each in Rules.NAMES:
@@ -321,16 +338,24 @@ func refresh() -> void:
 	_map.text = MapPicker.summary(pool)
 	_map.disabled = paired and not Net.is_host
 	_rule.disabled = _map.disabled
+	_mode.disabled = _map.disabled
+	_goal.disabled = _map.disabled
+	_mode.selected = Modes.current
+	_goal.selected = Modes.goal_index
+	_goal.visible = Modes.current == Modes.DEATHMATCH
+	_intro.text = Modes.describe(Modes.current, Modes.goal_index)
 	_character.disabled = _map.disabled
 	_character.selected = Characters.LIST.keys().find(Characters.current)
 	_handicap.disabled = _map.disabled
 	_handicap.selected = Rules.handicap if _map.disabled else Settings.handicap
 	_handicap_row.visible = paired
+	_title.visible = not paired
+	_line.visible = not paired
 	_intro.visible = not paired and not _other.visible  # 一覧が全部入るように
 	Look.show_rule(_rule, _health, Rules.tough if _rule.disabled else Settings.tough, Rules.health if _rule.disabled else Settings.health)
 	if _map.disabled:
 		picker.hide()
-	_map_note.text = (Maps.LIST[pool[0]][2] if pool.size() == 1 else "、".join(pool.map(func(k: String) -> String: return Maps.LIST[k][0])) if pool.size() <= 3 else "ラウンドごとに変わります。同じマップは続きません") + ("\nキャラ、マップ、ルールは部屋を作った人が選び、全員共通です" if _map.disabled else "")
+	_map_note.text = (Maps.LIST[pool[0]][2] if pool.size() == 1 else "、".join(pool.map(func(k: String) -> String: return Maps.LIST[k][0])) if pool.size() <= 3 else "%sごとに変わります。同じマップは続きません" % ("試合" if Modes.respawning() else "ラウンド")) + ("\nキャラ、モード、マップ、ルールは部屋を作った人が選び、全員共通です" if _map.disabled else "")
 	stage.show_loadout(Loadout.PRIMARY[Settings.primary], Loadout.SIDEARM[sidearm])
 	var enemies: Array = Net.members(1 - mine) if paired else []
 	_ready_button.disabled = waiting_next or watching and not away

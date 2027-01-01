@@ -12,6 +12,8 @@ const Characters := preload("res://scripts/player/characters.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const Grenades := preload("res://scripts/weapons/grenades.gd")
 const Mechs := preload("res://scripts/match/mechs.gd")
+const Modes := preload("res://scripts/match/modes.gd")
+const ModeHud := preload("res://scripts/ui/mode_hud.gd")
 
 @onready var player: Player = $Player
 var _health_wait := Timer.new()
@@ -46,6 +48,7 @@ func _ready() -> void:
 	grenades.hit.connect($HUD.show_hit)
 	add_child(mechs)
 	mechs.setup(self)
+	$HUD.add_mech(ModeHud.new(), game)
 	player.struck.connect($HUD.show_hit)
 	game.felled.connect($HUD.show_kill)
 	grenades.child_exiting_tree.connect(_refill)
@@ -68,6 +71,7 @@ func _ready() -> void:
 	Net.event_received.connect(_on_event)
 	Rules.handicap = Settings.handicap
 	Rules.use(Settings.rule())
+	Modes.use(mode(), Settings.kill_goal)
 	dress(Settings.character)
 	apply_loadout()
 	show_map(_my_map())
@@ -76,6 +80,7 @@ func _ready() -> void:
 	lobby.loadout_changed.connect(apply_loadout)
 	lobby.pool_chosen.connect(choose_pool)
 	lobby.rule_chosen.connect(choose_rule)
+	lobby.mode_chosen.connect(choose_mode)
 	lobby.health_chosen.connect(choose_health)
 	_health_wait.one_shot = true
 	_health_wait.timeout.connect(func() -> void: choose_rule(Settings.tough))
@@ -94,11 +99,20 @@ func _ready() -> void:
 ## 自分が選んでいるマップ。知らない名前なら本番マップ
 func _my_map() -> String:
 	var choice := my_pool()
+	if mode() != Modes.ROUNDS:
+		return map_name if map_name in choice else choice[0]
 	return Settings.map if Settings.map in choice else choice[0]
 
 
 ## 自分が選んでいる、試合で使うマップの一覧
 func my_pool() -> Array:
+	if mode() != Modes.ROUNDS:
+		var usable := Modes.maps(mode())
+		var chosen: Array = Maps.clean(Settings.mode_pools.get(Modes.KEYS[mode()])).filter(func(k: String) -> bool: return k in usable)
+		if not chosen.is_empty():
+			return chosen
+		var wanted: Array = Maps.CONQUEST if mode() == Modes.CONQUEST else Maps.DEATHMATCH
+		return wanted.filter(func(k: String) -> bool: return k in usable).slice(0, 1)  # 初めは、そのモードのためのマップ
 	if not Settings.shuffle:
 		return [Settings.map if Settings.map in Maps.playable() else "arena"]
 	var out := Maps.clean(Settings.pool)
@@ -108,6 +122,27 @@ func my_pool() -> Array:
 ## 画面に出す一覧。参加した側では、部屋を作った人の選んだもの
 func shown_pool() -> Array:
 	return my_pool() if can_choose_map() or pool.is_empty() else pool
+
+
+## 自分が選んでいるモード。使えるマップがまだないモードなら、いつもの対戦にする
+func mode() -> int:
+	return Settings.mode if Modes.valid(Settings.mode, Settings.kill_goal) else Modes.ROUNDS
+
+
+## モードと、チームデスマッチのキル数を選ぶ。選べる人と、変わる時はマップと同じ
+func choose_mode(kind: int, goal: int) -> void:
+	if not Modes.valid(kind, goal) or (online() and not Net.is_host):
+		return
+	Settings.mode = kind
+	Settings.kill_goal = goal
+	Settings.save()
+	if _between_matches():
+		var change := Modes.current != kind
+		Modes.use(kind, goal)
+		if change:
+			_bag.clear()
+			show_map(_my_map())  # 地点の印を置き直す
+		_tell_map()
 
 
 ## 装備の変更。試合中も、その場で替わる
@@ -121,7 +156,13 @@ func apply_loadout() -> void:
 func choose_map(which: String) -> void:
 	if not Maps.LIST.has(which) or (online() and (not Net.is_host or which == "range")):
 		return
-	if which != "range":
+	if mode() != Modes.ROUNDS:
+		if (online() or lobby.visible) and which in Modes.maps(mode()):
+			Settings.mode_pools[Modes.KEYS[mode()]] = [which]
+			Settings.save()
+		elif online():
+			return
+	elif which != "range":
 		Settings.map = which
 		if online() or lobby.visible:  # 練習中に場所を替えただけなら、対戦の選び方は変えない
 			Settings.shuffle = false
@@ -134,14 +175,17 @@ func choose_map(which: String) -> void:
 
 ## 試合で使うマップをまとめて選ぶ。2枚以上なら、その中からラウンドごとにランダムで変わる
 func choose_pool(names: Array) -> void:
-	names = Maps.clean(names)
+	names = Maps.clean(names).filter(func(k: String) -> bool: return k in Modes.maps(mode()))
 	if names.is_empty() or (online() and not Net.is_host):
 		return
 	if names.size() == 1:
 		choose_map(names[0])
 		return
-	Settings.shuffle = true
-	Settings.pool = names
+	if mode() != Modes.ROUNDS:
+		Settings.mode_pools[Modes.KEYS[mode()]] = names
+	else:
+		Settings.shuffle = true
+		Settings.pool = names
 	Settings.save()
 	_bag.clear()
 	if _between_matches():
@@ -213,13 +257,17 @@ func _between_matches() -> bool:
 func _tell_map() -> void:
 	pool = my_pool()
 	if online():
-		Net.send_event("map", [map_name, pool, Settings.rule(), Settings.handicap, Settings.character])
+		Net.send_event("map", _map_words())
+
+
+func _map_words() -> Array:
+	return [map_name, my_pool(), Settings.rule(), Settings.handicap, Settings.character, mode(), Settings.kill_goal]
 
 
 ## 次のラウンドのマップ。ホストだけが決める。2枚以上選んであれば、全部を1回ずつ使い切るまで同じものは出ない
 func next_map() -> String:
-	if not Settings.shuffle:
-		return _my_map()
+	if my_pool().size() == 1:
+		return my_pool()[0]
 	if _bag.is_empty():
 		_bag = my_pool()
 		_bag.shuffle()
@@ -362,7 +410,7 @@ func _stop_match() -> void:
 		Rules.handicap = Settings.handicap
 		Rules.use(Settings.rule())  # 試合中に選び直した分を、待機画面にも反映する
 		dress(Settings.character)
-		if not Settings.shuffle and map_name != _my_map():
+		if (mode() != Modes.ROUNDS or not Settings.shuffle) and map_name != _my_map():
 			show_map(_my_map())
 		_tell_map()
 		Net.clear_ready()
@@ -414,13 +462,15 @@ func _change_seat(id: int, partner: int) -> void:
 
 
 func _on_event(title: String, d: Array, who: int) -> void:
-	if title == "map" and online() and not Net.is_host and d.size() == 5 and d[0] is String and d[0] in Maps.playable() \
+	if title == "map" and online() and not Net.is_host and d.size() == 7 and d[0] is String and d[5] is int and d[6] is int and Modes.valid(d[5], d[6]) and d[0] in Modes.maps(d[5]) \
 			and not Maps.clean(d[1]).is_empty() and d[2] is int and Rules.valid(d[2]) and d[3] is int and Characters.valid(d[4]) and _between_matches():
 		pool = Maps.clean(d[1])
 		Rules.use(d[2])
 		Rules.handicap = clampi(d[3], 0, Rules.HANDICAPS.size() - 1)
 		dress(d[4])
-		if d[0] != map_name:  # 作り直すと一瞬止まるので、同じなら何もしない
+		var change: bool = Modes.current != d[5]
+		Modes.use(d[5], d[6])
+		if change or d[0] != map_name:  # 作り直すと一瞬止まるので、同じなら何もしない
 			show_map(d[0])
 		lobby.refresh()
 	elif title == "use" and online() and Net.is_host and d.size() == 2 and d[0] is int and d[1] is int \
@@ -490,6 +540,7 @@ func show_map(which: String) -> void:
 		map.zone.mine = Net.side()
 		map.zone.watched = Net.spectating()
 		map.zone.duel = duel()
+	game.conquest.attach(map)
 	map.paint_sides(Net.side())
 	player.spawn_at(map.spawn_spot(Net.side(), maxi(0, Net.members(Net.side()).find(Net.my_id()))))
 
@@ -558,6 +609,7 @@ func _on_roster() -> void:
 
 func _on_joined() -> void:
 	player.can_third_person = false
+	Modes.use(mode() if Net.is_host else Modes.ROUNDS, Settings.kill_goal)
 	show_map(_my_map() if Net.is_host else "arena")
 	if Net.is_host:
 		Rules.handicap = Settings.handicap
@@ -577,7 +629,7 @@ func _on_joined() -> void:
 func _on_someone(id: int) -> void:
 	Sfx.own("zone_open", -4.0)
 	if Net.is_host and remotes.size() > 1:  # 最初の1人には _on_joined で伝えてある
-		Net.send_event_to(id, "map", [map_name, my_pool(), Settings.rule(), Settings.handicap, Settings.character])
+		Net.send_event_to(id, "map", _map_words())
 		if game.running():
 			Net.send_event_to(id, "wait", [])
 
@@ -590,6 +642,7 @@ func _on_left() -> void:
 	Rules.handicap = Settings.handicap
 	Rules.use(Settings.rule())
 	dress(Settings.character)
+	Modes.use(mode(), Settings.kill_goal)
 	show_map(_my_map())
 	open_lobby()
 
@@ -627,6 +680,7 @@ func restart_practice() -> void:
 	player.respawn()
 	grenades.clear()
 	map.reset_doors()
+	game.conquest.restart()
 	if map.zone:
 		map.zone.restart()
 
@@ -635,12 +689,15 @@ func _physics_process(delta: float) -> void:
 	_tick += 1
 	_update_watch(delta)
 	if online():
-		if _tick % SEND_EVERY == 0 and not lobby.visible and not Net.spectating():
+		var entering: bool = Modes.respawning() and game.running() and player.life == 0  # 途中から入る所。まだ体がない
+		if _tick % SEND_EVERY == 0 and not lobby.visible and not Net.spectating() and not entering:
 			_seq += 1
 			Net.send_state(player.snapshot().pack(_seq))
 	elif Settings.mouse_held():
 		map.time += delta
-		if map.zone:
+		if Modes.respawning():
+			game.conquest.practice_tick(delta)
+		elif map.zone:
 			map.zone.tick(delta, [player.global_position])
 	if not online() or Net.is_host and game.hittable():
 		for i: int in map.expired(delta):  # 時間がたつと元に戻る仕掛け

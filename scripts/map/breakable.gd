@@ -8,6 +8,7 @@ var size := Vector3.ONE
 var screen := false
 var picture: Texture2D     # 画面に映っているもの
 var broken := false
+var broken_at := 0         # 割れた時刻(ミリ秒)
 var _whole := MeshInstance3D.new()
 var _rest := MeshInstance3D.new()  # 割れた後に残るもの
 static var _pane: StandardMaterial3D
@@ -59,6 +60,7 @@ func smash() -> bool:
 	if broken:
 		return false
 	broken = true
+	broken_at = Time.get_ticks_msec()
 	_whole.visible = false
 	_rest.visible = true
 	if not screen:

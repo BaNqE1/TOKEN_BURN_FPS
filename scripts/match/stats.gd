@@ -2,6 +2,8 @@ extends Node
 ## 試合ごとの成績。数えるのはホストだけで、変わるたびに表をまるごと全員へ配る。
 ## 命中がホストに届いた順に数えるので、同時に倒し合っても、全員の画面で同じ表になる。
 
+signal downed(who: int, victim: int)  # ホストだけ: 倒れたことを数えた。1つの命につき1回
+
 const ASSIST := 0.2       # 倒れた人に、最大体力のこの割合以上を与えていればアシスト
 const SEND_EVERY := 0.2   # 秒。連射の間も、これより細かくは送らない
 const MOST := 10_000_000  # 届いた数の上限
@@ -11,7 +13,7 @@ enum { KILLS, DEATHS, ASSISTS, DAMAGE }
 
 var _game: Node
 var _table := {}   # Net.roster の番号 -> [キル, デス, アシスト, ダメージ]
-var _dealt := {}   # このラウンドで 当たった人 -> {当てた人: 減らした体力}
+var _dealt := {}   # このラウンド(復活するモードでは、この命)で 当たった人 -> {当てた人: 減らした体力}
 var _down := {}    # このラウンドで倒れた人
 var _changed := false
 var _wait := 0.0
@@ -37,6 +39,12 @@ func start_round() -> void:
 	send()
 
 
+## 復活した。次の命を、また一から数える
+func reborn(id: int) -> void:
+	_dealt.erase(id)
+	_down.erase(id)
+
+
 ## 当たった結果を数える、ただ1つの入口。ホストでなければ何もしない。
 ## lost: 実際に減った体力。fell: これで倒れたか。shield: 乗り物などの盾を実際に減らした量(ダメージだけに足し、アシストには数えない)
 func add(who: int, victim: int, lost: float, fell: bool, shield := 0.0) -> void:
@@ -59,6 +67,7 @@ func add(who: int, victim: int, lost: float, fell: bool, shield := 0.0) -> void:
 	for id: int in helpers:
 		if id != who and helpers[id] >= need:  # 自爆でも、そこまで削った人には付く
 			_row(id)[ASSISTS] += 1
+	downed.emit(who, victim)
 
 
 func _row(id: int) -> Array:

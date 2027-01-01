@@ -29,6 +29,23 @@ func _ready() -> void:
 	_garden()
 	_zone(3.9)
 	_light()
+	_long_match()
+
+
+## 途中で復活するモード用。復活できる場所と、コンクエストの地点。地点は、北と南の事務室の真ん中
+func _long_match() -> void:
+	flags = [Vector3(-1.0, 0, -7.3), Vector3(1.0, 0, 7.3)]
+	flag_half = 2.3
+	_respawn(-21.6, -12.6, -90)
+	_respawn(-21.6, 12.6, -90)
+	_respawn(-20.8, 0, -90)
+	_respawn(-14.2, 1.4, -90)
+	_respawn(-15.0, -12.6, -90)
+	_respawn(-15.0, 12.6, -90)
+	_respawn(-8.6, -6.0, -90)
+	_respawn(13.0, -8.6, 90)
+	_respawn(-15.0, 1.0, -90, UP)
+	_respawn(-11.0, -5.6, 90, UP)
 
 
 ## 壁を1列に作る。parts: [始まり, 終わり, 種類]。w=壁 d=出入口 g=窓 f=床からのガラス o=何もない

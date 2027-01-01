@@ -23,10 +23,13 @@ var id := 0                  # Net.roster の番号
 var health := Rules.max_health()  # 当たった知らせを全員が同じように引くので、誰の画面でも合う
 var lost := 0.0              # 直前の hurt で、実際に減った体力。成績に使う
 var dead := false
+var life := 0                # 何回目の命か(lives.gd)。合わない位置の知らせと命中は使わない
+var protect := 0.0           # 復活した直後の、弾が当たらない残り秒数
 var playing := false         # このラウンドに参加しているか。途中から来た人は、次のラウンドまで false
 var can_hit := func(_id: int) -> bool: return true  # main が、撃ち合いの間の敵だけ true にする
 var on_hit := func(_id: int, _part: String, _damage: float, _killed: bool, _info: int) -> void: pass
 var tag := Label3D.new()     # 味方の名前。壁越しにも見える
+var _bubble: MeshInstance3D  # protect の間、体を包む光
 var _fall := 0.0
 var _states: Array = []
 var _sounds := BodySounds.new()
@@ -67,6 +70,14 @@ func revive() -> void:
 	_fall = 0.0
 
 
+## 途中で復活した。新しい位置の知らせが届くまでは、倒れた所に立って見えないように隠す
+func begin_life(number: int) -> void:
+	revive()
+	life = number
+	visible = false
+	_states.clear()
+
+
 ## 試合を抜けて待機画面へ行った
 func sit_out() -> void:
 	playing = false
@@ -94,7 +105,7 @@ func hurt(damage: float, killed := false) -> void:
 
 
 func reachable() -> bool:
-	return visible and not dead and can_hit.call(id)
+	return visible and not dead and protect <= 0.0 and can_hit.call(id)
 
 
 func raycast(from: Vector3, dir: Vector3) -> Dictionary:
@@ -105,7 +116,7 @@ func _on_state(who: int, data: PackedByteArray, at: float) -> void:
 	if who != id or _out:
 		return
 	var state: Snapshot = Snapshot.unpack(data)
-	if state == null or (not _states.is_empty() and state.time <= _states[-1].time):
+	if state == null or state.life != life & 0xff or (not _states.is_empty() and state.time <= _states[-1].time):
 		return
 	# 遅く届いたもの(遅いほうから4番目)に間に合うように溜める。たまの1回は速度で補う
 	# 接続した直後は、相手のPCがマップを作る間に溜まった分がまとめて届く。これを通信の遅れに数えない
@@ -200,3 +211,24 @@ func _show(state: Snapshot) -> void:
 	apply_pose()
 	if dead:
 		_figure.show_halo(false)
+	if protect > 0.0 and _bubble == null:
+		_bubble = _make_bubble()
+	if _bubble:
+		_bubble.visible = protect > 0.0 and not dead
+
+
+func _make_bubble() -> MeshInstance3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(0.75, 0.95, 1.0, 0.3)
+	material.rim_enabled = true
+	var out := MeshInstance3D.new()
+	out.mesh = CapsuleMesh.new()
+	out.mesh.radius = 0.55
+	out.mesh.height = 2.1
+	out.material_override = material
+	out.position.y = 0.95
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(out)
+	return out
