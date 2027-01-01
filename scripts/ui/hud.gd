@@ -449,6 +449,9 @@ func show_hit(shot: Dictionary) -> void:
 	var downs: int = shot.hits.filter(func(each: Dictionary) -> bool: return each.killed).size() if shot.has("hits") else int(shot.killed)
 	if downs > 0:
 		_show_down(shot, downs)
+	if shot.part == "shield" and shot.get("stagger", 0.0) > 0.0:
+		_hit.text = "盾に防がれたが、のけぞらせた"
+		return
 	if shot.part == "shield":
 		_mark = 0.0
 		_hit.text = "盾に防がれた  脚か、横と後ろを狙う"
@@ -762,6 +765,12 @@ func _draw_cross() -> void:
 	_draw_marks(c)  # 相打ちでも見えるように、倒れていても出す
 	if player.dead or player.mech:
 		return
+	if player.ads_refused:
+		var font := _board.get_theme_default_font()
+		var words := "止まると狙えます"
+		var at := c + Vector2(-font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x / 2, 64)
+		_cross.draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color(0, 0, 0, 0.8))
+		_cross.draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Look.YELLOW)
 	if (player.ads > 0.6 and player.weapon.data.ads_spread == 0.0 or player.weapon.data.shield) and not player.third_person:
 		return  # 銃のサイトで狙う。盾は撃てない
 	var gap := maxf(4.0, tan(deg_to_rad(player.weapon.spread(player) + player.weapon.data.pellet_spread)) * scale)
@@ -816,6 +825,12 @@ func _draw_scope(c: Vector2) -> void:
 	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		_cross.draw_line(c + d * 9, c + d * r, Color(0, 0, 0, 0.85), 1.5)
 		_cross.draw_line(c + d * r * 0.45, c + d * r, Color(0, 0, 0, 0.9), 4.0)
+	if player.weapon.data.still_ads:  # 対戦車ライフル: 目盛りと、上の三角
+		for i in range(1, 6):
+			for d: Vector2 in [Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				var side := Vector2(d.y, d.x) * (9.0 if i % 2 == 0 else 5.0)
+				_cross.draw_line(c + d * r * 0.08 * i - side, c + d * r * 0.08 * i + side, Color(0, 0, 0, 0.85), 2.0)
+		_cross.draw_arc(c, r * 0.16, 0, TAU, 64, Color(1.0, 0.55, 0.1, 0.8), 1.5, true)
 	_cross.draw_circle(c, 2.0, Color(1, 0.2, 0.3))
 
 

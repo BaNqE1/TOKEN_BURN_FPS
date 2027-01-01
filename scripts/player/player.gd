@@ -69,6 +69,7 @@ var crouched := false
 var sprinting := false
 var lean := 0.0
 var ads := 0.0
+var ads_refused := false  # 止まっていないと狙えない銃で、動きながら狙おうとしている
 var eye_height := 1.65
 var third_person := false
 var can_third_person := true:  # 試合中は false。壁の向こうをのぞけてしまうため
@@ -85,6 +86,7 @@ var mech: Mech:               # 乗っているメカ。いなければ null。�
 var order := Command.new()    # メカに乗っている間の、削る前の操作。榴弾を撃つのに使う
 var _swing := 0.0             # 殴っている間の残り秒数
 var _knock_left := 0.0        # 盾がのけぞっている残り秒数
+var _knock_time := 1.0        # そののけぞりの長さ
 var _throw := 0.0             # 投げている間の残り秒数
 var _bolt := 0.0              # 狙撃銃のボルトの音まで
 var _own_shield: Node3D       # 自分の画面の、透けて見える盾
@@ -252,7 +254,7 @@ func _on_fired(shot: Dictionary) -> void:
 	for each: Dictionary in shot.traces:
 		_effects.show_shot(each, _view_model.muzzle())
 	Sfx.own(GunModels.SOUNDS[weapon.data.model], -4.0)
-	_bolt = 0.35 if weapon.data.bolt_action else 0.0
+	_bolt = weapon.data.bolt_time * 0.47 if weapon.data.bolt_action else 0.0
 	if shot.has("target") and shot.part == "shield":
 		Sfx.own("clang", -3.0)
 	elif shot.has("target"):
@@ -310,15 +312,16 @@ func swing_progress() -> float:
 
 ## 自分の盾がのけぞっている度合い 0..1
 func pose_knock() -> float:
-	return Melee.knock(_knock_left, melee.shield_stagger)
+	return Melee.knock(_knock_left, _knock_time)
 
 
-## 盾を殴られた。しばらく横へ弾かれ、守れず、撃てない。
+## 盾を殴られた(seconds を渡すと、その長さ)。しばらく横へ弾かれ、守れず、撃てない。
 ## 殴り、投げ、リロード、スライディングの途中でも、やめさせる
-func knock_shield() -> void:
-	if guard < 0.0 or dead:
+func knock_shield(seconds := melee.shield_stagger) -> void:
+	if guard < 0.0 or dead or seconds <= _knock_left:
 		return
-	_knock_left = melee.shield_stagger
+	_knock_time = seconds + (0.08 if _knock_left > 0.0 else 0.0)  # もう開いている盾を、閉じ直さない
+	_knock_left = seconds
 	_swing = 0.0
 	if _throw > 0.0 and throw_progress() < THROW_AT:  # まだ手を離れていないグレネードは戻る
 		grenades += 1
@@ -530,7 +533,11 @@ func _physics_process(delta: float) -> void:
 
 	var want_ads := cmd.ads and not sprinting and state != State.VAULT and state != State.SLIDE \
 			and not weapon.reloading() and not weapon.switching() and _throw <= 0.0 and _swing <= 0.0 and not weapon.data.shield
-	ads = move_toward(ads, 1.0 if want_ads else 0.0, delta / weapon.data.ads_time)
+	ads_refused = weapon.data.still_ads and cmd.ads and mech == null and _moving()
+	if ads_refused:
+		ads = move_toward(ads, 0.0, delta / 0.1)
+	else:
+		ads = move_toward(ads, 1.0 if want_ads else 0.0, delta / weapon.data.ads_time)
 	_update_lean(delta)
 	_update_throw(delta)
 	_update_melee(delta)
@@ -550,6 +557,13 @@ func _physics_process(delta: float) -> void:
 	_phase = wrapf(_phase + horizontal_speed() * delta * 3.2, 0.0, TAU)
 	if mech:
 		cmd = order
+
+
+## 自分から動いているか。動く床に乗っているだけや、壁に向かって歩いて進まないときは false
+func _moving() -> bool:
+	if state == State.AIR:  # 動く床から一瞬浮いただけなら、数えない
+		return _air_time > 0.1 or velocity.y > 0.5
+	return state != State.GROUND or horizontal_speed() > (0.05 if cmd.move.length() > 0.01 else 0.3)
 
 
 func _update_move(delta: float, crouch_pressed: bool) -> void:
@@ -623,7 +637,7 @@ func _ground_velocity(flat: Vector3, wish: Vector3, delta: float) -> Vector3:
 		top = config.sprint_speed
 	if crouched:
 		top = minf(top, config.crouch_speed)
-	if cmd.ads:
+	if cmd.ads and not weapon.data.still_ads:  # 止まらないと狙えない銃は、歩く間は狙っていない
 		top = minf(top, config.ads_speed)
 	if _land_slow > 0.0:
 		top *= config.landing_slow_factor

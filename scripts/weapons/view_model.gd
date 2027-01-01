@@ -5,7 +5,6 @@ const GunModels := preload("res://scripts/weapons/gun_models.gd")
 const Weapon := preload("res://scripts/weapons/weapon.gd")
 const Tail := preload("res://scripts/weapons/grenade_model.gd")
 const Melee := preload("res://scripts/weapons/melee.gd")
-const CYCLE_TIME := 0.75
 const SWAP_AT := 0.4  # 持ち替えのこの時点で、画面外で銃が入れ替わる
 
 var model: GunModels.GunModel
@@ -67,7 +66,7 @@ func update(delta: float, player: Node) -> void:
 	model.flash.visible = _flash > 0.0 and not model.quiet \
 			and not (_models.find(model) in GunModels.LONG and player.ads > 0.5)
 	model.visible = not (player.weapon.data.scope and player.ads > 0.9)
-	_cycle = maxf(0.0, _cycle - delta / CYCLE_TIME)
+	_cycle = maxf(0.0, _cycle - delta / player.weapon.data.bolt_time)
 	model.left_hand.visible = player.guard < 0.0 or player.weapon.reloading()  # 盾を持つ間、左手は盾の裏
 	var reload: float = player.weapon.reload_progress()
 	var lowered: bool = (player.sprinting and reload < 0.0 and not player.weapon.data.run_gun) or player.state == player.State.VAULT \
@@ -131,8 +130,8 @@ func _animate_reload(p: float) -> void:
 
 	# 銃を手前に傾けて弾倉の口を見せ、終わりに構え直す
 	var tilt := smoothstep(0.0, out, p) * (1.0 - smoothstep(0.86, 1.0, p))
-	position += Vector3(-0.05, 0.1, -0.16) * tilt
-	rotation += Vector3(0.3, 0.3, -0.75) * tilt
+	position += model.tilt_move * tilt
+	rotation += model.tilt_turn * tilt
 	# ボルトを引く間は銃を下げ、手で照準をふさがない
 	var drop := smoothstep(seat + 0.03, bolt - 0.02, p) * (1.0 - smoothstep(0.86, 1.0, p))
 	position += Vector3(0.05, -0.15, -0.02) * drop

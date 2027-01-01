@@ -10,6 +10,8 @@ const Rules := preload("res://scripts/match/rules.gd")
 @export var scope := false               ## 狙うとスコープの画面になる
 @export var bolt_action := false         ## 1発ごとにボルトを引く
 @export_range(0.3, 1.2) var move_scale := 1.0  ## 持っている間の移動の速さ
+@export var still_ads := false           ## 止まっていないと狙えない。狙っている途中で動くと、すぐ解ける
+@export var bolt_time := 0.75            ## ボルトを引く動きの長さ(秒)
 
 @export_group("ダメージ (体力100)")
 @export var chest_damage := 32.0
@@ -17,6 +19,8 @@ const Rules := preload("res://scripts/match/rules.gd")
 @export_range(0, 1) var limb_scale := 0.6  ## 腕と脚は、胸のダメージのこの倍率
 
 @export var head_kills := true           ## 頭に当たれば1発で倒す。頭が2倍のルールでは効かない
+@export var mech_scale := 1.0            ## メカのシールドに与えるダメージの倍率。1より大きい銃では、乗り手の頭も同じダメージになる
+@export var shield_stagger := 0.0        ## 弾が盾に当たったとき、盾をのけぞらせる時間(秒)
 
 @export_group("散弾")
 @export var pellets := 1                 ## 1発で飛ぶ粒の数。ダメージは1粒ごと
@@ -84,8 +88,10 @@ func part_damage(part: String) -> float:
 	if part == "shield":
 		return 0.0
 	if part == "mech_head":  # メカに乗っている人。シールドが受けるので、頭でも1発にはならない
-		return chest_damage * Rules.HEAD_SCALE
-	if part in ["chest", "neck", "mech"]:
+		return chest_damage * (Rules.HEAD_SCALE if mech_scale == 1.0 else mech_scale)
+	if part == "mech":
+		return chest_damage * mech_scale
+	if part in ["chest", "neck"]:
 		return chest_damage
 	if part == "belly" or part == "skirt":  # キャラの腰まわりは腹と同じ
 		return belly_damage

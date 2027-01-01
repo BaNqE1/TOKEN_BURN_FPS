@@ -348,6 +348,8 @@ func _on_event(title: String, d: Array, who: int) -> void:
 				stats.add(who, victim, player.lost, fell)
 				if d[2] == Melee.BLOCKED:
 					player.knock_shield()
+				elif d[2] == "shield" and KillInfo.gun(d[5]):  # 重い弾は、止めても盾をのけぞらせる
+					player.knock_shield(KillInfo.gun(d[5]).shield_stagger)
 			elif _main.remotes.has(victim) and not _main.remotes[victim].dead:
 				_main.remotes[victim].hurt(damage, d[4])
 				stats.add(who, victim, _main.remotes[victim].lost, _main.remotes[victim].dead)

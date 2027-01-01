@@ -13,7 +13,7 @@ const MODELS := [preload("res://scripts/weapons/ar_model.gd"), preload("res://sc
 	preload("res://scripts/weapons/toki_model.gd"),
 	preload("res://scripts/weapons/michiru_model.gd"), preload("res://scripts/weapons/hina_model.gd"), preload("res://scripts/weapons/karin_model.gd")]  # 盾は体の側(dummy.gd / player.gd)で出す
 const SOUNDS := ["gun", "pistol", "sniper", "silenced", "draw", "pistol", "magnum", "shotgun", "scar", "luger", "smg", "revolver", "dmr", "twin", "blaster", "lmg", "cannon"]
-const REACH := [80.0, 60.0, 100.0, 11.0, 5.0, 60.0, 75.0, 90.0, 90.0, 60.0, 60.0, 75.0, 95.0, 60.0, 90.0, 95.0, 110.0]  # 発砲音が届く距離(m)
+const REACH := [80.0, 60.0, 100.0, 11.0, 5.0, 60.0, 75.0, 90.0, 90.0, 60.0, 60.0, 75.0, 95.0, 60.0, 90.0, 95.0, 150.0]  # 発砲音が届く距離(m)
 const LONG := [AR, SNIPER, TSURUGI, SCAR, KISAKI, MIDORI, MICHIRU, HINA, KARIN]  # 両手を前後に離して構える銃
 const TWIN := [TOKI]  # 両手に1丁ずつ持ち、左右交互に撃つ銃
 

@@ -400,7 +400,7 @@ func _test_new_two() -> void:
 		player.cmd.fire_pressed = i % 4 == 0
 		await ticks(1)
 	player.cmd.fire_pressed = false
-	check("リボルバーの反動は全武器で最大", (Loadout.PRIMARY + Loadout.SIDEARM).all(func(d): return d == gun.data or _first(d) < _first(gun.data)))
+	check("リボルバーの反動は、対戦車ライフルを除く全武器で最大", (Loadout.PRIMARY + Loadout.SIDEARM).all(func(d): return d == gun.data or d.model == Models.KARIN or _first(d) < _first(gun.data)))
 	check("リボルバーは2秒に4〜5発", shots in [4, 5], "%d発" % shots)
 	check("いちばん新しい銃も、相手に正しく伝わる", Snapshot.unpack(player.snapshot().pack(1)).kind == Models.HIMARI
 			and Models.MODELS.size() - 1 == Models.KARIN)

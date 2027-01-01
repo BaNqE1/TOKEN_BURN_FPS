@@ -184,6 +184,7 @@ func _fire(player: Node) -> void:
 	var shot := Ballistics.gather(traces)
 	for each: Dictionary in shot.hits:
 		each.kind = data.model
+		each.stagger = data.shield_stagger
 		each.noscope = data.scope and player.ads <= 0.9  # 0.9 からスコープの画面になる
 		each.killed = each.target.take_hit(each)
 	if not shot.hits.is_empty():

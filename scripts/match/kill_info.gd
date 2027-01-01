@@ -25,10 +25,16 @@ static func weapon_name(info: int, part: String) -> String:
 		return "ロールケーキ"
 	if part == "shell":
 		return "メカの榴弾"
+	var data := gun(info)
+	return data.display_name if data else ""
+
+
+## 使った銃の数値。なければ null
+static func gun(info: int) -> Resource:
 	for data: Resource in Loadout.PRIMARY + Loadout.SIDEARM:
 		if data.model == info & 0xFF:
-			return data.display_name
-	return ""
+			return data
+	return null
 
 
 static func icon(info: int, part: String) -> Texture2D:
