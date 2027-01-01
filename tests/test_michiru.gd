@@ -40,7 +40,7 @@ func _ready() -> void:
 	_test_marks()
 	_test_keys()
 	Rules.use(0)
-	Modes.use(0, 1)
+	Modes.use(0)
 	print("失敗: %d件" % failures)
 	get_tree().quit(1 if failures else 0)
 
@@ -161,7 +161,7 @@ func slug(foe: Node, part := "chest", damage := 64.0) -> void:
 
 
 func _test_fire() -> void:
-	game.config.kill_goals = [20, 30, 50] as Array[int]
+	game.config.kills_team = 30
 	await _match(Modes.DEATHMATCH, "town")
 	var foe: RemotePlayer = main.remotes[2]
 	var spot := Vector3(6, 0, 10)

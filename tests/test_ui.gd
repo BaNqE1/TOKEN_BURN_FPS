@@ -33,7 +33,7 @@ func _run() -> void:
 	Net.roster = {}
 	Net.is_host = false
 	Net.status = ""
-	GameModes.use(GameModes.ROUNDS, 1)
+	GameModes.use(GameModes.ROUNDS)
 	view.queue_free()
 
 
@@ -101,7 +101,7 @@ func _test_lobby() -> void:
 	lobby._waiting.show()
 	lobby._code.text = "ABCD-EFGH"
 	for mode in GameModes.NAMES.size():
-		GameModes.use(mode, 1)
+		GameModes.use(mode)
 		for host: bool in [true, false]:
 			Net.is_host = host
 			people(8, 2)
@@ -116,13 +116,13 @@ func _test_lobby() -> void:
 func _test_picker() -> void:
 	people(0, 0)
 	for mode in GameModes.NAMES.size():
-		GameModes.use(mode, 1)
+		GameModes.use(mode)
 		main.lobby.picker.open(GameModes.maps(mode).slice(0, 1))
 		await fits("マップ選び(%s)" % GameModes.NAMES[mode], main.lobby.picker)
 		var ok: Button = main.lobby.picker._ok
 		check("決定は、スクロールの外にあって押せる", ok.is_visible_in_tree() and not ok.disabled and not _in_scroll(ok))
 		main.lobby.picker.hide()
-	GameModes.use(GameModes.ROUNDS, 1)
+	GameModes.use(GameModes.ROUNDS)
 
 
 func _test_menu() -> void:

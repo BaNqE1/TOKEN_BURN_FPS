@@ -38,7 +38,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	gun = player.weapon
-	main.choose_mode(Modes.ROUNDS, 0)
+	main.choose_mode(Modes.ROUNDS)
 	main.choose_map("range")
 	player.choose(ID, 0)
 	await reset(LANE, EAST)
@@ -319,7 +319,7 @@ func _dealt(who: int) -> float:
 
 ## 動く床に立って、運ばれながら狙えるか
 func _floors() -> void:
-	main.choose_mode(Modes.ROUNDS, 0)
+	main.choose_mode(Modes.ROUNDS)
 	for row: Array in [["路面電車の屋根", "academy", Vector3(-10, 2.31, -13.6), 1.0, 3.5, 7.5], ["回転木馬の床", "park", Vector3(-1.6, 0.05, 0.3), 1.0, 8.0, 14.0],
 			["ゴンドラ", "brazil", Vector3(-1.6, 3.02, -5.46), 0.0, 1.5, 9.0], ["コースター", "park", Vector3(9.25, 3.0, -5.3), 1.0, 3.5, 11.0]]:
 		main.choose_map(row[1])

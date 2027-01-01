@@ -54,7 +54,6 @@ var map := "arena"   # 部屋を作ったときのマップ
 var shuffle := false  # true なら、部屋を作ったときに pool の中からラウンドごとにマップを変える
 var pool: Array = []  # ランダムで回すマップ。空なら全部
 var mode := 0          # 部屋を作ったときの対戦モード。modes.gd の番号
-var kill_goal := 1     # チームデスマッチの、勝ちになるキル数。match_config.gd の kill_goals の番号
 var mode_pools := {}   # モードの名前 -> そのモードで前に選んだマップの一覧。「殲滅・制圧」は map と pool
 var handicap := 0      # 部屋を作ったときの、人数が少ない側へのハンデ。rules.gd の HANDICAPS の番号
 var character := "arona"  # 部屋を作ったときに、全員が使うキャラ。characters.gd の名前
@@ -118,7 +117,6 @@ func _enter_tree() -> void:
 			health = clampi(file.get_value("play", "health"), 100, 1000)
 		tough = file.get_value("play", "tough", tough) == true
 		mode = clampi(file.get_value("play", "mode", mode), 0, 2)
-		kill_goal = clampi(file.get_value("play", "kill_goal", kill_goal), 0, 2)
 		var kept: Variant = file.get_value("play", "mode_pools", {})
 		mode_pools = kept if kept is Dictionary else {}
 		handicap = clampi(file.get_value("play", "handicap", handicap), 0, 3)
@@ -212,7 +210,6 @@ func save() -> void:
 	file.set_value("play", "head2_health", health)
 	file.set_value("play", "handicap", handicap)
 	file.set_value("play", "mode", mode)
-	file.set_value("play", "kill_goal", kill_goal)
 	file.set_value("play", "mode_pools", mode_pools)
 	file.set_value("audio", "volume", volume)
 	file.set_value("audio", "gun_sound", gun_sound)

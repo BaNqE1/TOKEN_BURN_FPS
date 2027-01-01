@@ -130,8 +130,10 @@ func _flight() -> void:
 	foes[0].global_position += Vector3(1.5, 0, 0)
 	await ticks(60)
 	check("ピンは動かない", uavs.pins == before)
+	await ticks(240)
+	check("ピンは3秒の間そのまま", uavs.pins == before)
 	await ticks(66)
-	check("1秒たつと、新しい位置に立ち直す", uavs.pins != before and uavs.pins[0].distance_to(foes[0].global_position) < 0.3)
+	check("3秒たつと、新しい位置に立ち直す", uavs.pins != before and uavs.pins[0].distance_to(foes[0].global_position) < 0.3)
 	var lowest := INF
 	var far := 0.0
 	for i in 40:
@@ -242,10 +244,12 @@ func _match() -> void:
 	main.streaks.reset()
 	said.clear()
 	uavs.press()
-	check("対戦では、3人倒すまで使えない", not uavs.active() and "あと3人" in said[-1][1], str(said))
+	check("対戦では、4人倒すまで使えない", not uavs.active() and "あと4人" in said[-1][1], str(said))
 	for i in 3:
 		game.felled.emit(Net.my_id(), 2, "head", 0)
-	check("3人続けて倒すと使える", uavs.held)
+	check("3人ではまだ使えない", not uavs.held)
+	game.felled.emit(Net.my_id(), 2, "head", 0)
+	check("4人続けて倒すと使える", uavs.held)
 	uavs.press()
 	check("使うと飛び、使った分は消える", uavs.active() and not uavs.held)
 	uavs.mine().age = 3.0

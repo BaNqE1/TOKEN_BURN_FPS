@@ -93,7 +93,7 @@ func _ready() -> void:
 	Net.event_received.connect(_on_event)
 	Rules.handicap = Settings.handicap
 	Rules.use(Settings.rule())
-	Modes.use(mode(), Settings.kill_goal)
+	Modes.use(mode())
 	dress(Settings.character)
 	apply_loadout()
 	show_map(_my_map())
@@ -148,19 +148,18 @@ func shown_pool() -> Array:
 
 ## 自分が選んでいるモード。使えるマップがまだないモードなら、いつもの対戦にする
 func mode() -> int:
-	return Settings.mode if Modes.valid(Settings.mode, Settings.kill_goal) else Modes.ROUNDS
+	return Settings.mode if Modes.valid(Settings.mode) else Modes.ROUNDS
 
 
-## モードと、チームデスマッチのキル数を選ぶ。選べる人と、変わる時はマップと同じ
-func choose_mode(kind: int, goal: int) -> void:
-	if not Modes.valid(kind, goal) or (online() and not Net.is_host):
+## モードを選ぶ。選べる人と、変わる時はマップと同じ
+func choose_mode(kind: int) -> void:
+	if not Modes.valid(kind) or (online() and not Net.is_host):
 		return
 	Settings.mode = kind
-	Settings.kill_goal = goal
 	Settings.save()
 	if _between_matches():
 		var change := Modes.current != kind
-		Modes.use(kind, goal)
+		Modes.use(kind)
 		if change:
 			_bag.clear()
 			show_map(_my_map())  # 地点の印を置き直す
@@ -283,7 +282,7 @@ func _tell_map() -> void:
 
 
 func _map_words() -> Array:
-	return [map_name, my_pool(), Settings.rule(), Settings.handicap, Settings.character, mode(), Settings.kill_goal]
+	return [map_name, my_pool(), Settings.rule(), Settings.handicap, Settings.character, mode()]
 
 
 ## 次のラウンドのマップ。ホストだけが決める。2枚以上選んであれば、全部を1回ずつ使い切るまで同じものは出ない
@@ -484,14 +483,14 @@ func _change_seat(id: int, partner: int) -> void:
 
 
 func _on_event(title: String, d: Array, who: int) -> void:
-	if title == "map" and online() and not Net.is_host and d.size() == 7 and d[0] is String and d[5] is int and d[6] is int and Modes.valid(d[5], d[6]) and d[0] in Modes.maps(d[5]) \
+	if title == "map" and online() and not Net.is_host and d.size() == 6 and d[0] is String and d[5] is int and Modes.valid(d[5]) and d[0] in Modes.maps(d[5]) \
 			and not Maps.clean(d[1]).is_empty() and d[2] is int and Rules.valid(d[2]) and d[3] is int and Characters.valid(d[4]) and _between_matches():
 		pool = Maps.clean(d[1])
 		Rules.use(d[2])
 		Rules.handicap = clampi(d[3], 0, Rules.HANDICAPS.size() - 1)
 		dress(d[4])
 		var change: bool = Modes.current != d[5]
-		Modes.use(d[5], d[6])
+		Modes.use(d[5])
 		if change or d[0] != map_name:  # 作り直すと一瞬止まるので、同じなら何もしない
 			show_map(d[0])
 		lobby.refresh()
@@ -633,7 +632,7 @@ func _on_roster() -> void:
 
 func _on_joined() -> void:
 	player.can_third_person = false
-	Modes.use(mode() if Net.is_host else Modes.ROUNDS, Settings.kill_goal)
+	Modes.use(mode() if Net.is_host else Modes.ROUNDS)
 	show_map(_my_map() if Net.is_host else "arena")
 	if Net.is_host:
 		Rules.handicap = Settings.handicap
@@ -666,7 +665,7 @@ func _on_left() -> void:
 	Rules.handicap = Settings.handicap
 	Rules.use(Settings.rule())
 	dress(Settings.character)
-	Modes.use(mode(), Settings.kill_goal)
+	Modes.use(mode())
 	show_map(_my_map())
 	open_lobby()
 

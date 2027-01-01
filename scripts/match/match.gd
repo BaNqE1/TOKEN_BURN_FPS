@@ -110,8 +110,9 @@ func _start_round(freeze: float) -> void:
 	var which: String = _main.next_map()
 	if round_id > 0 and which != _main.map_name:
 		freeze = config.map_freeze_time
+	var counts := [Net.active_members(0).size(), Net.active_members(1).size()]
 	var data := [round_id + 1, freeze, score[0], score[1], which, Settings.rule(), Settings.handicap,
-			Net.active_members(0).size(), Net.active_members(1).size(), Settings.character, _main.mode(), Settings.kill_goal]
+			counts[0], counts[1], Settings.character, _main.mode(), Modes.kills_for(counts[0], counts[1])]
 	Net.send_event("start", data)
 	apply_start_data(data)
 	stats.start_round()  # "start" の後に送る。途中から入った人も、ここで今の表を受け取る
@@ -120,7 +121,7 @@ func _start_round(freeze: float) -> void:
 ## いまの試合を、途中から入る人に伝えるための "start" と同じ並び
 func start_data(freeze: float) -> Array:
 	return [round_id, freeze, score[0], score[1], _main.map_name, Rules.health if Rules.tough else 0, Rules.handicap,
-			Net.active_members(0).size(), Net.active_members(1).size(), _main.Characters.current, Modes.current, Modes.goal_index]
+			Net.active_members(0).size(), Net.active_members(1).size(), _main.Characters.current, Modes.current, Modes.kills]
 
 
 func _end_round(winner: int, reason: String) -> void:
@@ -227,17 +228,18 @@ func _set_phase(next: Phase) -> void:
 	phase_changed.emit(phase)
 
 
-## "start" の中身が正しいか。[ラウンド, 動けるまでの秒, 得点, 得点, マップ, 頭が2倍なら体力(一撃なら0), ハンデ, 人数, 人数, キャラ, モード, キル数の番号]
+## "start" の中身が正しいか。[ラウンド, 動けるまでの秒, 得点, 得点, マップ, 頭が2倍なら体力(一撃なら0), ハンデ, 人数, 人数, キャラ, モード, 勝ちになるキル数]
 func start_fits(d: Array) -> bool:
 	return _fits(d, [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT]) \
-			and is_finite(d[1]) and Modes.valid(d[10], d[11]) and d[4] in Modes.maps(d[10]) and Rules.valid(d[5]) and d[6] >= 0 and d[6] < Rules.HANDICAPS.size() \
+			and is_finite(d[1]) and Modes.valid(d[10]) and d[11] >= 1 and d[11] <= 1000 and d[4] in Modes.maps(d[10]) and Rules.valid(d[5]) and d[6] >= 0 and d[6] < Rules.HANDICAPS.size() \
 			and _main.Characters.valid(d[9])
 
 
 func apply_start_data(d: Array) -> void:
 	set_score(d[2], d[3])
 	var change: bool = Modes.current != d[10]
-	Modes.use(d[10], d[11])
+	Modes.use(d[10])
+	Modes.kills = d[11]
 	_apply_start(d[0], d[1], d[4], d[5], d[6], d[7], d[8], d[9], change)
 
 

@@ -48,7 +48,7 @@ func _ready() -> void:
 	_test_messages()
 	await _test_sites()
 	Rules.use(0)
-	Modes.use(0, 1)
+	Modes.use(0)
 	print("失敗: %d件" % failures)
 	get_tree().quit(1 if failures else 0)
 
@@ -99,30 +99,32 @@ func _test_speed() -> void:
 
 
 func _test_choice() -> void:
-	main.choose_mode(Modes.CONQUEST, 1)
+	main.choose_mode(Modes.CONQUEST)
 	check("コンクエストを選ぶと、使えるマップに移る", Modes.current == Modes.CONQUEST and main.map_name in Modes.maps(Modes.CONQUEST) and game.conquest.sites.size() == 2, main.map_name)
 	main.choose_pool(["open"])
 	check("使えないマップは選べない", not "open" in main.my_pool())
 	main.choose_map("office")
-	main.choose_mode(Modes.DEATHMATCH, 2)
-	check("チームデスマッチは50キルも選べる", Modes.goal() == 50 and main.map_name in Modes.maps(Modes.DEATHMATCH) and game.conquest.sites.is_empty())
-	main.choose_mode(Modes.CONQUEST, 1)
+	main.choose_mode(Modes.DEATHMATCH)
+	check("チームデスマッチに変えると、マップも移る", Modes.current == Modes.DEATHMATCH and main.map_name in Modes.maps(Modes.DEATHMATCH) and game.conquest.sites.is_empty())
+	main.choose_mode(Modes.CONQUEST)
 	check("モードごとに、前のマップを覚えている", main.my_pool() == ["office"] and main.map_name == "office")
 	main.choose_pool(["open", "town", "office"])
 	check("モードで使えるものだけが残る", main.my_pool() == Maps.clean(["town", "office"]))
 	main.choose_pool(["town"])
-	main.choose_mode(Modes.ROUNDS, 1)
+	main.choose_mode(Modes.ROUNDS)
 	check("殲滅・制圧に戻すと、前のマップのまま", main.map_name == "open" and main.my_pool() == ["open"])
-	check("知らないモードは選べない", not Modes.valid(3, 0) and not Modes.valid(-1, 0) and not Modes.valid(2, 3))
+	check("知らないモードは選べない", not Modes.valid(3) and not Modes.valid(-1))
+	var goals := [[1, 1], [2, 1], [1, 2], [2, 2], [3, 1], [3, 2], [3, 3], [4, 3], [4, 4]].map(func(n: Array) -> int: return Modes.kills_for(n[0], n[1]))
+	check("目標のキル数は人数で決まる", goals == [10, 30, 30, 30, 40, 40, 40, 50, 50], str(goals))
 	check("まだないマップは、モードの一覧に入らない", (Modes.maps(1) + Modes.maps(2)).all(func(k: String) -> bool: return Maps.LIST.has(k)))
 
 
 func _test_practice() -> void:
 	Settings.mode_pools = {}
 	for pair: Array in [[Modes.CONQUEST, "brazil"], [Modes.DEATHMATCH, "park"]]:
-		main.choose_mode(pair[0], 1)
+		main.choose_mode(pair[0])
 		check("%sの初めのマップは%s" % [Modes.NAMES[pair[0]], pair[1]], main.my_pool() == [pair[1]], str(main.my_pool()))
-	main.choose_mode(Modes.CONQUEST, 1)
+	main.choose_mode(Modes.CONQUEST)
 	main.close_lobby()
 	Settings.quiet = true
 	Settings._held = true
@@ -142,7 +144,7 @@ func _test_practice() -> void:
 
 ## 1=自分(A) 2=敵(B) 3=味方(A) 4=敵(B)
 func _match(mode: int, which: String) -> void:
-	main.choose_mode(mode, 0)
+	main.choose_mode(mode)
 	main.choose_map(which)
 	Settings.mode_pools[Modes.KEYS[mode]] = [which]
 	Net.set_process(false)
@@ -188,10 +190,10 @@ func place(id: int, at: Vector3) -> void:
 
 
 func _test_lives() -> void:
-	game.config.kill_goals = [4, 30, 50] as Array[int]
+	game.config.kills_team = 4
 	await _match(Modes.DEATHMATCH, "town")
 	var foe: RemotePlayer = main.remotes[2]
-	check("試合の初めは、全員が1つめの命。時間は10分", player.life == 1 and foe.life == 1 and game.time_left > 590.0)
+	check("試合の初めは、全員が1つめの命。時間は10分。目標は人数から決まる", Modes.goal() == 4 and player.life == 1 and foe.life == 1 and game.time_left > 590.0)
 	place(2, Vector3(6, 0, 10))
 	check("位置が届くと見える", foe.visible and foe.reachable())
 	foe.take_hit({"part": "chest", "damage": 30.0})
@@ -336,7 +338,7 @@ func _test_conquest() -> void:
 func _test_mechs() -> void:
 	Settings.tough = true
 	Settings.health = 200
-	game.config.kill_goals = [20, 30, 50] as Array[int]
+	game.config.kills_team = 30
 	await _match(Modes.DEATHMATCH, "park")
 	var mechs: Node = main.mechs
 	var kill := func(who: int) -> void:
@@ -456,7 +458,7 @@ func _put_back(which: String) -> void:
 
 
 func _test_messages() -> void:
-	main.choose_mode(Modes.CONQUEST, 1)
+	main.choose_mode(Modes.CONQUEST)
 	Net.is_host = false
 	game.phase = game.Phase.LIVE
 	game.round_id = 1
@@ -474,13 +476,14 @@ func _test_messages() -> void:
 			game.lives.receive(title, bad, 1)
 	check("おかしな復活の知らせは使わない", player.life == before)
 	check("始まりの知らせは、モードとマップの組を確かめる", game.start_fits([1, 1.0, 0, 0, "town", 0, 0, 1, 1, "arona", 1, 1])
-			and not game.start_fits([1, 1.0, 0, 0, "open", 0, 0, 1, 1, "arona", 1, 1]) and not game.start_fits([1, 1.0, 0, 0, "town", 0, 0, 1, 1, "arona", 7, 1]))
+			and not game.start_fits([1, 1.0, 0, 0, "open", 0, 0, 1, 1, "arona", 1, 1]) and not game.start_fits([1, 1.0, 0, 0, "town", 0, 0, 1, 1, "arona", 7, 1])
+			and not game.start_fits([1, 1.0, 0, 0, "town", 0, 0, 1, 1, "arona", 1, 0]))
 	game.phase = game.Phase.IDLE
 
 
 ## 途中で復活するモードで使う、全部のマップ
 func _test_sites() -> void:
-	main.choose_mode(Modes.ROUNDS, 1)
+	main.choose_mode(Modes.ROUNDS)
 	main.open_lobby()
 	main.remove_child(main.map)  # 測るマップと重ならないように外す
 	main.set_physics_process(false)

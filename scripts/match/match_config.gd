@@ -23,7 +23,9 @@ extends Resource
 @export var flag_goal := 50           ## 先に何点で勝ちか
 
 @export_group("チームデスマッチ")
-@export var kill_goals: Array[int] = [20, 30, 50]  ## 勝ちになるキル数の選択肢。待機画面で選ぶ
+@export var kills_duel := 10   ## 1対1で、勝ちになるキル数
+@export var kills_team := 30   ## 2対1と2対2のとき
+@export var kills_more := 10   ## 多いほうのチームが3人以上なら、1人増えるごとに足す数
 
 @export_group("中央の制圧")
 @export var zone_appear_time := 15.0  ## 開始から何秒で出るか

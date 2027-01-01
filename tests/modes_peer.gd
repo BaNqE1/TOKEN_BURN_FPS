@@ -27,7 +27,7 @@ func _ready() -> void:
 	c.protect_time = 0.3
 	c.flag_time = 1.0
 	c.flag_goal = 13
-	c.kill_goals = [10, 30, 50] as Array[int]
+	c.kills_team = 10
 	Settings.read_only = true
 	Settings.primary = 0
 	Settings.sidearm = 0
@@ -35,7 +35,6 @@ func _ready() -> void:
 	Settings.handicap = 0
 	if me == 0:
 		Settings.mode = mode
-		Settings.kill_goal = 0
 		Settings.mode_pools = {"conquest": ["brazil"], "deathmatch": ["park"]}
 	main = load("res://scenes/main.tscn").instantiate()
 	main.get_node("Player").local_input = false

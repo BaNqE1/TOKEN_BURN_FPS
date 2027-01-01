@@ -11,7 +11,7 @@ signal seat_pressed(partner: int)  # 観戦と試合を行き来する。partner
 signal loadout_changed
 signal pool_chosen(pool: Array)
 signal character_chosen(title: String)
-signal mode_chosen(mode: int, goal: int)
+signal mode_chosen(mode: int)
 signal rule_chosen(tough: bool)
 signal health_chosen(value: int)
 signal handicap_chosen(kind: int)
@@ -56,7 +56,7 @@ var _map: Button           # 押すとマップを選ぶ画面が開く
 var picker := MapPicker.new()
 var _map_note := Label.new()
 var _mode := OptionButton.new()
-var _goal := OptionButton.new()  # チームデスマッチのときだけ出す
+var _goal := Look.label("", 17)  # 今の人数での目標。チームデスマッチのときだけ出す
 var _character := OptionButton.new()
 var _rule := OptionButton.new()
 var _health := SpinBox.new()
@@ -128,7 +128,7 @@ func _build_panel() -> void:
 	outer.add_child(scroll)
 
 	box.add_child(_title)
-	var intro := Look.label(Modes.describe(Modes.ROUNDS, 0), 17)
+	var intro := Look.label(Modes.describe(Modes.ROUNDS), 17)
 	box.add_child(intro)
 	_intro = intro
 	_line = HSeparator.new()
@@ -156,12 +156,9 @@ func _build_panel() -> void:
 	for i in Modes.NAMES.size():
 		_mode.add_item(Modes.NAMES[i])
 		_mode.set_item_disabled(i, not Modes.usable(i))
-	for count: int in _config.kill_goals:
-		_goal.add_item("%dキル" % count)
-	for list: OptionButton in [_mode, _goal]:
-		list.item_selected.connect(func(_index: int) -> void:
-			mode_chosen.emit(_mode.selected, _goal.selected)
-			refresh())
+	_mode.item_selected.connect(func(index: int) -> void:
+		mode_chosen.emit(index)
+		refresh())
 	var modes := Look.row([_mode, _goal])
 	_goal.size_flags_horizontal = Control.SIZE_SHRINK_END
 	box.add_child(Look.choice("モード", modes))
@@ -351,11 +348,10 @@ func refresh() -> void:
 	_map.disabled = paired and not Net.is_host
 	_rule.disabled = _map.disabled
 	_mode.disabled = _map.disabled
-	_goal.disabled = _map.disabled
 	_mode.selected = Modes.current
-	_goal.selected = Modes.goal_index
-	_goal.visible = Modes.current == Modes.DEATHMATCH
-	_intro.text = Modes.describe(Modes.current, Modes.goal_index)
+	_goal.visible = Modes.current == Modes.DEATHMATCH and paired
+	_goal.text = "先に%dキル" % (Modes.kills if get_parent() and get_parent().game.running() else Modes.kills_for(Net.active_members(0).size(), Net.active_members(1).size()))
+	_intro.text = Modes.describe(Modes.current)
 	_character.disabled = _map.disabled
 	_character.selected = Characters.LIST.keys().find(Characters.current)
 	_handicap.disabled = _map.disabled

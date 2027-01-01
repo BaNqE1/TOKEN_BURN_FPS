@@ -11,16 +11,21 @@ const KEYS := ["rounds", "conquest", "deathmatch"]  # 設定に保存すると�
 
 static var config: MatchConfig = preload("res://data/match.tres")
 static var current := ROUNDS
-static var goal_index := 1  # チームデスマッチの、勝ちになるキル数。config.kill_goals の番号
+static var kills := 30      # チームデスマッチの、勝ちになるキル数。試合の始めにホストが人数から決める
 
 
-static func use(mode: int, index: int) -> void:
+static func use(mode: int) -> void:
 	current = mode
-	goal_index = index
 
 
-static func valid(mode: int, index: int) -> bool:
-	return mode >= 0 and mode < NAMES.size() and usable(mode) and index >= 0 and index < config.kill_goals.size()
+static func valid(mode: int) -> bool:
+	return mode >= 0 and mode < NAMES.size() and usable(mode)
+
+
+## 両チームの人数に合った、チームデスマッチのキル数。多いほうのチームで決める
+static func kills_for(a: int, b: int) -> int:
+	var most := maxi(a, b)
+	return config.kills_duel if most <= 1 else config.kills_team + config.kills_more * (most - 2)
 
 
 ## 途中で復活する、1つの長い戦いか
@@ -39,16 +44,17 @@ static func usable(mode: int) -> bool:
 
 ## 勝ちになる点
 static func goal() -> int:
-	return config.flag_goal if current == CONQUEST else config.kill_goals[goal_index] if current == DEATHMATCH else config.win_score
+	return config.flag_goal if current == CONQUEST else kills if current == DEATHMATCH else config.win_score
 
 
 ## 待機画面に出す説明
-static func describe(mode: int, index: int) -> String:
+static func describe(mode: int) -> String:
 	match mode:
 		CONQUEST:
 			return "地点AとBを奪い合う。1人で%d秒、人数が多いほど速く確保\n確保した地点1つにつき%d秒ごとに1点。先に%d点で勝ち" % [
 					config.flag_time, config.flag_point_time, config.flag_goal]
 		DEATHMATCH:
-			return "先に%dキルしたチームの勝ち\n倒れても%d秒で復活。%d分を過ぎたら、多いほうの勝ち" % [config.kill_goals[index], config.respawn_time, config.long_time / 60]
+			return "1対1は%dキル、2人チームは%dキルで勝ち。3人からは1人ごとに+%d\n倒れても%d秒で復活。%d分を過ぎたら、多いほうの勝ち" % [
+					config.kills_duel, config.kills_team, config.kills_more, config.respawn_time, config.long_time / 60]
 	return "%d本先取。相手を全滅させるか、%d秒後に開くエリアを\n累計%d秒踏むとラウンド獲得(両チームが中にいる間は停止)" % [
 			config.win_score, config.zone_appear_time, config.zone_hold_time]

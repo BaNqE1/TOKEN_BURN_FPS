@@ -118,9 +118,9 @@ func _process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta / 0.12)
 	_paint.set_shader_parameter("flash", _flash)
 	_beep -= delta
-	if _beep <= 0.0:  # 見回りはゆっくり、追っている間は速く高く鳴る
+	if _beep <= 0.0:  # 見回りはゆっくり、追っている間は速く、少しだけ高く鳴る
 		_beep = 1.0 if mode == PATROL else 0.5
-		Sfx.at("drone_beep", global_position, 20.0 if mode == PATROL else 26.0, -2.0).pitch_scale = 1.0 if mode == PATROL else 1.25
+		Sfx.at("drone_beep", global_position, 20.0 if mode == PATROL else 26.0, -5.0).pitch_scale = 1.0 if mode == PATROL else 1.12
 
 
 ## 撃つ所。左右のポッドから交互に

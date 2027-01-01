@@ -188,8 +188,9 @@ func _draw_marks() -> void:
 		return
 	_marks.draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.35), false, 1.5)
 	_draw_goals()
-	if main.streaks.uavs.pin_age < 1.5:
-		var fade := clampf(1.25 - main.streaks.uavs.pin_age * 0.55, 0.0, 1.0)
+	var old: float = main.streaks.uavs.pin_age / main.streaks.uavs.data.sweep
+	if old < 1.1:  # 古くなるほど薄くしながら、次に立て直すまで残す
+		var fade := lerpf(1.0, 0.4, old)
 		for at: Vector3 in main.streaks.uavs.pins:
 			_pin(at, Color(ENEMY, fade))
 	var friends: Array = main.remotes.values().filter(func(each: Node) -> bool: return each.playing and each.visible and not each.dead)

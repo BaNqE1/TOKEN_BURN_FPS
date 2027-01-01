@@ -46,7 +46,7 @@ check("敵と味方の色が変わり、ピンは出した側の地図だけに2
 same("2人に同時に撃たれても、残りが3人で同じ", range(3), "hurt", ["260"])
 same("500削ると、3人の画面で落ちる", range(3), "down", ["-"])
 told = [[r[1:] for r in rows[i] if r[0] == "told1"] for i in range(3)]
-check("出したときの文が、敵と自分で変わる。数が足りないと出せない", told[0][0] == told[2][0] == ["-1", "敵のUAVが上空を旋回中"] and told[1][0][0] == "0" and "あと3人" in told[1][0][1], str(told))
+check("出したときの文が、敵と自分で変わる。数が足りないと出せない", told[0][0] == told[2][0] == ["-1", "敵のUAVが上空を旋回中"] and told[1][0][0] == "0" and "あと4人" in told[1][0][1], str(told))
 check("撃ち落とした人、その味方、落とされた人に知らせる", told[2][-1] == ["1", "UAVを撃ち落とした"] and told[0][-1] == ["1", "敵のUAVが落ちた"] and told[1][-1] == ["-1", "UAVが撃ち落とされた"], str(told))
 same("次のラウンドでは、何も残っていない", range(3), "clean", ["0"])
 got = every(range(3), "ally")
