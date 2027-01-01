@@ -1,6 +1,8 @@
 extends RefCounted
 ## マップの一覧。番号ではなく名前で送るので、途中に足しても対戦相手とずれない。
 
+const CONQUEST := ["brazil"]           # コンクエストで使えるマップ(map_base.gd の flags がある)
+const DEATHMATCH := ["park", "town"]   # チームデスマッチで使えるマップ(respawns がある)
 const LARGE := "large"  # 4番目がこれなら広いマップ。なければCQB
 
 const LIST := {

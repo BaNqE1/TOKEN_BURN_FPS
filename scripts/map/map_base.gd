@@ -35,6 +35,10 @@ var spawns: Array[Transform3D] = []  # 陣地の中心。0=西 1=東
 var spread: Array[float] = [0.0, 1.3, -1.3, 2.6, -2.6]  # チームの何人目が、中心から右へ何mの所に立つか
 var _floors: Array[StandardMaterial3D] = []  # 西、東の陣地の床
 var zone: ControlZone                # なければ null
+var flags: Array[Vector3] = []       # コンクエストの地点の中心。A、B の順。なければコンクエストには使えない
+var flag_half := 3.5                 # その中心から端まで(m)
+## 途中で復活するモードの、復活できる場所。-basis.z が向き。180度回すと同じ並びに重なること。空なら陣地から復活する
+var respawns: Array[Transform3D] = []
 var doors: Array[Door] = []
 var breakables: Array[Breakable] = []  # 窓ガラスとパソコンの画面。番号で相手に伝える
 ## 触れるもの: {at: 位置の一覧, doors: 動かすドア, name: 名前}。省いてよいもの:
@@ -49,6 +53,12 @@ func spawn_spot(side: int, index := 0) -> Transform3D:
 	var at := spawns[side]
 	at.origin += at.basis.x * spread[index % spread.size()]
 	return at
+
+
+## 復活できる場所を足す。turn(度)=0 で -Z を向く。反対側にも置く
+func _respawn(x: float, z: float, turn: float, y := 0.0) -> void:
+	for side: int in [1, -1]:
+		respawns.append(Transform3D(Basis(Vector3.UP, deg_to_rad(turn) + (0.0 if side == 1 else PI)), Vector3(x * side, y + 0.01, z * side)))
 
 
 ## 1人で練習するときだけ置く的
