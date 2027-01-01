@@ -18,7 +18,8 @@ const PAINTS := [SUN, SEA, PEACH, CREAM, SKY, LEAFY, BRICK]
 const FLOAT := Vector3(4.8, 1.05, 1.9)        # 山車の台
 const CABIN := Vector3(2.0, 0.95, 2.6)        # ゴンドラの床と、腰までの壁
 
-static var _unit := []   # 1辺1mの箱の [点, 法線]
+static var _cube := []   # 1辺1mの箱と球の [点, 法線]
+static var _globe := []
 static var _copies := {} # 小物の名前 -> 見た目の [点, 法線, 色]
 
 
@@ -38,16 +39,34 @@ static func make(kind: String) -> Node3D:
 
 
 func box(at: Vector3, size: Vector3, color: Color, turn := Vector3.ZERO, solid := true) -> void:
-	if _unit.is_empty():
-		var build := new()
-		build._add(BoxMesh.new(), Transform3D.IDENTITY, Color.WHITE, false)
-		_unit = [build._verts, build._normals]
+	if _cube.is_empty():
+		_cube = _unit(BoxMesh.new())
+	_cast(_cube, at, size, color, turn, solid)
+
+
+func ball(at: Vector3, size: Vector3, color: Color, turn := Vector3.ZERO, solid := false) -> void:
+	if _globe.is_empty():
+		var mesh := SphereMesh.new()
+		mesh.radial_segments = 8
+		mesh.rings = 4
+		_globe = _unit(mesh)
+	_cast(_globe, at, size, color, turn, solid)
+
+
+static func _unit(mesh: PrimitiveMesh) -> Array:
+	var build := new()
+	build._add(mesh, Transform3D.IDENTITY, Color.WHITE, false)
+	return [build._verts, build._normals]
+
+
+## 1辺1mの形を、伸ばして置く。1点ずつ計算するより、ずっと速い
+func _cast(unit: Array, at: Vector3, size: Vector3, color: Color, turn: Vector3, solid: bool) -> void:
 	var basis := Basis.from_euler(turn)
-	var verts: PackedVector3Array = Transform3D(basis.scaled_local(size), at) * (_unit[0] as PackedVector3Array)
+	var verts: PackedVector3Array = Transform3D(basis.scaled_local(size), at) * (unit[0] as PackedVector3Array)
 	_verts.append_array(verts)
-	_normals.append_array(Transform3D(basis, Vector3.ZERO) * (_unit[1] as PackedVector3Array))
+	_normals.append_array(Transform3D(basis.scaled_local(Vector3.ONE / size), Vector3.ZERO) * (unit[1] as PackedVector3Array))
 	var paint := PackedColorArray()
-	paint.resize(36)
+	paint.resize(verts.size())
 	paint.fill(color)
 	_colors.append_array(paint)
 	if solid:
@@ -156,7 +175,7 @@ func _float() -> void:
 		box(Vector3(0, 1.0, (half.z - 0.01) * side), Vector3(FLOAT.x, 0.1, 0.06), GOLD)
 		box(Vector3((half.x + 0.01) * side, 0.62, 0), Vector3(0.03, 0.5, 1.3), FLAG_GREEN)
 		box(Vector3((half.x + 0.02) * side, 0.62, 0), Vector3(0.03, 0.34, 0.34), FLAG_YELLOW, Vector3(PI / 4, 0, 0))
-	box(Vector3(0, 1.04, 0), Vector3(FLOAT.x - 0.12, 0.02, FLOAT.z - 0.12), WALNUT.lightened(0.15))
+	box(Vector3(0, 1.048, 0), Vector3(FLOAT.x - 0.12, 0.02, FLOAT.z - 0.12), WALNUT.lightened(0.15))
 	# 羽根の扇。両面
 	tube(Vector3(0, 1.3, 0), 0.42, 0.5, 0.5, GOLD.darkened(0.15), Vector3.ZERO, true, 12)
 	for i in 11:

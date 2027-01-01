@@ -336,8 +336,8 @@ func _avenue() -> void:
 ## 地点Aのまわり。地点Bは180度回した形
 func _site() -> void:
 	# 中の遮蔽。山車の通り道(z -14..-12)は空けておく
-	_prop("fruit", -2.7, -10.3)
-	_prop("drums", 2.75, -10.2, 180)
+	_prop("fruit", -2.7, -10.45)
+	_prop("drums", 2.75, -10.4, 180)
 	_prop("cart", 1.9, -15.5)
 	_prop("barrier", -2.0, -15.6)
 	_prop("goal", -5.8, -17.6)
@@ -371,6 +371,11 @@ func _paint_ground() -> void:
 		for side: int in [1, -1]:
 			_look.box(Vector3((-15.5 + i * 1.5) * side, 0.005, 5.0 * side), Vector3(1.5, 0.004, 0.5), [Parts.FLAG_GREEN, Parts.FLAG_YELLOW, Parts.FLAG_BLUE][i % 3].lerp(STREET, 0.35), Vector3.ZERO, false)
 			_look.box(Vector3((-15.5 + i * 1.5) * side, 0.005, -6.0 * side), Vector3(1.5, 0.004, 0.5), [Parts.FLAG_YELLOW, Parts.FLAG_BLUE, Parts.FLAG_GREEN][i % 3].lerp(STREET, 0.35), Vector3.ZERO, false)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	for i in 260:  # 大通りに散った紙吹雪
+		var hue: Color = [Parts.FLAG_GREEN, Parts.FLAG_YELLOW, Parts.SKY, Parts.PEACH, Parts.CREAM][i % 5]
+		_look.box(Vector3(rng.randf_range(-15, 15), 0.006, rng.randf_range(-4.6, 4.6)), Vector3(0.11, 0.003, 0.06), hue, Vector3(0, rng.randf() * PI, 0), false)
 	# 北: 波模様の石畳と砂浜
 	_look.box(Vector3(3, 0.002, -13), Vector3(30, 0.004, 12), Color(0.36, 0.36, 0.37), Vector3.ZERO, false)
 	_look.box(Vector3(3, 0.004, -17.9), Vector3(30, 0.006, 2.2), Parts.SAND, Vector3.ZERO, false)
@@ -422,7 +427,7 @@ func _furnish() -> void:
 	# 酒場
 	_prop("bar", -10.0, 8.3, -90)
 	_deco("bottles", -8.75, 0.6, 8.3, -90)
-	_prop("table_set", -11.8, 9.5)
+	_prop("table_set", -12.35, 9.75)
 	# 屋上
 	_prop("tank", -9.7, 9.5, 0, UP)
 	_prop("tank", -14.5, 6.5, 0, UP)
@@ -454,7 +459,7 @@ func _tricks() -> void:
 		ride.rotation.y = 0.0 if side == 1 else PI
 		add_child(ride)
 		doors.append(ride)
-		uses.append({"at": [Vector3(2.75 * side, 1.2, -10.2 * side)], "doors": [doors.size() - 1], "name": "太鼓",
+		uses.append({"at": [Vector3(2.75 * side, 1.2, -10.4 * side)], "doors": [doors.size() - 1], "name": "太鼓",
 				"texts": ["太鼓を鳴らす(山車が動く)", "太鼓を鳴らす(山車が戻る)"]})
 		var bridge := Bridge.new()
 		bridge.closed_at = Vector3(-8.5 * side, UP, -8.0 * side)
@@ -471,8 +476,9 @@ func _tricks() -> void:
 
 
 func _signs() -> void:
-	_letters("BOTECO", -10.85, 2.48, 5.47, 180, 90)
-	_letters("RIO", -11.97, 5.1, -12.0, 90, 150)
+	_dress(Vector3(-10.85, 2.45, 4.87), Vector3(2.1, 0.42, 0.04), Parts.FLAG_BLUE)
+	_letters("BOTECO", -10.85, 2.45, 4.84, 180, 90)
+	_letters("RIO", -11.97, 1.7, -7.95, 90, 190)
 	_letters("COCO GELADO", 5.6, 2.38, -16.82, 0, 70)
 	_letters("TELEFÉRICO", -1.6, UP + 2.98, -8.63, 0, 52)
 	_letters("TELEFÉRICO", 1.6, UP + 2.98, -8.63, 0, 52)
@@ -491,8 +497,8 @@ func _come_back() -> void:
 	_respawn(-25.0, -6.5, -90)
 	_respawn(-22.2, 0.0, -90)
 	_respawn(-19.0, -17.8, -90)
-	_respawn(-17.4, 17.6, -90)
-	_respawn(-16.6, 13.4, 0)
+	_respawn(-15.7, 17.3, -90)
+	_respawn(-16.6, 13.4, -90)
 	_respawn(-19.3, -9.8, 180)
 	_respawn(-14.3, -13.5, 180)
 	_respawn(-13.9, 6.6, 180)
