@@ -9,6 +9,7 @@ const Rules := preload("res://scripts/match/rules.gd")
 const Characters := preload("res://scripts/player/characters.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const Look := preload("res://scripts/ui/look.gd")
+const Scoreboard := preload("res://scripts/ui/scoreboard.gd")
 const MapPicker := preload("res://scripts/ui/map_picker.gd")
 const Synth := preload("res://scripts/audio/synth.gd")
 const GOLD := Color(1.0, 0.78, 0.25)  # 頭に当たった印
@@ -42,6 +43,7 @@ var _headline := Label.new()    # 大きい知らせ
 var _subline := Label.new()     # その下の小さい説明
 var _banner := PanelContainer.new()
 var _watch := Label.new()       # 観戦中の相手
+var _scores := Scoreboard.new()  # 成績表
 var _pain := 0.0           # 撃たれた直後の赤み
 var _pain_from := Vector3.ZERO
 var _feed: Array[Dictionary] = []  # 撃破の知らせ。新しいものが後ろ
@@ -100,6 +102,7 @@ func _ready() -> void:
 	for label: Label in [_headline, _subline]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lines.add_child(label)
+	_play.add_child(_scores)
 	_watch.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 40)
 	_watch.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_watch.add_theme_stylebox_override("normal", Look.flat(Look.SHADE, 8, 10))
@@ -494,6 +497,7 @@ func _process(delta: float) -> void:
 	_subline.text = words.substr(_headline.text.length() + 1)
 	_subline.visible = _subline.text != ""
 	_banner.reset_size()
+	_scores.show_for(game, not _menu.visible, _banner.get_rect().end.y if _banner.visible else 0.0)
 	_pain = maxf(0.0, _pain - delta / 0.7)
 	var use: int = main.map.find_use(player.eye_position(), player.aim_basis() * Vector3.FORWARD) if main.map and not player.dead else -1
 	_use_hint.text = "%s   %s" % [Settings.key_name("use"), main.map.use_name(use)] if use >= 0 else ""

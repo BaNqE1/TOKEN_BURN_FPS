@@ -6,6 +6,7 @@ extends Node
 const Rules := preload("res://scripts/match/rules.gd")
 const Maps := preload("res://scripts/map/maps.gd")
 const Melee := preload("res://scripts/weapons/melee.gd")
+const Stats := preload("res://scripts/match/stats.gd")
 const KillInfo := preload("res://scripts/match/kill_info.gd")
 const MatchConfig := preload("res://scripts/match/match_config.gd")
 
@@ -25,6 +26,7 @@ var score := [0, 0]
 var time_left := 0.0
 var last_winner := -1
 var last_reason := ""
+var stats := Stats.new()      # 成績表
 
 var _main: Node
 var _wait := 0.0
@@ -34,6 +36,8 @@ var _tick := 0
 
 func setup(main: Node) -> void:
 	_main = main
+	add_child(stats)
+	stats.setup(self)
 	Net.event_received.connect(_on_event)
 
 
@@ -58,6 +62,7 @@ func hittable_enemy(id: int) -> bool:
 func begin() -> void:
 	round_id = 0
 	score = [0, 0]
+	stats.clear()
 	_set_phase(Phase.FREEZE)
 	_main.player.frozen = true
 	if Net.spectating():
@@ -95,6 +100,7 @@ func _start_round(freeze: float) -> void:
 			Settings.handicap, Net.active_members(0).size(), Net.active_members(1).size(), Settings.character]
 	Net.send_event("start", data)
 	_apply_start(data[0], freeze, which, Settings.rule(), Settings.handicap, data[7], data[8], data[9])
+	stats.start_round()  # "start" の後に送る。途中から入った人も、ここで今の表を受け取る
 
 
 func _end_round(winner: int, reason: String) -> void:
@@ -207,6 +213,7 @@ func _apply_end(winner: int, reason: String) -> void:
 ## 自分の弾かグレネードが敵に当たった
 func report_hit(victim: int, part: String, damage: float, killed: bool, info := 0) -> void:
 	Net.send_event("hit", [round_id, victim, part, damage, killed, info])
+	stats.add(Net.my_id(), victim, (_main.player if victim == Net.my_id() else _main.remotes[victim]).lost, killed)
 	if killed:
 		felled.emit(Net.my_id(), victim, part, info)
 
@@ -235,13 +242,16 @@ func _on_event(title: String, d: Array, who: int) -> void:
 			if victim == Net.my_id():
 				var player: Node = _main.player
 				var down: bool = d[4] or player.health - damage <= 0.001
-				if down and not player.dead:
+				var fell: bool = down and not player.dead
+				if fell:
 					felled.emit(who, victim, d[2], d[5])
 				player.hurt(damage, down, _main.remotes[who].global_position)
+				stats.add(who, victim, player.lost, fell)
 				if d[2] == Melee.BLOCKED:
 					player.knock_shield()
 			elif _main.remotes.has(victim) and not _main.remotes[victim].dead:
 				_main.remotes[victim].hurt(damage, d[4])
+				stats.add(who, victim, _main.remotes[victim].lost, _main.remotes[victim].dead)
 				if _main.remotes[victim].dead:
 					felled.emit(who, victim, d[2], d[5])
 		"start":  # [ラウンド, 動けるまでの秒, 得点, 得点, マップ, 頭が2倍なら体力(一撃なら0), ハンデ, 人数, 人数, キャラ]

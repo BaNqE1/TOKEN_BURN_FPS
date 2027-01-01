@@ -21,6 +21,7 @@ const Rules := preload("res://scripts/match/rules.gd")
 
 var id := 0                  # Net.roster の番号
 var health := Rules.max_health()  # 当たった知らせを全員が同じように引くので、誰の画面でも合う
+var lost := 0.0              # 直前の hurt で、実際に減った体力。成績に使う
 var dead := false
 var playing := false         # このラウンドに参加しているか。途中から来た人は、次のラウンドまで false
 var can_hit := func(_id: int) -> bool: return true  # main が、撃ち合いの間の敵だけ true にする
@@ -83,7 +84,9 @@ func take_hit(shot: Dictionary) -> bool:
 
 ## killed: 撃った側の画面で倒れていた
 func hurt(damage: float, killed := false) -> void:
+	var before := health
 	health = 0.0 if killed else maxf(0.0, health - damage)
+	lost = minf(damage, before - health)
 	dead = health <= 0.001
 
 

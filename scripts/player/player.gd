@@ -83,6 +83,7 @@ var _throw := 0.0             # 投げている間の残り秒数
 var _bolt := 0.0              # 狙撃銃のボルトの音まで
 var _own_shield: Node3D       # 自分の画面の、透けて見える盾
 var health := Rules.max_health()
+var lost := 0.0           # 直前の hurt で、実際に減った体力。成績に使う
 var dead := false
 var frozen := false  # ラウンド開始前と、倒れている間。視点だけ動かせる
 var _fall := 0.0
@@ -260,12 +261,15 @@ func clear_marks() -> void:
 
 ## 相手の弾が当たった。倒れたかどうかは、撃った側の判定に従う
 func hurt(damage: float, killed: bool, from: Vector3) -> void:
+	lost = 0.0
 	if dead:
 		return
 	if damage <= 0.0 and not killed:  # 盾で止めた
 		Sfx.own("clang", -1.0)
 		return
+	var before := health
 	health = 0.0 if killed else maxf(1.0, health - damage)
+	lost = minf(damage, before - health)
 	was_hurt.emit(damage, from)
 	Sfx.own("hit", -3.0)
 	if killed:
