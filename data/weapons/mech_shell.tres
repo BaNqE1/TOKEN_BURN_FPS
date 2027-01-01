@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/grenade_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+fuse = 4.0
+throw_speed = 40.0
+throw_lift_deg = 1.0
+gravity = 16.0
+damage = 70.0
+full_radius = 0.4
+radius = 3.5
+self_scale = 0.3

@@ -22,6 +22,7 @@ var left_grip := Vector3(0, -0.14, -0.19)     # 銃から見た左手の位置�
 var left_at := Vector3.INF                    # 手の位置を直接決めるとき(盾を持つ手)。体の座標
 var right_at := Vector3.INF
 var knock := 0.0                              # 盾が弾かれて、横へ開いている度合い 0..1
+var boots := 0.0                              # 0より大きければ、メカの足に立つ。その高さ
 var move_dir := Vector2(0, -1)  # 体から見た進行方向 (x, z)
 var lean_angle := deg_to_rad(35.0)
 var hip_shift := 0.1
@@ -105,6 +106,8 @@ func segments() -> Dictionary:
 		var swing := sin(phase + (PI if side < 0 else 0.0))
 		var lift := maxf(0.0, cos(phase + (PI if side < 0 else 0.0)))
 		var stand_foot := Vector3(0.12 * side, 0.06, -0.12 * side * (1.0 - crouch) - 0.05)
+		if boots > 0.0:
+			stand_foot = Vector3(0.135 * side, boots, 0.07)
 		stand_foot += Vector3(move_dir.x, 0, move_dir.y) * swing * stride
 		stand_foot.y += lift * stride * 0.4
 		var slide_foot := Vector3(0.12 * side, 0.08, root.z - 0.8 + (0.18 if side < 0 else 0.0))

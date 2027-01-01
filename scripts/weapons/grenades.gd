@@ -7,8 +7,11 @@ const GrenadeData := preload("res://scripts/weapons/grenade_data.gd")
 const Dummy := preload("res://scripts/player/dummy.gd")
 
 signal hit(shot: Dictionary)
+signal cleared  # ラウンドやマップが変わった
 
 var data: GrenadeData = preload("res://data/weapons/grenade.tres")
+var titles := ["grenade", "burst"]  # 投げた知らせと、爆発の知らせの名前。メカの榴弾(shells.gd)では替える
+var part := "grenade"              # 当たったときの部位の名前
 var _main: Node
 var _theirs := {}  # 投げた人の番号 -> 飛んでいるもの(古い順)
 
@@ -23,16 +26,17 @@ func clear() -> void:
 	for each in get_children():
 		each.queue_free()
 	_theirs.clear()
+	cleared.emit()
 
 
 func _on_threw(from: Vector3, velocity: Vector3) -> void:
 	var each := _launch(from, velocity, true)
-	each.burst.connect(_explode)
+	each.burst.connect(_explode.bind(each))
 	each.flew.connect(_main.smash_between)
-	Net.send_event("grenade", [_main.game.round_id, from, velocity])
+	Net.send_event(titles[0], [_main.game.round_id, from, velocity])
 
 
-func _launch(from: Vector3, velocity: Vector3, mine: bool) -> Grenade:
+func _launch(from: Vector3, velocity: Vector3, mine: bool) -> Node3D:
 	var each := Grenade.new()
 	each.data = data
 	each.velocity = velocity
@@ -43,31 +47,41 @@ func _launch(from: Vector3, velocity: Vector3, mine: bool) -> Grenade:
 	return each
 
 
-func _explode(at: Vector3) -> void:
-	for each: Grenade in get_children().filter(func(n: Node) -> bool: return n is Grenade and n.mine):
-		if each.fuse <= 0.0:
-			each.queue_free()
+func _explode(at: Vector3, from: Node = null) -> void:
+	if from:
+		from.queue_free()
 	show_burst(at)
 	_main.smash(_main.map.glass_near(at, data.radius))
-	Net.send_event("burst", [_main.game.round_id, at])
+	Net.send_event(titles[1], [_main.game.round_id, at])
 	if _main.online() and not _main.game.hittable():
 		return
 	var space := get_world_3d().direct_space_state
 	for target: Dummy in get_tree().get_nodes_in_group("targets"):
 		if not target.reachable():
 			continue
-		var damage := blast(space, at, target.parts_in_world(), target.shield_plate(), data)
+		var damage := blast(space, at, target.parts_in_world(), target.shield_plate(), data) * _power()
+		damage = maxf(damage, _direct(target, from) * _power())
 		if damage > 0.0:
-			var shot := {"target": target, "part": "grenade", "damage": damage, "walls": 0, "wall": 1.0,
+			var shot := {"target": target, "part": part, "damage": damage, "walls": 0, "wall": 1.0, "end": at,
 					"distance": at.distance_to(target.global_position + Vector3.UP * 0.9)}
 			shot.killed = target.take_hit(shot)
 			hit.emit(shot)
 			Sfx.own("hit", -3.0)
 	var player: Node = _main.player
 	if not player.dead:
-		var own := blast(space, at, player.parts_in_world(), player.shield_plate(), data) * data.self_scale
+		var own := blast(space, at, player.parts_in_world(), player.shield_plate(), data) * data.self_scale * _power()
 		if own > 0.0:
-			_main.game.report_self(own, player.health - own <= 0.001, at)
+			_main.game.report_self(own, player.health - own <= 0.001, at, part)
+
+
+## 威力の倍率
+func _power() -> float:
+	return 1.0
+
+
+## 直撃した相手が、爆風の代わりに受けるダメージ。グレネードにはない
+func _direct(_target: Node, _from: Node) -> float:
+	return 0.0
 
 
 ## 体の各部から爆発が見えるかを調べ、受けるダメージを出す。壁と盾は爆風を止める。
@@ -97,17 +111,21 @@ func _on_event(title: String, d: Array, who: int) -> void:
 	if not _main.online():
 		return
 	var flying: Array = _theirs.get_or_add(who, [])
-	if title == "grenade" and d.size() == 3 and d[0] is int and d[1] is Vector3 and d[2] is Vector3 \
+	if title == titles[0] and d.size() == 3 and d[0] is int and d[1] is Vector3 and d[2] is Vector3 \
 			and d[0] == _main.game.round_id and d[1].is_finite() and d[2].is_finite() and flying.size() < 8:
 		flying.append(_launch(d[1], d[2], false))
-		Sfx.at("throw", d[1], 12.0)
-	elif title == "burst" and d.size() == 2 and d[0] is int and d[1] is Vector3 and d[1].is_finite() \
+		_heard(who, d[1])
+	elif title == titles[1] and d.size() == 2 and d[0] is int and d[1] is Vector3 and d[1].is_finite() \
 			and d[0] == _main.game.round_id:
 		if not flying.is_empty():
 			var first: Variant = flying.pop_front()
 			if is_instance_valid(first):
 				first.queue_free()
 		show_burst(d[1])
+
+
+func _heard(_who: int, from: Vector3) -> void:
+	Sfx.at("throw", from, 12.0)
 
 
 ## 白い毛が飛び散る爆発。見た目だけ

@@ -17,12 +17,14 @@ static func valid(info: int) -> bool:
 	return info >= 0 and info & ~ALL == 0 and (info & 0xFF) < GunModels.MODELS.size()
 
 
-## 武器の名前。グレネードと近接攻撃は、当たった部位の名前で分かる
+## 武器の名前。グレネード、近接攻撃、メカの榴弾は、当たった部位の名前で分かる
 static func weapon_name(info: int, part: String) -> String:
 	if part == "grenade":
 		return "グレネード"
 	if part == "melee":
 		return "ロールケーキ"
+	if part == "shell":
+		return "メカの榴弾"
 	for data: Resource in Loadout.PRIMARY + Loadout.SIDEARM:
 		if data.model == info & 0xFF:
 			return data.display_name
@@ -30,13 +32,13 @@ static func weapon_name(info: int, part: String) -> String:
 
 
 static func icon(info: int, part: String) -> Texture2D:
-	return load("res://models/icons/%s.res" % (part if part in ["grenade", "melee"] else str(info & 0xFF)))
+	return load("res://models/icons/%s.res" % (part if part in ["grenade", "melee", "shell"] else str(info & 0xFF)))
 
 
 ## 印の一覧。画面に出す順
 static func marks(info: int, part: String) -> Array[String]:
 	var out: Array[String] = []
-	if part in ["grenade", "melee"]:
+	if part in ["grenade", "melee", "shell"]:
 		return out
 	if info & NOSCOPE:
 		out.append("noscope")

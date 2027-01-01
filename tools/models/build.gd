@@ -1,5 +1,5 @@
 extends SceneTree
-## build.py から呼ばれ、読み取った形を models/*.scn に保存する。
+## build.py と mech.py から呼ばれ、読み取った形を models/*.scn に保存する。
 
 
 func _initialize() -> void:
@@ -7,11 +7,12 @@ func _initialize() -> void:
 	var guns: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(work + "/guns.json"))
 	for title: String in guns:
 		_save(_gun(guns[title], work), title)
-	var document := GLTFDocument.new()
-	var state := GLTFState.new()
-	document.append_from_file(work + "/arona.glb", state)
-	var scene := document.generate_scene(state)
-	_save(scene, "arona")
+	if FileAccess.file_exists(work + "/arona.glb"):  # mech.py から呼ばれたときはない
+		var document := GLTFDocument.new()
+		var state := GLTFState.new()
+		document.append_from_file(work + "/arona.glb", state)
+		var scene := document.generate_scene(state)
+		_save(scene, "arona")
 	quit()
 
 

@@ -76,6 +76,9 @@ func sit_out() -> void:
 
 ## 倒したら true
 func take_hit(shot: Dictionary) -> bool:
+	if soak(shot):  # 倒した扱いにはならない
+		on_hit.call(id, shot.part, shot.damage, false, KillInfo.of(shot))
+		return false
 	hurt(shot.damage)
 	on_hit.call(id, shot.part, shot.damage, dead, KillInfo.of(shot))
 	return dead
@@ -137,7 +140,10 @@ func _process(delta: float) -> void:
 	_fall = move_toward(_fall, 1.0 if dead else 0.0, delta / 0.35)
 	_show(state)
 	for sound: Array in _sounds.update(delta, state.velocity, state.state, state.eye_height):
-		Sfx.at(sound[0], state.position + Vector3.UP * 0.1, sound[1])
+		if mech == null or sound[0] != "step":
+			Sfx.at(sound[0], state.position + Vector3.UP * 0.1, sound[1])
+	if mech and mech.stepped(pose.phase, pose.stride):
+		Sfx.at("mech_step", state.position, 24.0)
 	_flash = maxf(0.0, _flash - delta)
 	gun.flash.visible = _flash > 0.0
 

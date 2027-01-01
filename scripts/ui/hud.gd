@@ -126,6 +126,12 @@ func _ready() -> void:
 	add_child(_bgm_timer)
 
 
+## メカの表示(mech_hud.gd)を載せる
+func add_mech(view: Control, mechs: Node) -> void:
+	_play.add_child(view)
+	view.setup(self, mechs)
+
+
 func _build_menu() -> void:
 	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_menu.theme = Look.theme()
@@ -434,7 +440,7 @@ func _on_fired(shot: Dictionary) -> void:
 func show_hit(shot: Dictionary) -> void:
 	_mark = MARK_TIME
 	_hit_time = 2.5
-	_mark_head = shot.part == "head"
+	_mark_head = shot.part in ["head", "mech_head"]
 	_mark_wall = shot.walls > 0
 	var downs: int = shot.hits.filter(func(each: Dictionary) -> bool: return each.killed).size() if shot.has("hits") else int(shot.killed)
 	if downs > 0:
@@ -451,7 +457,7 @@ func show_hit(shot: Dictionary) -> void:
 			"即死" if instant else "%.1f ダメージ" % shot.damage, shot.distance]
 	if shot.walls > 0:
 		text += "  壁抜き(威力%.0f%%)" % (shot.wall * 100.0)
-	_hit.text = text + ("  撃破" if shot.killed else "  残り %.0f" % shot.target.health)
+	_hit.text = text + ("  撃破" if shot.killed else "  残り %.0f" % shot.get("left", shot.target.health))
 
 
 ## 倒した: 大きい印と、音。続けて倒すと数が出て、音も高くなる
@@ -462,7 +468,7 @@ func _show_down(shot: Dictionary, count: int) -> void:
 	var info := KillInfo.of(shot)
 	_kill_text = KillInfo.words(info, shot.part)
 	if not _mark_head:
-		_kill_text = (_kill_text + " " + {"grenade": "グレネード", "melee": "ロールケーキ"}.get(shot.part, "撃破")).strip_edges()
+		_kill_text = (_kill_text + " " + {"grenade": "グレネード", "melee": "ロールケーキ", "shell": "メカの榴弾"}.get(shot.part, "撃破")).strip_edges()
 	if not get_parent().online():  # 練習でも、ログの見え方を試せる
 		for i in count:
 			_add_feed(["自分", Look.BLUE.lightened(0.35)], ["練習の的", Look.RED.lightened(0.3)], shot.part, info, 1)
@@ -486,8 +492,9 @@ func _process(delta: float) -> void:
 	_watch.visible = watching
 	if watching:
 		var seen: Node = player.watching
-		_watch.text = "観戦中  %s   体力 %d   %s     %s で切り替え" % [Net.name_of(seen.id), ceili(seen.health),
-				KillInfo.weapon_name(seen.gun_kind, ""), Settings.key_name("fire")]
+		_watch.text = "観戦中  %s   %s   %s     %s で切り替え" % [Net.name_of(seen.id),
+				"シールド %d" % ceili(seen.mech.shield) if seen.mech else "体力 %d" % ceili(seen.health),
+				"メカ" if seen.mech else KillInfo.weapon_name(seen.gun_kind, ""), Settings.key_name("fire")]
 	var words: String = _slayer if game.phase == game.Phase.LIVE and player.dead and not watching and not Net.spectating() else game.headline()
 	_banner.visible = words != ""
 	_headline.text = words.get_slice("\n", 0)
@@ -559,7 +566,7 @@ func show_kill(who: int, victim: int, part: String, info: int) -> void:
 			1 if who == Net.my_id() and who != victim else -1 if victim == Net.my_id() else 0)
 	if victim == Net.my_id():
 		var how := "   ".join([KillInfo.weapon_name(info, part), KillInfo.words(info, part)]).strip_edges()
-		_slayer = "自分のグレネードで倒れた" if who == victim else "%s に倒された\n%s" % [Net.name_of(who), how]
+		_slayer = ("自分の榴弾で倒れた" if part == "shell" else "自分のグレネードで倒れた") if who == victim else "%s に倒された\n%s" % [Net.name_of(who), how]
 
 
 func _tint_of(id: int) -> Color:
@@ -600,7 +607,7 @@ func _draw_board() -> void:
 	var zone: Node3D = main.map.zone if main.map else null
 	if zone and (not main.online() or game.phase == game.Phase.LIVE):
 		_draw_zone(zone, middle)
-	if not player.dead:
+	if not player.dead and player.mech == null:
 		_draw_ammo()
 	_draw_feed()
 
@@ -748,7 +755,7 @@ func _draw_cross() -> void:
 	if _pain > 0.0:
 		_draw_pain(c)
 	_draw_marks(c)  # 相打ちでも見えるように、倒れていても出す
-	if player.dead:
+	if player.dead or player.mech:
 		return
 	if (player.ads > 0.6 and player.weapon.data.ads_spread == 0.0 or player.weapon.data.shield) and not player.third_person:
 		return  # 銃のサイトで狙う。盾は撃てない

@@ -1,6 +1,6 @@
 extends SceneTree
 ## キルログに出す武器の絵を、ゲームの3Dモデルを真横から写して作る。銃口が右。
-## Godot_v4.8-stable_win64_console.exe --path . --script res://tools/icons/make.gd
+## Godot_v4.8-stable_win64_console.exe --path . --script res://tools/icons/make.gd [-- shell]
 
 const GunModels := preload("res://scripts/weapons/gun_models.gd")
 const BOX := Vector2(156, 46)  # 画面に出す大きさの2倍
@@ -17,6 +17,12 @@ func _go() -> void:
 			things[str(kind)] = GunModels.create(kind)
 	things["melee"] = preload("res://scripts/weapons/melee.gd").make_cake()
 	things["grenade"] = preload("res://scripts/weapons/grenade_model.gd").new()
+	things["shell"] = preload("res://scripts/weapons/shell.gd").make_model()
+	var only := OS.get_cmdline_user_args()  # 名前を付けると、その絵だけ作る
+	for title: String in things.keys():
+		if not only.is_empty() and not title in only:
+			things[title].free()
+			things.erase(title)
 	var view := SubViewport.new()
 	view.size = Vector2i(1024, 1024)
 	view.own_world_3d = true

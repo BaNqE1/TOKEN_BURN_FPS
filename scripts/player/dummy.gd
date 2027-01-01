@@ -8,6 +8,7 @@ const Characters := preload("res://scripts/player/characters.gd")
 const Melee := preload("res://scripts/weapons/melee.gd")
 const TokiModel := preload("res://scripts/weapons/toki_model.gd")
 const GunModels := preload("res://scripts/weapons/gun_models.gd")
+const Mech := preload("res://scripts/player/mech.gd")
 
 ## 部位名 -> [半径, 両端の中心間の長さ]
 const PARTS := {
@@ -31,6 +32,7 @@ var gun := GunModels.create(0)
 var gun_kind := 0     # gun_models.gd の番号
 var guard := -1.0     # 盾の構え。1=構える 0=下げる。負なら盾を持っていない
 var swing := -1.0     # 近接攻撃の進み具合 0..1。負なら振っていない
+var mech: Mech        # 乗っているメカ。いなければ null。付け外しは mechs.gd
 var _cake: Node3D
 var _shield: Node3D
 var _segments := {}
@@ -114,6 +116,9 @@ func hold(kind: int) -> void:
 func apply_pose() -> void:
 	pose.left_at = Vector3.INF
 	pose.right_at = Vector3.INF
+	pose.boots = 0.0
+	if mech:
+		Mech.seat(pose)
 	if guard >= 0.0:
 		var plate := pose.shield(guard)
 		pose.left_at = plate * Vector3(-0.1, 0.02, 0.12)
@@ -133,10 +138,12 @@ func apply_pose() -> void:
 		pose.right_at = _cake.transform.origin
 	if _cake:
 		_cake.visible = swing >= 0.0
-	gun.visible = swing < 0.0
+	gun.visible = swing < 0.0 and mech == null
 	if _shield:
 		_shield.visible = guard >= 0.0
 	_segments = _figure.apply(pose) if _figure else pose.segments()
+	if mech:
+		mech.follow(pose)
 	gun.transform = Transform3D(look, pose.head() + look * (BodyPose.GUN + pose.reach + gun.held))
 	for part_name in _segments:
 		var from: Vector3 = _segments[part_name][0]
@@ -153,6 +160,8 @@ func paint(enemy: bool) -> void:
 	_painted = enemy
 	if _figure:
 		_figure.paint(enemy)
+	if mech:
+		mech.set_enemy(enemy)
 
 
 ## 当たった部位を一瞬だけ白く光らせる
@@ -182,18 +191,21 @@ func raycast(from: Vector3, dir: Vector3) -> Dictionary:
 	var d := (inverse.basis * dir).normalized()
 	# 体から遠い弾は細かく調べない
 	var center := Vector3(0, 0.9, 0)
-	if (o + d * maxf(0.0, (center - o).dot(d))).distance_to(center) > 1.7:
+	if (o + d * maxf(0.0, (center - o).dot(d))).distance_to(center) > (1.7 if mech == null else maxf(2.0, mech.parts.body.position.length() + 2.0)):
 		return {}
 	var out := {}
+	var head := -1.0
 	for part_name in _segments:
 		var t := _ray_capsule(o, d, _segments[part_name][0], _segments[part_name][1], _radius[part_name])
 		if t >= 0.0 and (out.is_empty() or t < out.distance):
 			out = {"part": part_name, "distance": t}
+		if part_name == "head":
+			head = t
 	if guard >= 0.0:
 		var t := ray_plate(pose.shield(guard), BodyPose.SHIELD, o, d)
 		if t >= 0.0 and (out.is_empty() or t < out.distance):
 			out = {"part": "shield", "distance": t}
-	return out
+	return mech.raycast(o, d, out, head) if mech else out
 
 
 ## いま攻撃を受けられるか
@@ -203,7 +215,20 @@ func reachable() -> bool:
 
 ## 世界の座標での、各部の中心
 func parts_in_world() -> Array:
-	return _segments.values().map(func(s: Array) -> Vector3: return global_transform * ((s[0] + s[1]) * 0.5))
+	var out := _segments.values().map(func(s: Array) -> Vector3: return global_transform * ((s[0] + s[1]) * 0.5))
+	return out + mech.spots().map(func(at: Vector3) -> Vector3: return global_transform * at) if mech else out
+
+
+## メカに乗っていれば、シールドが受けて true。乗り手の体力は減らない
+func soak(shot: Dictionary) -> bool:
+	if mech == null:
+		return false
+	if not Mech.is_part(shot.part):  # 爆風とロールケーキ
+		shot.part = Mech.BODY
+	var ride := mech
+	ride.take(shot.damage, shot.get("end", global_position + Vector3.UP * 1.5))
+	shot.left = ride.shield
+	return true
 
 
 ## 盾の [位置と向き, 大きさ]。なければ空

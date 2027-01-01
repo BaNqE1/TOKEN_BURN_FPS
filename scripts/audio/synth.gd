@@ -625,3 +625,65 @@ func cake() -> AudioStreamWAV:
 	_band(out, 0.0, 0.9, 40.0, 250.0, 900.0, 0.002)
 	_band(out, 0.02, 0.35, 30.0, 500.0, 2200.0, 0.01)
 	return _finish(out, 0.9, 1.4)
+
+
+# ---- メカ ----
+
+## 上から降ってくる風切り音
+func mech_call() -> AudioStreamWAV:
+	var out := _blank(0.9)
+	_tone(out, 0.0, 0.5, 2.2, 1500.0, 220.0, 3.2)
+	_noise(out, 0.0, 0.5, 2.0, 2600.0, 500.0, 0.3)
+	return _finish(out, 0.55)
+
+
+## 敵が呼んだときの警報。低い音と高い音を3回
+func mech_alarm() -> AudioStreamWAV:
+	var out := _blank(1.1)
+	for i in 3:
+		_tone(out, i * 0.32, 0.6, 9.0, 620.0)
+		_tone(out, i * 0.32, 0.3, 9.0, 1240.0)
+		_tone(out, i * 0.32 + 0.14, 0.6, 9.0, 465.0)
+		_tone(out, i * 0.32 + 0.14, 0.3, 9.0, 930.0)
+	return _finish(out, 0.6, 1.6)
+
+
+func mech_land() -> AudioStreamWAV:
+	var out := _blank(0.8)
+	_tone(out, 0.0, 1.4, 9.0, 120.0, 38.0, 18.0)
+	_band(out, 0.0, 1.2, 16.0, 80.0, 900.0)
+	_clunk(out, 0.02, 1.2, 1.6)
+	_clunk(out, 0.18, 0.7, 1.2)
+	return _finish(out, 0.9, 1.3)
+
+
+func mech_step() -> AudioStreamWAV:
+	var out := _blank(0.25)
+	_tone(out, 0.0, 1.0, 26.0, 95.0, 50.0)
+	_clunk(out, 0.012, 0.5, 1.3)
+	return _finish(out, 0.6)
+
+
+## 榴弾を撃つ「ボンッ」
+func shell() -> AudioStreamWAV:
+	var out := _blank(0.5)
+	_tone(out, 0.0, 1.5, 16.0, 190.0, 55.0, 26.0)
+	_band(out, 0.0, 1.3, 30.0, 150.0, 1500.0)
+	_clunk(out, 0.12, 0.5, 1.0)
+	return _finish(out, 0.85, 1.4)
+
+
+## シールドが弾を受けた音
+func shield() -> AudioStreamWAV:
+	var out := _blank(0.22)
+	_ring(out, 0.0, 0.8, _rng.randf_range(760.0, 860.0), 26.0)
+	_band(out, 0.0, 0.5, 60.0, 900.0, 4200.0)
+	return _finish(out, 0.5)
+
+
+func shield_break() -> AudioStreamWAV:
+	var out := _blank(1.0)
+	_band(out, 0.0, 1.5, 12.0, 120.0, 1600.0)
+	_tone(out, 0.0, 0.7, 5.0, 900.0, 110.0, 7.0)
+	_rattle(out, 0.06, 0.5, 9, 0.5)
+	return _finish(out, 0.85, 1.2)

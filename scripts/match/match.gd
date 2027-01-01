@@ -212,10 +212,14 @@ func report_hit(victim: int, part: String, damage: float, killed: bool, info := 
 
 
 ## 自分のグレネードを自分で受けた
-func report_self(damage: float, killed: bool, from: Vector3) -> void:
+func report_self(damage: float, killed: bool, from: Vector3, part := "grenade") -> void:
+	if _main.mechs.soak(Net.my_id(), damage, from):  # 乗っているメカのシールドが受けた
+		if running():
+			report_hit(Net.my_id(), _main.mechs.Mech.BODY, damage, false)
+		return
 	_main.player.hurt(damage, killed, from)
 	if running():
-		report_hit(Net.my_id(), "grenade", damage, killed)
+		report_hit(Net.my_id(), part, damage, killed)
 	elif killed:  # 練習中
 		_main.get_tree().create_timer(1.5).timeout.connect(_main.restart_practice)
 
@@ -230,6 +234,9 @@ func _on_event(title: String, d: Array, who: int) -> void:
 				return
 			var victim: int = d[1]
 			if victim != who and Net.team_of(victim) == Net.team_of(who) or Net.WATCH in [Net.team_of(victim), Net.team_of(who)]:
+				return
+			if _main.mechs.Mech.is_part(d[2]):  # メカのシールドだけが減る。倒した扱いにはならない
+				_main.mechs.soak(victim, d[3], _main.remotes[who].global_position)
 				return
 			var damage := clampf(d[3], 0.0, Rules.max_health(Net.team_of(victim)))
 			if victim == Net.my_id():

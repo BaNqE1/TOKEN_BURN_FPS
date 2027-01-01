@@ -19,7 +19,7 @@ const MAX_PLAYERS := 8
 const Snapshot := preload("res://scripts/net/snapshot.gd")
 const WATCH := 2             # team がこれなら観戦。試合には出ず、両チームを見る
 const TEAM_SIZE := 5         # 片方のチームの上限。5対3なども可
-const RELAYED := ["hit", "grenade", "burst", "smash"]  # 参加者が送ったとき、ホストがほかの全員へも配る出来事
+const RELAYED := ["hit", "grenade", "burst", "mech", "shell", "shell_burst", "smash"]  # 参加者が送ったとき、ホストがほかの全員へも配る出来事
 const JOIN_TIMEOUT := 20.0
 const DIGITS := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 

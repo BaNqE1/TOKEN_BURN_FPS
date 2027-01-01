@@ -14,11 +14,13 @@ const GrenadeData := preload("res://scripts/weapons/grenade_data.gd")
 const Rules := preload("res://scripts/match/rules.gd")
 const Effects := preload("res://scripts/weapons/effects.gd")
 const Melee := preload("res://scripts/weapons/melee.gd")
+const Mech := preload("res://scripts/player/mech.gd")
 
 signal respawn_pressed
 signal used
 signal threw(from: Vector3, velocity: Vector3)
 signal watch_next
+signal mech_pressed
 signal swung(from: Vector3, to: Vector3)  # ロールケーキが届く範囲。窓を割る
 signal crashed(from: Vector3, to: Vector3)  # 割れていない窓へ飛び込んだ。体が通る範囲
 signal struck(shot: Dictionary)  # ロールケーキが誰かに当たった
@@ -77,6 +79,10 @@ var guard := -1.0             # 盾の構え。1=構える 0=下げて頭を出�
 var grenade: GrenadeData = preload("res://data/weapons/grenade.tres")
 var grenades := 1
 var melee: Melee.MeleeData = preload("res://data/weapons/melee.tres")
+var mech: Mech:               # 乗っているメカ。いなければ null。付け外しは mechs.gd
+	get:
+		return _dummy.mech
+var order := Command.new()    # メカに乗っている間の、削る前の操作。榴弾を撃つのに使う
 var _swing := 0.0             # 殴っている間の残り秒数
 var _knock_left := 0.0        # 盾がのけぞっている残り秒数
 var _throw := 0.0             # 投げている間の残り秒数
@@ -167,7 +173,7 @@ func choose(primary: int, sidearm: int, now := false) -> void:
 	weapon.refit(weapon_data, sidearm_data)
 	if not weapon_data.shield:
 		guard = -1.0
-	elif guard < 0.0:
+	elif guard < 0.0 and mech == null:
 		guard = 0.0  # 下げた所から構える
 
 
@@ -207,7 +213,7 @@ func respawn() -> void:
 	global_position = _spawn.origin
 	_ground_y = _spawn.origin.y
 	weapon.setup(weapon_data, sidearm_data)
-	guard = 1.0 if weapon_data.shield else -1.0
+	guard = 1.0 if weapon_data.shield and mech == null else -1.0
 	grenades = grenade.per_round
 	_throw = 0.0
 	_swing = 0.0
@@ -275,7 +281,7 @@ func hurt(damage: float, killed: bool, from: Vector3) -> void:
 
 
 func can_fire() -> bool:
-	return not frozen and state != State.VAULT and _fire_block <= 0.0 and not weapon.reloading() and not weapon.switching() \
+	return mech == null and not frozen and state != State.VAULT and _fire_block <= 0.0 and not weapon.reloading() and not weapon.switching() \
 			and _throw <= 0.0 and _swing <= 0.0 and _knock_left <= 0.0
 
 
@@ -403,6 +409,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_want_slot = 1 - weapon.slot
 	elif event.is_action_pressed("use"):
 		used.emit()
+	elif event.is_action_pressed("mech"):
+		mech_pressed.emit()
 	elif event.is_action_pressed("third_person") and can_third_person:
 		third_person = not third_person
 	elif event.is_action_pressed("respawn"):
@@ -480,6 +488,9 @@ func _physics_process(delta: float) -> void:
 		var slot := -1 if dead else cmd.slot
 		cmd = Command.new()
 		cmd.slot = slot
+	if mech:
+		order = cmd
+		cmd = Mech.limit(cmd, mech.boarding > 0.0)
 	_store_previous()
 	_slide_wait = maxf(0.0, _slide_wait - delta)
 	_land_slow = maxf(0.0, _land_slow - delta)
@@ -499,6 +510,9 @@ func _physics_process(delta: float) -> void:
 	elif crouched or state == State.VAULT:
 		target_eye = config.crouch_eye
 	var eye_rate := (config.stand_eye - config.crouch_eye) / config.stance_time
+	if mech:  # 着地したメカに乗り込む
+		target_eye = mech.data.eye if mech.progress() > Mech.LAND_AT else target_eye
+		eye_rate = 0.9
 	eye_height = move_toward(eye_height, target_eye, eye_rate * delta)
 
 	var want_ads := cmd.ads and not sprinting and state != State.VAULT and state != State.SLIDE \
@@ -516,15 +530,20 @@ func _physics_process(delta: float) -> void:
 		if _bolt <= 0.0:
 			Sfx.own("bolt", -7.0)
 	for sound: Array in _sounds.update(delta, velocity, state, eye_height):
-		Sfx.own(sound[0], BodySounds.own_db(sound[1]))
+		if mech == null or sound[0] != "step":
+			Sfx.own(sound[0], BodySounds.own_db(sound[1]))
+	if mech and mech.stepped(_phase, horizontal_speed() * 0.07 if state == State.GROUND else 0.0):
+		Sfx.own("mech_step", -9.0)
 	_phase = wrapf(_phase + horizontal_speed() * delta * 3.2, 0.0, TAU)
+	if mech:
+		cmd = order
 
 
 func _update_move(delta: float, crouch_pressed: bool) -> void:
 	var wish := Basis(Vector3.UP, yaw) * Vector3(cmd.move.x, 0, -cmd.move.y)
 	wish = wish.limit_length(1.0)
 
-	if (cmd.jump or (cmd.jump_held and state == State.AIR)) and _try_vault(wish):
+	if mech == null and (cmd.jump or (cmd.jump_held and state == State.AIR)) and _try_vault(wish):
 		return
 
 	var on_floor := is_on_floor()
@@ -578,7 +597,7 @@ func _update_move(delta: float, crouch_pressed: bool) -> void:
 			if state == State.SLIDE:
 				_end_slide()
 			flat = flat.limit_length(config.sprint_speed)
-			vertical = sqrt(2.0 * config.gravity * config.jump_height)
+			vertical = sqrt(2.0 * config.gravity * config.jump_height * (mech.data.jump_scale if mech else 1.0))
 			state = State.AIR
 			sprinting = false
 	velocity = Vector3(flat.x, vertical, flat.z)
@@ -601,7 +620,10 @@ func _ground_velocity(flat: Vector3, wish: Vector3, delta: float) -> Vector3:
 	var time := config.stop_time
 	if wish.length() > 0.01:
 		time = config.sprint_accel_time if sprinting else config.accel_time
-	top *= weapon.data.move_scale if guard < 0.0 else minf(weapon.data.move_scale, 0.92)
+	if mech:
+		top *= mech.data.move_scale
+	else:
+		top *= weapon.data.move_scale if guard < 0.0 else minf(weapon.data.move_scale, 0.92)
 	if _knock_left > 0.0:
 		top *= melee.stagger_move_scale
 	return flat.move_toward(wish * top, maxf(top, flat.length()) / time * delta)
@@ -619,7 +641,7 @@ func _update_stance() -> void:
 		crouched = true
 	elif crouched and not _blocked_standing():
 		crouched = false
-	_set_height(CROUCH_HEIGHT if crouched else STAND_HEIGHT)
+	_set_height(CROUCH_HEIGHT if crouched else mech.data.height if mech else STAND_HEIGHT)
 
 
 func _set_height(height: float) -> void:
@@ -836,8 +858,9 @@ func _process(delta: float) -> void:
 		_dummy.swing = swing_progress()
 		pose.phase = _phase
 		pose.set_walk(velocity, yaw, state == State.GROUND)
-		_dummy.global_transform = Transform3D(turn, at)
 		_dummy.apply_pose()
+	if _dummy.visible or mech:
+		_dummy.global_transform = Transform3D(turn, at)
 
 	if not local_input:
 		return
@@ -848,7 +871,7 @@ func _process(delta: float) -> void:
 		head.y = lerpf(head.y, at.y + 0.3, drop)
 		roll += drop * 0.9
 	var look := aim_basis() * Basis(Vector3.BACK, roll)
-	_view_model.visible = not third_person and not dead
+	_view_model.visible = not third_person and not dead and mech == null
 	_show_own_shield(Transform3D(turn, at) * pose.shield(maxf(guard, 0.0)))
 	_view_model.update(delta, self)
 	if third_person:
