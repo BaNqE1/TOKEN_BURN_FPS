@@ -8,11 +8,12 @@ const STOP := 4.0        # 乗り場で止まる秒数
 const RUN := 10.0        # 次の乗り場までの秒数
 const LONG := 14.5       # まっすぐな所の端の x
 const WIDE := 5.2        # まっすぐな所の z。両端は、この半径の半円
-const HIGH := 2.8        # 板の上面の高さ
+const HIGH := 2.88       # 板の上面の高さ
 const RISE := 0.7        # 半円の所で高くなる分
 const LAP := 2.0 * (2.0 * LONG + PI * WIDE)
 const STATION := 9.25    # 北の列車が止まる所の x(真ん中の車両)
 const GAP := 2.4         # 車両と車両の間(中心から中心)
+const FLOOR := Parts.CAR_FLOOR
 const INNER := 0.7 + 0.34  # 落とすときに、線路の中心から離す距離
 
 var map: Node3D
@@ -29,10 +30,10 @@ func _ready() -> void:
 			car.sync_to_physics = false
 			car.add_child(Parts.make("car:%d" % i))
 			var size := Parts.CAR
-			_wall(car, Vector3(0, 0.1, 0), Vector3(size.x, 0.2, size.z))
-			_wall(car, Vector3(-size.x / 2 + 0.04, 0.2 + size.y / 2, 0), Vector3(0.08, size.y, size.z))
+			_wall(car, Vector3(0, FLOOR / 2, 0), Vector3(size.x, FLOOR, size.z))
+			_wall(car, Vector3(-size.x / 2 + 0.04, FLOOR + size.y / 2, 0), Vector3(0.08, size.y, size.z))
 			if i != 0:
-				_wall(car, Vector3(0, 0.2 + size.y / 2, (size.z / 2 - 0.04) * i), Vector3(size.x, size.y, 0.08))
+				_wall(car, Vector3(0, FLOOR + size.y / 2, (size.z / 2 - 0.04) * i), Vector3(size.x, size.y, 0.08))
 			add_child(car)
 			_cars.append(car)
 			_places.append(train * LAP / 2 - i * GAP)
@@ -103,7 +104,7 @@ func _push(car: AnimatableBody3D) -> void:
 	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(query, 8):
 		var body: Node3D = hit.collider
 		var at := car.transform.affine_inverse() * body.global_position
-		if at.y < 0.12 and at.y > -1.6 and at.x > -INNER:
+		if at.y < FLOOR - 0.05 and at.y > -1.6 and at.x > -INNER:
 			body.global_position = car.transform * Vector3(-INNER, at.y, at.z)
 
 

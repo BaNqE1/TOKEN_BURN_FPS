@@ -21,7 +21,7 @@ func _ready() -> void:
 	var roof := ConvexPolygonShape3D.new()
 	var points := PackedVector3Array([Vector3.UP * 4.35])
 	for i in 16:
-		var way := Vector3(sin(i * TAU / 16), 0, cos(i * TAU / 16)) * 3.7
+		var way := Vector3(sin(i * TAU / 16), 0, cos(i * TAU / 16)) * 3.72
 		points.append_array([way + Vector3.UP * 3.05, way + Vector3.UP * 2.95])
 	roof.points = points
 	var collider := CollisionShape3D.new()

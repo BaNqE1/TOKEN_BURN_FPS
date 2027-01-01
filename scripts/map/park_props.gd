@@ -10,6 +10,7 @@ const PINKY := Color(0.82, 0.62, 0.62)
 const IRON := Color(0.3, 0.32, 0.37)
 const BULB := Color(1.0, 0.86, 0.55)
 const CAR := Vector3(1.4, 0.9, 2.3)        # コースター1両の、幅、床からの壁の高さ、長さ
+const CAR_FLOOR := 0.12                    # 車両の床の厚さ。レールの板から、乗り場の床までの段差
 const DISC := 3.4                          # 回転木馬の床の半径
 
 
@@ -233,10 +234,10 @@ func _pylon(tall: float) -> void:
 ## コースターの車両。前は -Z。左(-X、輪の内側)に壁があり、右は開いている。end: -1=先頭 1=最後尾 0=間
 func _car(end: float) -> void:
 	var half := CAR / 2
-	box(Vector3(0, 0.1, 0), Vector3(CAR.x, 0.2, CAR.z), IRON, Vector3.ZERO, false)
-	box(Vector3(0.05, 0.203, 0), Vector3(CAR.x - 0.14, 0.01, CAR.z - 0.1), OAK.darkened(0.15), Vector3.ZERO, false)
-	box(Vector3(-half.x + 0.04, 0.2 + half.y, 0), Vector3(0.08, CAR.y, CAR.z), CORAL, Vector3.ZERO, false)
-	box(Vector3(-half.x + 0.04, 0.2 + CAR.y, 0), Vector3(0.12, 0.06, CAR.z + 0.02), MUSTARD, Vector3.ZERO, false)
+	box(Vector3(0, CAR_FLOOR / 2, 0), Vector3(CAR.x, CAR_FLOOR, CAR.z), IRON, Vector3.ZERO, false)
+	box(Vector3(0.05, CAR_FLOOR + 0.003, 0), Vector3(CAR.x - 0.14, 0.01, CAR.z - 0.1), OAK.darkened(0.15), Vector3.ZERO, false)
+	box(Vector3(-half.x + 0.04, CAR_FLOOR + half.y, 0), Vector3(0.08, CAR.y, CAR.z), CORAL, Vector3.ZERO, false)
+	box(Vector3(-half.x + 0.04, CAR_FLOOR + CAR.y, 0), Vector3(0.12, 0.06, CAR.z + 0.02), MUSTARD, Vector3.ZERO, false)
 	box(Vector3(-half.x - 0.005, 0.62, 0), Vector3(0.012, 0.2, CAR.z), CREAM, Vector3.ZERO, false)
 	bulbs(Vector3(-half.x - 0.02, 0.4, -half.z + 0.2), Vector3(-half.x - 0.02, 0.4, half.z - 0.2), 0.38, 0.06)
 	for z: float in [-0.75, 0.75]:
@@ -245,8 +246,8 @@ func _car(end: float) -> void:
 	if end == 0.0:
 		return
 	var z := (half.z - 0.04) * end
-	box(Vector3(0, 0.2 + half.y, z), Vector3(CAR.x, CAR.y, 0.08), CORAL, Vector3.ZERO, false)
-	box(Vector3(0, 0.2 + CAR.y, z), Vector3(CAR.x + 0.02, 0.06, 0.12), MUSTARD, Vector3.ZERO, false)
+	box(Vector3(0, CAR_FLOOR + half.y, z), Vector3(CAR.x, CAR.y, 0.08), CORAL, Vector3.ZERO, false)
+	box(Vector3(0, CAR_FLOOR + CAR.y, z), Vector3(CAR.x + 0.02, 0.06, 0.12), MUSTARD, Vector3.ZERO, false)
 	var nose := half.z * end
 	ball(Vector3(0, 0.62, nose), Vector3(1.1, 0.75, 0.5), MUSTARD)
 	for x: float in [-0.35, 0.35]:
@@ -264,10 +265,10 @@ func _carousel() -> void:
 		quad(a * 0.8 + up, b * 0.8 + up, b * DISC + up, a * DISC + up, Vector3.UP, [OAK, OAK.darkened(0.16)][i % 2], false)
 		quad(a * DISC, b * DISC, b * DISC + up, a * DISC + up, a + b, MUSTARD, false)
 		var color := CORAL if i % 2 == 0 else CREAM
-		quad(a * 3.7 + Vector3.UP * 3.05, b * 3.7 + Vector3.UP * 3.05, Vector3.UP * 4.35, Vector3.UP * 4.35, Vector3.UP, color, false)
-		quad(a * 3.7 + Vector3.UP * 3.05, b * 3.7 + Vector3.UP * 3.05, Vector3.UP * 3.05, Vector3.UP * 3.05, Vector3.DOWN, PLUM.lightened(0.25), false)
-		quad(a * 3.72 + Vector3.UP * 2.78, b * 3.72 + Vector3.UP * 2.78, b * 3.72 + Vector3.UP * 3.08, a * 3.72 + Vector3.UP * 3.08, a + b, MUSTARD if i % 2 == 0 else AQUA, false)
-		quad(a * 3.7 + Vector3.UP * 2.78, b * 3.7 + Vector3.UP * 2.78, b * 3.7 + Vector3.UP * 3.08, a * 3.7 + Vector3.UP * 3.08, -a - b, CREAM, false)
+		quad(a * 3.72 + Vector3.UP * 3.05, b * 3.72 + Vector3.UP * 3.05, Vector3.UP * 4.35, Vector3.UP * 4.35, Vector3.UP, color, false)
+		quad(a * 3.72 + Vector3.UP * 3.05, b * 3.72 + Vector3.UP * 3.05, Vector3.UP * 3.05, Vector3.UP * 3.05, Vector3.DOWN, PLUM.lightened(0.25), false)
+		quad(a * 3.74 + Vector3.UP * 2.78, b * 3.74 + Vector3.UP * 2.78, b * 3.74 + Vector3.UP * 3.08, a * 3.74 + Vector3.UP * 3.08, a + b, MUSTARD if i % 2 == 0 else AQUA, false)
+		quad(a * 3.72 + Vector3.UP * 2.78, b * 3.72 + Vector3.UP * 2.78, b * 3.72 + Vector3.UP * 3.08, a * 3.72 + Vector3.UP * 3.08, -a - b, CREAM, false)
 		bulb(a * 3.73 + Vector3.UP * 2.9, 0.1)
 		bulb((a + b) / 2 * 2.3 + Vector3.UP * 3.02)
 	tube(Vector3(0, 1.55, 0), 0.9, 0.9, 3.0, CREAM, Vector3.ZERO, false, 12)
@@ -466,3 +467,19 @@ func _rope_post() -> void:
 		tube(Vector3(0.1 * side, 1.9, 0), 0.012, 0.012, 1.3, MUSTARD, Vector3.ZERO, false, 5)
 		ball(Vector3(0.1 * side, 1.22, 0), Vector3(0.1, 0.16, 0.1), CORAL)
 	rough(Vector3(0, 1.36, 0), Vector3(0.16, 2.72, 0.16))
+
+
+## 顔をはめて写真を撮る板。人の背より高い遮蔽
+func _photo_board() -> void:
+	box(Vector3(0, 1.1, 0), Vector3(1.9, 2.2, 0.12), CREAM)
+	box(Vector3(0, 2.24, 0), Vector3(2.0, 0.1, 0.2), MUSTARD)
+	box(Vector3(0, 0.08, 0), Vector3(2.0, 0.16, 0.5), IRON)
+	for side: int in [-1, 1]:
+		for who: int in [-1, 1]:
+			var at := Vector3(0.45 * who, 0, 0.065 * side)
+			tube(at + Vector3.UP * 1.55, 0.2, 0.2, 0.02, PLUM.darkened(0.4), Vector3(PI / 2, 0, 0), false)
+			box(at + Vector3.UP * 0.75, Vector3(0.62, 1.1, 0.03), AQUA if who == 1 else CORAL, Vector3.ZERO, false)
+			for ear: int in [-1, 1]:
+				box(at + Vector3(0.13 * ear, 1.85, 0), Vector3(0.1, 0.3, 0.02), PINKY if who == 1 else MUSTARD, Vector3(0, 0, -0.15 * ear), false)
+		bulbs(Vector3(-0.9, 2.24, 0.11 * side), Vector3(0.9, 2.24, 0.11 * side), 0.3, 0.06)
+	rough(Vector3(0, 1.12, 0), Vector3(1.9, 2.24, 0.3))

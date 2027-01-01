@@ -108,7 +108,7 @@ func _glow_text(text: String, x: float, y: float, z: float, turn: float, tall: i
 func _mirror_house() -> void:
 	_run(false, -14.375, 0, UP, HOUSE, [[-14, -11.2, "w"], [-11.2, -9.7, "d"], [-9.7, -8.9, "w"], [-8.9, -7.2, "g"], [-7.2, -6.2, "w"]])
 	_run(false, -3.125, 0, UP, HOUSE, [[-14, -11.6, "w"], [-11.6, -10.0, "d"], [-10.0, -9.2, "w"], [-9.2, -7.2, "g"], [-7.2, -6.2, "w"]])
-	_run(true, -6.325, 0, UP, HOUSE, [[-14.25, -13.2, "w"], [-13.2, -11.6, "d"], [-11.6, -10.6, "w"], [-10.6, -7.8, "g"], [-7.8, -6.6, "w"], [-6.6, -5.0, "d"], [-5.0, -3.25, "w"]])
+	_run(true, -6.325, 0, UP, HOUSE, [[-14.25, -13.2, "w"], [-13.2, -11.6, "d"], [-11.6, -11.0, "w"], [-11.0, -8.6, "g"], [-8.6, -6.6, "w"], [-6.6, -5.0, "d"], [-5.0, -3.25, "w"]])
 	_run(true, -13.875, 0, UP, HOUSE, [[-14.25, -5.8, "w"], [-5.8, -4.3, "d"], [-4.3, -3.25, "w"]])
 	_run(false, -14.375, UP, TOP - UP, HOUSE, [[-14, -11.6, "w"], [-11.6, -8.2, "g"], [-8.2, -6.2, "w"]])
 	_run(false, -3.125, UP, TOP - UP, HOUSE, [[-14, -11.6, "w"], [-11.6, -10.0, "d"], [-10.0, -9.2, "w"], [-9.2, -7.0, "g"], [-7.0, -6.2, "w"]])
@@ -166,7 +166,7 @@ func _station() -> void:
 		var x := 3.85 + i * 0.49
 		_trim.box(Vector3(x, TOP - 0.1, -5.28), Vector3(0.49, 0.42, 0.05), Parts.CORAL if i % 2 == 0 else Parts.CREAM, Vector3.ZERO, false)
 	_trim.bulbs(Vector3(3.7, TOP - 0.34, -5.26), Vector3(14.8, TOP - 0.34, -5.26), 0.45)
-	_trim.bulbs(Vector3(4.0, UP + 0.3, -5.9), Vector3(4.0, TOP - 0.3, -5.9), 0.45)
+	_trim.bulbs(Vector3(4.2, UP + 0.3, -6.1), Vector3(4.2, TOP - 0.3, -6.1), 0.45)
 
 
 func _stairs_and_bridge() -> void:
@@ -188,7 +188,7 @@ func _stairs_and_bridge() -> void:
 	_trim.box(Vector3(0.5, UP - 0.14, -9.98), Vector3(7.0, 0.3, 0.04), Parts.PLUM, Vector3.ZERO, false)
 	_trim.bulbs(Vector3(-2.9, UP - 0.14, -9.95), Vector3(3.9, UP - 0.14, -9.95), 0.35)
 	# 2階の戸口から、少し低いレールの板へ
-	_ramp(-9.5, -7.9, -6.45, -5.93, 0.2, Vector2(0, -1), UP - 0.2)
+	_ramp(-9.5, -7.9, -6.2, -5.91, UP - Coaster.HIGH, Vector2(0, -1), Coaster.HIGH)
 
 
 # ---- 外 ----
@@ -212,8 +212,9 @@ func _avenue() -> void:
 	_prop("flowerbed", -10.6, 3.6, 0)
 	_prop("bench", -7.6, 5.85, 180)
 	_prop("balloons", -11.9, -0.6)
+	_prop("photo_board", -7.9, -4.6, 90)
 	for at: Vector2 in [Vector2(-12.2, -5.2), Vector2(-6.0, -5.2), Vector2(0.0, -5.2), Vector2(6.0, -5.2), Vector2(12.2, -5.2)]:
-		_prop("pylon:2.7", at.x, at.y)
+		_prop("pylon:2.78", at.x, at.y)
 	for deg: float in [35.0, 145.0]:
 		var at := Coaster.spot(2.0 * Coaster.LONG + PI * Coaster.WIDE * deg / 180.0)
 		_prop("pylon:%.3f" % (at.y - 0.1), at.x, at.z, deg)
