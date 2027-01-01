@@ -18,12 +18,12 @@ const ACTIONS := {
 	"jump": ["ジャンプ・乗り越え", [KEY_SPACE]], "sprint": ["ダッシュ", [KEY_SHIFT]],
 	"crouch": ["しゃがみ・スライディング", [KEY_CTRL, KEY_C]],
 	"lean_left": ["左リーン", [KEY_Q]], "lean_right": ["右リーン", [KEY_E]],
-	"fire": ["射撃", [-MOUSE_BUTTON_LEFT]], "ads": ["狙う", [-MOUSE_BUTTON_RIGHT]], "reload": ["リロード", [KEY_R]],
+	"fire": ["射撃", [-MOUSE_BUTTON_LEFT]], "ads": ["狙う", [-MOUSE_BUTTON_RIGHT]], "reload": ["リロード", [KEY_R]], "ammo": ["弾の種類を変える", [KEY_B]],
 	"weapon_1": ["主武器", [KEY_1]], "weapon_2": ["サブ", [KEY_2]],
 	"weapon_swap": ["持ち替え", [-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN]],
 	"grenade": ["グレネード", [KEY_G, -MOUSE_BUTTON_XBUTTON1]], "melee": ["近接攻撃(ロールケーキ)", [KEY_V, -MOUSE_BUTTON_XBUTTON2]], "mech": ["メカを呼ぶ(3人続けて倒すと1回)", [KEY_X]], "use": ["ドア・落とし戸・スイッチ", [KEY_F]],
 	"music": ["背景音のオン・オフ", [KEY_M]], "scores": ["成績(押している間)", [KEY_TAB]],
-	"respawn": ["やり直す・もう一度", [KEY_T]], "third_person": ["三人称(練習だけ)", [KEY_B]],
+	"respawn": ["やり直す・もう一度", [KEY_T]], "third_person": ["三人称(練習だけ)", [KEY_N]],
 	"hitboxes": ["当たり判定の表示(練習だけ)", [KEY_H]],
 }
 const MOUSE_NAMES := {
@@ -99,7 +99,7 @@ func _enter_tree() -> void:
 		vault_along_movement = file.get_value("play", "vault_along_movement", vault_along_movement)
 		lean_toggle = file.get_value("play", "lean_toggle", lean_toggle)
 		sprint_toggle = file.get_value("play", "sprint_toggle", sprint_toggle) == true
-		primary = clampi(file.get_value("play", "primary", primary), 0, 7)
+		primary = clampi(file.get_value("play", "primary", primary), 0, 10)
 		sidearm = clampi(file.get_value("play", "sidearm", sidearm), 0, 5)
 		map = str(file.get_value("play", "map", map))
 		character = str(file.get_value("play", "character", character))
@@ -142,7 +142,11 @@ func _enter_tree() -> void:
 				_apply(action)
 		if file.has_section("keys") and not file.has_section_key("keys", "melee"):
 			_make_room()
-		for added: String in ["music", "scores", "mech"]:
+		if file.has_section("keys") and not file.has_section_key("keys", "ammo") and KEY_B in binds.third_person:
+			bind_only("third_person", binds.third_person.find(KEY_B), 0)  # B は、三人称から弾の種類へ譲る
+			if not binds.values().any(func(codes: Array) -> bool: return KEY_N in codes):
+				bind_only("third_person", binds.third_person.find(0), KEY_N)
+		for added: String in ["ammo", "music", "scores", "mech"]:
 			if file.has_section("keys") and not file.has_section_key("keys", added):
 				_yield_key(added)
 
@@ -222,8 +226,8 @@ func _make_room() -> void:
 			bind("melee", i, code)
 		else:
 			bind_only("melee", i, 0)
-	if binds.third_person == [0, 0] and not binds.values().any(func(codes: Array) -> bool: return KEY_B in codes):
-		bind("third_person", 0, KEY_B)
+	if binds.third_person == [0, 0] and not binds.values().any(func(codes: Array) -> bool: return KEY_N in codes):
+		bind("third_person", 0, KEY_N)
 
 
 func bind_only(action: String, index: int, code: int) -> void:

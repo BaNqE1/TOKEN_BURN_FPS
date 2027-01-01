@@ -403,7 +403,7 @@ func _test_new_two() -> void:
 	check("リボルバーの反動は全武器で最大", (Loadout.PRIMARY + Loadout.SIDEARM).all(func(d): return d == gun.data or _first(d) < _first(gun.data)))
 	check("リボルバーは2秒に4〜5発", shots in [4, 5], "%d発" % shots)
 	check("いちばん新しい銃も、相手に正しく伝わる", Snapshot.unpack(player.snapshot().pack(1)).kind == Models.HIMARI
-			and Models.MODELS.size() - 1 == Models.TOKI)
+			and Models.MODELS.size() - 1 == Models.KARIN)
 	var fake := Snapshot.new()
 	fake.kind = Models.MODELS.size() - 1
 	check("武器の番号の上限が、武器の数と合っている", Snapshot.unpack(fake.pack(1)).kind == Models.MODELS.size() - 1)

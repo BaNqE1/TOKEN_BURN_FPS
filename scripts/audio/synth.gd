@@ -452,6 +452,21 @@ func twin() -> AudioStreamWAV:
 	return _finish(out, 0.82, 1.0)
 
 
+## ミチルのショットガン(仮)
+func blaster() -> AudioStreamWAV:
+	return shotgun()
+
+
+## ヒナのLMG(仮)
+func lmg() -> AudioStreamWAV:
+	return scar()
+
+
+## カリンの対戦車ライフル(仮)
+func cannon() -> AudioStreamWAV:
+	return sniper()
+
+
 ## ルガー: 拳銃より芯のある、短く締まった破裂
 func luger() -> AudioStreamWAV:
 	var out := _blank(0.45)
