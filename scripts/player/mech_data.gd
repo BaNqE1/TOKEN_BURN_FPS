@@ -17,7 +17,7 @@ const Rules := preload("res://scripts/match/rules.gd")
 
 @export_group("榴弾 (体力100)")
 @export var shell: GrenadeData
-@export var direct_damage := 90.0  ## 直撃した相手が受ける量
+@export var direct_damage := 100.0 ## 直撃した相手が受ける量
 @export var interval := 1.1        ## 次を撃てるまで(秒)
 @export var clip := 4              ## 続けて撃てる数
 @export var reload_time := 2.5

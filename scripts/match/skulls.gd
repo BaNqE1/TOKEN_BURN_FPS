@@ -1,5 +1,5 @@
 extends Node3D
-## 倒れた所に残すドクロの印。体は消えるので、どこで誰が倒れたかはこれで分かる。弾にも足にも当たらない。
+## 倒れた所に残す、目がバッテンの顔の印。体は消えるので、どこで誰が倒れたかはこれで分かる。弾にも足にも当たらない。
 ## 色は味方が青、敵が赤。味方の印だけは名前が付き、壁越しにも見える。
 
 const WORLD_MASK := 1 | 8
@@ -10,7 +10,7 @@ const SIZE := 0.42      # 印の高さ(m)
 const HIGH := 0.34      # 床から印の中心まで
 const NEAR := 1.1       # カメラがこれより近い印は隠す。倒れた自分の目の前をふさがない
 const Modes := preload("res://scripts/match/modes.gd")
-const ART := '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64"><path d="M32 4C16 4 6 15 6 29c0 9 4 15 10 19v7c0 3 2 5 5 5h22c3 0 5-2 5-5v-7c6-4 10-10 10-19C58 15 48 4 32 4z" fill="#fff" stroke="#10141c" stroke-width="5" stroke-linejoin="round"/><ellipse cx="21" cy="31" rx="7.5" ry="8.5" fill="#10141c"/><ellipse cx="43" cy="31" rx="7.5" ry="8.5" fill="#10141c"/><path d="M32 38l-4 8h8z" fill="#10141c"/><path d="M26 51v8M32 51v8M38 51v8" stroke="#10141c" stroke-width="3" stroke-linecap="round"/></svg>'
+const ART := '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64"><path d="M32 8C15 8 5 19 5 34c0 15 11 25 27 25s27-10 27-25C59 19 49 8 32 8z" fill="#fff" stroke="#10141c" stroke-width="4.5"/><path d="M26 9c-2-5 2-8 6-5 1 2 0 4-1 5" fill="#fff" stroke="#10141c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="13.5" cy="42" rx="5" ry="3.2" fill="#ff8fa8"/><ellipse cx="50.5" cy="42" rx="5" ry="3.2" fill="#ff8fa8"/><path d="M14 25l11 11M25 25L14 36M39 25l11 11M50 25L39 36" stroke="#10141c" stroke-width="5" stroke-linecap="round"/><path d="M26 43h12c0 7-2 10-6 10s-6-3-6-10z" fill="#10141c" stroke="#10141c" stroke-width="2.5" stroke-linejoin="round"/><path d="M28.5 49.500c1-2 6-2 7 0-1 2-2 2.500-3.500 2.500s-2.500-.5-3.500-2.500z" fill="#ff6f8c"/></svg>'
 
 static var _art: Texture2D
 
@@ -74,7 +74,7 @@ func drop(at: Vector3, friend: bool, who: String) -> void:
 	skull.pixel_size = SIZE / skull.texture.get_height()
 	skull.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	skull.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	skull.modulate = tint.lightened(0.25)
+	skull.modulate = tint.lightened(0.4)
 	skull.no_depth_test = friend
 	skull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(skull)

@@ -58,8 +58,12 @@ func _physics_process(delta: float) -> void:
 	if mine and global_position.distance_to(before) > 0.005:
 		flew.emit(before, global_position)
 	# 転がっているときに、床へ沈まない
+	# 薄い屋根のすぐ下にあるときは、上から調べると屋根の上へ抜けてしまうので、今の高さから調べる
+	var above := global_position + Vector3.UP * SIZE
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(global_position, above, WORLD_MASK)).is_empty():
+		above = global_position
 	var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
-			global_position + Vector3.UP * SIZE, global_position + Vector3.DOWN * SIZE, WORLD_MASK))
+			above, global_position + Vector3.DOWN * SIZE, WORLD_MASK))
 	if not floor_hit.is_empty() and floor_hit.normal.y > 0.5:
 		global_position.y = floor_hit.position.y + SIZE
 		velocity.y = maxf(velocity.y, 0.0)

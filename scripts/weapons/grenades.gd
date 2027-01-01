@@ -6,6 +6,8 @@ const Grenade := preload("res://scripts/weapons/grenade.gd")
 const GrenadeData := preload("res://scripts/weapons/grenade_data.gd")
 const Dummy := preload("res://scripts/player/dummy.gd")
 
+const LIFT := 0.08
+
 signal hit(shot: Dictionary)
 signal cleared  # ラウンドやマップが変わった
 
@@ -89,11 +91,21 @@ func _direct(_target: Node, _from: Node) -> float:
 static func blast(space: PhysicsDirectSpaceState3D, at: Vector3, parts: Array, plate: Array, data: GrenadeData) -> float:
 	var open := 0
 	var nearest := INF
-	var from := at + Vector3.UP * 0.08
+	var middle := Vector3.ZERO
+	for spot: Vector3 in parts:
+		middle += spot / parts.size()
+	# 床の小さな段差に隠れないよう、少し上から調べる。天井のすぐ下では、天井の中に入らないよう上げない
+	var from := at + Vector3.UP * LIFT
+	if _walled(space, at, from + Vector3.UP * 0.02):
+		from = at
 	for spot: Vector3 in parts:
 		if from.distance_to(spot) > data.radius:
 			continue
-		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, spot, Grenade.WORLD_MASK)).is_empty():
+		if _walled(space, from, spot):
+			continue
+		# 壁に密着した人の腕などが、薄い壁の向こうへ出ていても、そこでは受けない
+		var level := Vector3(middle.x, spot.y, middle.z)
+		if _walled(space, middle, level) or _walled(space, level, spot):
 			continue
 		if not plate.is_empty():
 			var reach := Dummy.ray_plate(plate[0], plate[1], from, (spot - from).normalized())
@@ -104,7 +116,34 @@ static func blast(space: PhysicsDirectSpaceState3D, at: Vector3, parts: Array, p
 	if open == 0:
 		return 0.0
 	var fade := 1.0 - clampf(inverse_lerp(data.full_radius, data.radius, nearest), 0.0, 1.0)
-	return data.damage * fade * lerpf(0.3, 1.0, open / float(parts.size()))
+	return data.damage * pow(fade, data.curve) * lerpf(0.3, 1.0, open / float(parts.size()))
+
+
+static func _walled(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
+	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Grenade.WORLD_MASK)).is_empty()
+
+
+## at から dir へ、壁に当たるまでの距離。見た目が壁を突き抜けないようにする
+func _room(at: Vector3, dir: Vector3, far: float) -> float:
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + dir * far, Grenade.WORLD_MASK))
+	return far if hit.is_empty() else maxf(0.02, at.distance_to(hit.position) - 0.02)
+
+
+## 半径1の玉。大きさ wide まで広げたとき、壁のある向きは壁の手前で止まる形にする
+func _ball(at: Vector3, wide: float) -> ArrayMesh:
+	var ball := SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	ball.radial_segments = 28
+	ball.rings = 14
+	var arrays := ball.get_mesh_arrays()
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in points.size():
+		points[i] *= _room(at, points[i].normalized(), wide) / wide
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
 
 
 func _on_event(title: String, d: Array, who: int) -> void:
@@ -135,11 +174,8 @@ func show_burst(at: Vector3) -> void:
 	add_child(root)
 	root.global_position = at
 	for layer: Array in [[1.5, Color(1, 0.96, 0.9, 0.75), 0.22], [2.3, Color(1, 0.75, 0.82, 0.35), 0.4]]:
-		var ball := SphereMesh.new()
-		ball.radius = 1.0
-		ball.height = 2.0
 		var material := _glow(layer[1])
-		var node := _part(root, ball, material)
+		var node := _part(root, _ball(at, layer[0]), material)
 		node.scale = Vector3.ONE * 0.2
 		var grow := root.create_tween().set_parallel()
 		grow.tween_property(node, "scale", Vector3.ONE * layer[0], layer[2]).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
@@ -152,7 +188,8 @@ func show_burst(at: Vector3) -> void:
 		puff.rings = 4
 		var material := _glow(Color(1, 1, 1, 0.95))
 		var node := _part(root, puff, material)
-		var away := Vector3(randf_range(-1, 1), randf_range(-0.1, 1), randf_range(-1, 1)).normalized() * randf_range(1.2, 3.2)
+		var away := Vector3(randf_range(-1, 1), randf_range(-0.1, 1), randf_range(-1, 1)).normalized()
+		away *= _room(at, away, randf_range(1.2, 3.2))
 		var fly := root.create_tween().set_parallel()
 		fly.tween_property(node, "position", away, 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 		fly.tween_property(material, "albedo_color:a", 0.0, 0.7).set_ease(Tween.EASE_IN)

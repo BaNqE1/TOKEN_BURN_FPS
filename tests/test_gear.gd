@@ -674,6 +674,7 @@ func _test_grenade() -> void:
 	await equip(0, 0)
 	# 壁の裏: 高さ3mの壁をはさむ
 	await reset(Vector3(-5.2, 0, -5.0))
+	await _blast_walls(space, data)
 	check("壁の向こうの爆発は届かない", Grenades.blast(space, Vector3(-3.0, 0.07, -5.0), player.parts_in_world(), [], data) == 0.0)
 
 
@@ -808,3 +809,43 @@ func _test_maps() -> void:
 	check("8秒で次の場所へ移る", zone.active() == 1 and zone.progress[1] == 1.0)
 	point.free()
 	await ticks(1)
+
+
+## 薄い床と薄い壁を空中に作り、爆風とグレネードが抜けないか
+func _blast_walls(space: PhysicsDirectSpaceState3D, data: Resource) -> void:
+	var slab := StaticBody3D.new()
+	for each: Array in [[Vector3(0, 0, 0), Vector3(8, 0.2, 8)], [Vector3(0, 1.1, 0), Vector3(8, 2, 0.04)], [Vector3(20, 0, 0), Vector3(8, 0.03, 8)]]:
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = each[1]
+		shape.position = each[0]
+		slab.add_child(shape)
+	add_child(slab)
+	slab.global_position = Vector3(0, 60, 0)
+	await ticks(2)
+	var feet := Vector3(0, 60.1, 1.5)
+	var body := [feet + Vector3(0, 0.1, 0), feet + Vector3(0, 1.0, 0), feet + Vector3(0, 1.6, 0)]
+	check("天井のすぐ下の爆発は、上の階に届かない", Grenades.blast(space, Vector3(0, 59.85, 1.5), body, [], data) == 0.0 and Grenades.blast(space, Vector3(0, 59.83, 1.5), body, [], data) == 0.0)
+	check("同じ階なら届く", Grenades.blast(space, Vector3(1, 60.17, 1.5), body, [], data) > 100.0)
+	var close := Vector3(0, 60.1, 0.34)  # 薄い壁に密着し、腕だけが向こうへ出ている
+	check("壁の向こうへ出た腕だけでは受けない", Grenades.blast(space, Vector3(0, 61.2, -0.8), [close + Vector3.UP, close + Vector3.UP * 1.5, close + Vector3(0, 1.2, -0.5)], [], data) == 0.0)
+	var up: Node3D = preload("res://scripts/weapons/grenade.gd").new()
+	up.data = data
+	add_child(up)
+	up.set_physics_process(false)
+	var highest := -INF
+	for i in 20:
+		up.fuse = 2.0
+		up.global_position = Vector3(20, 59.6, 0)
+		up.velocity = Vector3(3, 4 + i, 1)
+		for k in 40:
+			up._physics_process(1.0 / 120)
+			highest = maxf(highest, up.global_position.y)
+	check("薄い屋根を、グレネードが下から抜けない", highest < 60.0, "%.2f" % highest)
+	up.free()
+	var bombs: Node3D = Grenades.new()
+	add_child(bombs)
+	var ball: ArrayMesh = bombs._ball(Vector3(0, 61, 0.5), 1.05)
+	check("爆発の見た目も、壁の手前で止まる", ball.get_aabb().position.z * 1.05 > -0.5 and ball.get_aabb().end.z > 0.95 and ball.get_aabb().position.y * 1.05 > -0.9, str(ball.get_aabb()))
+	bombs.free()
+	slab.free()

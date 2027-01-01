@@ -236,13 +236,13 @@ func _test_shells() -> void:
 	check("射撃キーで1発撃つ", mechs.ammo == 3 and mechs.shells.get_child_count() > 0)
 	await ticks(70)
 	player.cmd.fire = false
-	check("直撃は127。体力200なら残る", heard.size() == 1 and heard[0][0] == "shell" and absf(heard[0][1] - 127.3) < 0.1 and not heard[0][2] and absf(foe.health - 72.7) < 0.1, str(heard))
+	check("直撃は141(体力100なら100)。体力200なら残る", heard.size() == 1 and heard[0][0] == "shell" and absf(heard[0][1] - 141.4) < 0.1 and not heard[0][2] and absf(foe.health - 58.6) < 0.1, str(heard))
 	check("離れた自分には当たらない", player.mech.shield == 500.0)
 	var space := player.get_world_3d().direct_space_state
 	var data: Resource = mechs.data.shell
 	var at := foe.global_position + Vector3(0, 0.05, 0)
-	var hurts := [0.6, 1.5, 2.5, 3.9].map(func(d: float) -> float: return mechs.shells.blast(space, at + Vector3(0, 0, d), foe.parts_in_world(), [], data))
-	check("爆風は70から3.5mで0へ減る", hurts[0] > 50.0 and hurts[0] <= 70.0 and hurts[0] > hurts[1] and hurts[1] > hurts[2] and hurts[2] > 0.0 and hurts[3] == 0.0, str(hurts))
+	var hurts := [0.6, 1.5, 2.5, 4.4].map(func(d: float) -> float: return mechs.shells.blast(space, at + Vector3(0, 0, d), foe.parts_in_world(), [], data))
+	check("爆風は85から、近くで強く、4mで0へ減る", hurts[0] > 65.0 and hurts[0] <= 85.0 and hurts[1] < 65.0 and hurts[2] < 35.0 and hurts[0] > hurts[1] and hurts[1] > hurts[2] and hurts[2] > 0.0 and hurts[3] == 0.0, str(hurts))
 	player.pitch = -1.3
 	player.cmd.fire = true
 	await seconds(1.1)

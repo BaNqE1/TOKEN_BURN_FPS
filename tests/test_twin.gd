@@ -1,5 +1,5 @@
 extends "res://tests/test_movement.gd"
-## キルストリークの2丁SMG、キルストリークを選ぶサークル、倒れた所に残るドクロの印。
+## キルストリークの2丁SMG、キルストリークを選ぶサークル、倒れた所に残る印。
 
 const RemotePlayer := preload("res://scripts/net/remote_player.gd")
 const Rules := preload("res://scripts/match/rules.gd")

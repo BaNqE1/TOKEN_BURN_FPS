@@ -504,12 +504,15 @@ func glass_between(from: Vector3, to: Vector3) -> Array:
 func glass_near(at: Vector3, reach: float) -> Array:
 	var out := []
 	var space := get_world_3d().direct_space_state
+	var from := at + Vector3.UP * 0.08
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(at, from + Vector3.UP * 0.02, 1)).is_empty():
+		from = at  # 天井のすぐ下。上げると天井の中に入り、上の階まで届いてしまう
 	for i in breakables.size():
 		var each := breakables[i]
 		if each.broken or each.global_position.distance_to(at) > reach:
 			continue
 		var to := each.global_position + (at - each.global_position).normalized() * 0.1
-		if space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.08, to, 1)).is_empty():
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1)).is_empty():
 			out.append(i)
 	return out
 

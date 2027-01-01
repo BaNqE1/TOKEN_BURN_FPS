@@ -12,4 +12,5 @@ extends Resource
 @export var damage := 120.0         ## 近くで全身に受けたとき
 @export var full_radius := 1.3      ## m。ここまでは減らない
 @export var radius := 5.0           ## m。ここで0になる
+@export_range(0.5, 4) var curve := 1.0  ## 減り方。1=まっすぐ減る。大きいほど、中心を外れると早く弱まる
 @export_range(0, 1) var self_scale := 0.6  ## 自分の爆発で受ける割合
