@@ -24,7 +24,7 @@ some test_maps test_gear test_weapon test_arena test_arena_02 test_sidearm test_
 some test_ui test_movement test_person test_stats test_modes
 some test_michiru test_hina test_karin test_mech
 some test_office test_academy test_china test_park  # 仕掛けの多いマップは重い。7本同時だと起動に失敗することがあったので、分けて動かす
-some test_brazil test_burner test_sand test_drone
+some test_brazil test_burner test_sand test_drone test_orbit
 some test_drone:0 test_drone:1 test_drone:2 test_drone:3 test_drone:4  # ドローンが全部のマップを飛べるか
 echo "== 通信"  # 時間を測るので、他のテストと重ねず、優先度も下げない(ゲーム2つだけ)
 kill $low

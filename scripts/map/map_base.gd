@@ -45,6 +45,7 @@ var breakables: Array[Breakable] = []  # 窓ガラスとパソコンの画面。
 ##   texts: [閉じているときの案内, 開いているときの案内]  shoot: true なら撃っても開く  hold: 開いてから自動で閉じるまでの秒数
 var uses: Array[Dictionary] = []
 var time := 0.0                      # ラウンドが動き出してからの秒数。全員でほぼ同じなので、時刻で動く仕掛けに使う
+var crowd := Callable()              # 呼ぶと、いま立っている全員とドローンの位置。人に反応する仕掛けに使う。main.gd が入れる
 var _held := {}                      # uses の番号 -> 開いてからの秒数
 
 

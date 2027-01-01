@@ -537,6 +537,7 @@ func show_map(which: String) -> void:
 		map.queue_free()
 	map_name = which
 	map = Maps.make(which)
+	map.crowd = func() -> Array: return places(0) + places(1) + drones.flying.values().map(func(each: Node3D) -> Vector3: return each.global_position)
 	grenades.clear()
 	player.clear_marks()
 	add_child(map)
