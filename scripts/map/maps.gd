@@ -22,6 +22,7 @@ const LIST := {
 	"office": ["オフィス", "res://scripts/map/arena_office.gd", "46×30m  吹き抜けの2階建て。割れる窓と、撃つと開く落とし戸", LARGE],
 	"academy": ["キヴォトス学園", "res://scripts/map/arena_academy.gd", "48×32m  2階建ての校舎。通りを走る路面電車、光の盾、黒板の抜け道", LARGE],
 	"china": ["龍門楼", "res://scripts/map/arena_china.gd", "46×30m  橋でつながる2つの楼閣。銅鑼で沈む影壁、爆竹の煙、空を回る龍", LARGE],
+	"brazil": ["リオの丘", "res://scripts/map/arena_brazil.gd", "58×38m  2つの地点を結ぶゴンドラと、太鼓で動く山車、跳ね橋", LARGE],
 	"range": ["射撃場", "res://scenes/maps/test_room.tscn", "練習用"],
 }
 
