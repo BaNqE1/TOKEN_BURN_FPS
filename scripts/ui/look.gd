@@ -67,6 +67,9 @@ static func theme() -> Theme:
 	out.set_stylebox("focus", "CheckBox", focus)
 	out.set_icon("checked", "CheckBox", _tick(true))
 	out.set_icon("unchecked", "CheckBox", _tick(false))
+	# スクロールの棒
+	for part: Array in [["scroll", Color(0.87, 0.92, 0.96)], ["grabber", Color(0.5, 0.72, 0.92)], ["grabber_highlight", BLUE], ["grabber_pressed", BLUE]]:
+		out.set_stylebox(part[0], "VScrollBar", flat(part[1], 5, 5))
 	# 選択肢の一覧
 	var list := flat(Color.WHITE, 10, 8)
 	list.set_border_width_all(1)
@@ -159,6 +162,19 @@ static func _switch(on: bool) -> ImageTexture:
 	return ImageTexture.create_from_image(image)
 
 
+## 中身が増えたらスクロールする入れ物。大事なボタンは、この外(下)に置いて、いつも見えるようにする
+static func scroll(content: Control) -> ScrollContainer:
+	var out := ScrollContainer.new()
+	out.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	out.follow_focus = true
+	var margin := MarginContainer.new()  # スクロールの棒と重ならないように
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_right", 10)
+	margin.add_child(content)
+	out.add_child(margin)
+	return out
+
+
 static func label(text: String, font_size: int, color := INK) -> Label:
 	var out := Label.new()
 	out.text = text
@@ -216,6 +232,8 @@ static func show_rule(list: OptionButton, health: SpinBox, tough: bool, value: i
 
 
 static func choice(title: String, part: Control, title_width := 80.0) -> HBoxContainer:
+	if part is OptionButton:
+		part.get_popup().max_size.y = 640  # 選べる物が増えても画面からはみ出さず、一覧の中でスクロールする
 	var name_label := label(title, 18)
 	name_label.custom_minimum_size.x = title_width
 	part.size_flags_horizontal = Control.SIZE_EXPAND_FILL

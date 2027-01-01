@@ -118,9 +118,14 @@ func _build_panel() -> void:
 	panel.offset_bottom = -30
 	panel.custom_minimum_size.x = PANEL_WIDTH
 	_root.add_child(panel)
-	var box := VBoxContainer.new()
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 10)
+	panel.add_child(outer)
+	var box := VBoxContainer.new()  # 中身。入りきらなければスクロールする
 	box.add_theme_constant_override("separation", 8)
-	panel.add_child(box)
+	var scroll := Look.scroll(box)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(scroll)
 
 	box.add_child(_title)
 	var intro := Look.label(Modes.describe(Modes.ROUNDS, 0), 17)
@@ -136,6 +141,7 @@ func _build_panel() -> void:
 		pool_chosen.emit(pool)
 		refresh())
 	_map_note.add_theme_font_size_override("font_size", 15)
+	_map_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for item: Array in [["主武器", Loadout.PRIMARY_NAMES, "primary"], ["サブ", Loadout.SIDEARM_NAMES, "sidearm"]]:
 		var list := OptionButton.new()
 		for each: String in item[1]:
@@ -190,7 +196,11 @@ func _build_panel() -> void:
 	other.add_theme_constant_override("separation", 8)
 	_start.add_child(Look.button("Steamでつながらないとき", func() -> void:
 		other.visible = not other.visible
-		intro.visible = not other.visible))  # 小さい画面でも全部入るように
+		intro.visible = not other.visible  # 小さい画面でも全部入るように
+		if other.visible:  # 開いた欄が隠れていたら、そこまで動かす
+			for i in 2:
+				await get_tree().process_frame
+			scroll.ensure_control_visible(other)))
 	_start.add_child(other)
 	other.add_child(Look.label("Tailscale か同じLANで、IPアドレスを使ってつなぎます", 15))
 	_address.placeholder_text = "相手のIPアドレス"
@@ -228,13 +238,11 @@ func _build_panel() -> void:
 	_watchers.clip_text = true
 	_together.add_child(_watchers)
 	_note.add_theme_font_size_override("font_size", 15)
-	_together.add_child(_note)
 	_ready_button = Look.button("準備OK", func() -> void:
 		if away:
 			rejoin_pressed.emit()
 		else:
 			ready_pressed.emit(not _is_ready()), true)
-	_together.add_child(_ready_button)
 	_seats.add_theme_constant_override("separation", 8)
 	_together.add_child(_seats)
 	_team_button = Look.button("チームを替える", func() -> void: team_pressed.emit())
@@ -248,12 +256,14 @@ func _build_panel() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.add_theme_font_size_override("font_size", 18)
 	box.add_child(_status)
-	var space := Control.new()
-	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(space)
+
+	# ---- ここから下は、いつも見えている
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	outer.add_child(_note)
+	outer.add_child(_ready_button)
 	_practice = Look.button("1人で練習する", func() -> void: practice_pressed.emit())
-	box.add_child(_practice)
-	box.add_child(Look.row([Look.button("設定と操作", func() -> void: settings_pressed.emit()),
+	outer.add_child(_practice)
+	outer.add_child(Look.row([Look.button("設定と操作", func() -> void: settings_pressed.emit()),
 			Look.button("終了", func() -> void: get_tree().quit())]))
 
 
@@ -317,6 +327,8 @@ func refresh() -> void:
 	_waiting.visible = busy and not paired
 	_together.visible = paired
 	_practice.visible = not paired
+	_note.visible = paired
+	_ready_button.visible = paired
 	_practice.text = "待っている間に練習する" if busy else "1人で練習する"
 	_code_box.visible = _code.text != ""
 	if _start.visible:
