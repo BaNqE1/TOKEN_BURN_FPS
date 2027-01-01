@@ -585,7 +585,7 @@ func _update_move(delta: float, crouch_pressed: bool) -> void:
 	sprinting = state == State.GROUND and cmd.sprint and not cmd.ads and (not cmd.fire or weapon.data.run_gun) and not crouched \
 			and _can_run() and _land_slow <= 0.0
 	if sprinting and not weapon.data.run_gun:
-		_fire_block = maxf(_fire_block, config.sprint_to_fire)
+		_fire_block = maxf(_fire_block, config.sprint_to_fire + weapon.data.sprint_delay)
 
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	match state:

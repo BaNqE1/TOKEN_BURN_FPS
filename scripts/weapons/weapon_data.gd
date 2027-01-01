@@ -38,7 +38,9 @@ const Rules := preload("res://scripts/match/rules.gd")
 @export var rounds_per_minute := 700.0
 @export var magazine := 30
 @export var reload_time := 1.8
+@export var reload_extra := {}            ## リロード中に足す音。{進み具合(0..1): 音の名前}
 @export var draw_time := 0.45            ## 持ち替えて撃てるまで
+@export var sprint_delay := 0.0          ## 走った直後に撃てるまでの時間に足す秒数
 @export var max_range := 200.0
 
 @export var run_gun := false             ## 走りながら撃てる。前だけでなく、横や斜め前へも走れる
@@ -69,6 +71,7 @@ const Rules := preload("res://scripts/match/rules.gd")
 @export var recoil_random := 0.0        ## 連射が続くと加わる、読めない揺れ(度)。最初の2発には付かない
 @export var recoil_scale := 1.0         ## 全体の強さ。まずここを動かす
 @export_range(0, 1) var tough_recoil := 1.0  ## 頭が2倍で、体力が Rules.TOUGH_HEALTH 以上のときの反動の倍率
+@export_range(0, 1) var crouch_recoil := 1.0  ## しゃがんで撃つときの反動の倍率
 @export var kick_time := 0.04
 @export var recover_delay := 0.1
 @export var recover_rate := 9.0         ## 大きいほど早く元へ戻る

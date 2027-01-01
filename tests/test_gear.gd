@@ -224,7 +224,7 @@ func _test_balance() -> void:
 		var took := func(at: float) -> float: return (ceilf(100.0 / data.final_damage("chest", at, 1.0) - 0.0001) - 1.0) * 60.0 / data.rounds_per_minute
 		var side: bool = data in Loadout.SIDEARM
 		var near_by: float = took.call(5.0)
-		var quick: float = 0.19 if data.model == Models.SCAR else 0.21 if data.model == Models.TOKI else 0.36 if side else 0.23  # SCARと2丁SMGは、わざと速い
+		var quick: float = 0.19 if data.model == Models.SCAR else 0.21 if data.model == Models.TOKI else 0.13 if data.model == Models.HINA else 0.36 if side else 0.23  # SCARと2丁SMGは、わざと速い。ヒナのLMGは注文の数値(44ダメージ、毎分900発)で、反動と重さで釣り合わせる(test_hina.gd)
 		check("5mで倒すまで: %s" % data.display_name, near_by >= quick and near_by <= (0.47 if side else 0.28), "%.2f秒 / 25mなら%.2f秒" % [near_by, took.call(25.0)])
 	var guns := Loadout.SIDEARM.duplicate()
 	guns.erase(Loadout.SIDEARM[1])  # 消音拳銃は、静かな分だけ遅い
@@ -403,7 +403,7 @@ func _test_new_two() -> void:
 	check("リボルバーの反動は全武器で最大", (Loadout.PRIMARY + Loadout.SIDEARM).all(func(d): return d == gun.data or _first(d) < _first(gun.data)))
 	check("リボルバーは2秒に4〜5発", shots in [4, 5], "%d発" % shots)
 	check("いちばん新しい銃も、相手に正しく伝わる", Snapshot.unpack(player.snapshot().pack(1)).kind == Models.HIMARI
-			and Models.MODELS.size() - 1 == Models.TOKI)
+			and Models.MODELS.size() - 1 == Models.KARIN)
 	var fake := Snapshot.new()
 	fake.kind = Models.MODELS.size() - 1
 	check("武器の番号の上限が、武器の数と合っている", Snapshot.unpack(fake.pack(1)).kind == Models.MODELS.size() - 1)
