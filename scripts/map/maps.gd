@@ -19,6 +19,7 @@ const LIST := {
 	"site": ["工事現場", "res://scripts/map/arena_site.gd", "52×34m  上から撃てる足場と、ベニヤの仕切り", LARGE],
 	"office": ["オフィス", "res://scripts/map/arena_office.gd", "46×30m  吹き抜けの2階建て。割れる窓と、撃つと開く落とし戸", LARGE],
 	"academy": ["キヴォトス学園", "res://scripts/map/arena_academy.gd", "48×32m  2階建ての校舎。通りを走る路面電車、光の盾、黒板の抜け道", LARGE],
+	"china": ["龍門楼", "res://scripts/map/arena_china.gd", "46×30m  橋でつながる2つの楼閣。銅鑼で沈む影壁、爆竹の煙、空を回る龍", LARGE],
 	"range": ["射撃場", "res://scenes/maps/test_room.tscn", "練習用"],
 }
 
