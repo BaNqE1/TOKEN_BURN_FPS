@@ -3,7 +3,7 @@ extends "res://scripts/player/dummy.gd"
 
 const PART_NAMES := {"head": "頭", "neck": "首", "chest": "胸", "belly": "腹", "skirt": "腰",
 	"shield": "盾", "grenade": "グレネード", "melee": "ロールケーキ", "shield_break": "盾",
-	"shell": "榴弾", "mech": "メカ", "mech_head": "メカの乗り手の頭"}
+	"shell": "榴弾", "burn": "炎", "mech": "メカ", "mech_head": "メカの乗り手の頭"}
 
 const Rules := preload("res://scripts/match/rules.gd")
 

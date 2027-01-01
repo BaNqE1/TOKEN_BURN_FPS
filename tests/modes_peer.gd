@@ -6,6 +6,7 @@ extends "res://tests/team_peer.gd"
 
 const Modes := preload("res://scripts/match/modes.gd")
 var mode := 0
+var people := 4     # 始めるまでに待つ人数
 var ended := false
 var hold := []      # [地点の番号, ずらす量]。空なら動かさない
 
@@ -14,6 +15,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	me = int(a[0])
 	mode = int(a[6])
+	people = mini(people, 4 if mode == 2 else 3)
 	log_file = FileAccess.open(a[2], FileAccess.WRITE)
 	Net.sim_delay = float(a[3]) / 1000.0
 	Net.sim_jitter = float(a[4]) / 1000.0
@@ -49,7 +51,7 @@ func _ready() -> void:
 		Net.join_ip("127.0.0.1", int(a[1]))
 		if mode == 1 and me == 3:
 			return
-	while Net.roster.size() < (4 if mode == 2 else 3):
+	while Net.roster.size() < people:
 		await wait(0.05)
 	await wait(0.5)
 	line(["lobby", main.map_name, Modes.current, main.lobby._mode.selected, game.conquest.sites.size()])

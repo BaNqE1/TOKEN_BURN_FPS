@@ -53,6 +53,11 @@ func shoot() -> void:
 	pass
 
 
+## 手に持つ弾の色を替える。弾の種類を選べる銃だけ
+func show_shell(_fiery: bool) -> void:
+	pass
+
+
 ## 銃ごとの動き。reload はリロードの進み具合 0..1、負ならしていない
 func animate(_delta: float, _reload: float) -> void:
 	pass

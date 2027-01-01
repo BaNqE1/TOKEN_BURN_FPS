@@ -50,6 +50,7 @@ class Command:
 	var fire := false
 	var fire_pressed := false
 	var reload := false
+	var ammo := false         # 弾の種類を変える
 	var slot := -1            # 持ち替える先。-1 はそのまま
 	var lean := 0.0
 	var grenade := false
@@ -250,8 +251,8 @@ func respawn() -> void:
 
 func _on_fired(shot: Dictionary) -> void:
 	for each: Dictionary in shot.traces:
-		_effects.show_shot(each, _view_model.muzzle())
-	Sfx.own(GunModels.SOUNDS[weapon.data.model], -4.0)
+		_effects.show_shot(each, _view_model.muzzle(), weapon.data.burns)
+	Sfx.own(GunModels.sound(weapon.data.model, shot.traces.size()), -4.0)
 	_bolt = 0.35 if weapon.data.bolt_action else 0.0
 	if shot.has("target") and shot.part == "shield":
 		Sfx.own("clang", -3.0)
@@ -269,7 +270,8 @@ func clear_marks() -> void:
 
 
 ## 相手の弾が当たった。倒れたかどうかは、撃った側の判定に従う
-func hurt(damage: float, killed: bool, from: Vector3) -> void:
+## burning: 燃えている分。撃たれた方向は出さない
+func hurt(damage: float, killed: bool, from: Vector3, burning := false) -> void:
 	lost = 0.0
 	if dead:
 		return
@@ -279,8 +281,11 @@ func hurt(damage: float, killed: bool, from: Vector3) -> void:
 	var before := health
 	health = 0.0 if killed else maxf(1.0, health - damage)
 	lost = minf(damage, before - health)
-	was_hurt.emit(damage, from)
-	Sfx.own("hit", -3.0)
+	if burning:
+		Sfx.own("burn", -6.0)
+	else:
+		was_hurt.emit(damage, from)
+		Sfx.own("hit", -3.0)
 	if killed:
 		dead = true
 		frozen = true
@@ -288,8 +293,13 @@ func hurt(damage: float, killed: bool, from: Vector3) -> void:
 
 
 func can_fire() -> bool:
-	return mech == null and not frozen and state != State.VAULT and _fire_block <= 0.0 and not weapon.reloading() and not weapon.switching() \
+	return mech == null and not frozen and state != State.VAULT and _fire_block <= 0.0 and not weapon.reloading() and not weapon.switching() and not weapon.changing() \
 			and _throw <= 0.0 and _swing <= 0.0 and _knock_left <= 0.0
+
+
+## 弾の種類を入れ替えてよいか。ラウンド開始前に止まっている間も選べる
+func can_change_ammo() -> bool:
+	return mech == null and not dead and state != State.VAULT and _throw <= 0.0 and _swing <= 0.0 and _knock_left <= 0.0
 
 
 ## 空の銃で撃とうとしたとき、リロードを始めてよいか。can_fire と違い、走った直後の撃てない間でもよい
@@ -446,6 +456,7 @@ func _read_input() -> void:
 	cmd.fire = Input.is_action_pressed("fire")
 	cmd.fire_pressed = Input.is_action_just_pressed("fire")
 	cmd.reload = Input.is_action_just_pressed("reload")
+	cmd.ammo = Input.is_action_just_pressed("ammo")
 	cmd.grenade = Input.is_action_just_pressed("grenade")
 	cmd.melee = Input.is_action_just_pressed("melee")
 	cmd.sprint = _sprint_command(Input.is_action_just_pressed("sprint"), Input.is_action_pressed("sprint"), get_physics_process_delta_time())
@@ -498,9 +509,10 @@ func _physics_process(delta: float) -> void:
 	if local_input:
 		_read_input()
 	if frozen:
-		var slot := -1 if dead else cmd.slot
+		var before := cmd
 		cmd = Command.new()
-		cmd.slot = slot
+		cmd.slot = -1 if dead else before.slot
+		cmd.ammo = before.ammo and not dead
 	if mech:
 		order = cmd
 		cmd = Mech.limit(cmd, mech.boarding > 0.0)
@@ -529,7 +541,7 @@ func _physics_process(delta: float) -> void:
 	eye_height = move_toward(eye_height, target_eye, eye_rate * delta)
 
 	var want_ads := cmd.ads and not sprinting and state != State.VAULT and state != State.SLIDE \
-			and not weapon.reloading() and not weapon.switching() and _throw <= 0.0 and _swing <= 0.0 and not weapon.data.shield
+			and not weapon.reloading() and not weapon.switching() and not weapon.changing() and _throw <= 0.0 and _swing <= 0.0 and not weapon.data.shield
 	ads = move_toward(ads, 1.0 if want_ads else 0.0, delta / weapon.data.ads_time)
 	_update_lean(delta)
 	_update_throw(delta)

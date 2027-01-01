@@ -676,6 +676,10 @@ func _draw_ammo() -> void:
 	var data: Resource = player.weapon.data
 	var at := Vector2(_board.size.x - 30, _board.size.y - 30)
 	_text(at - Vector2(0, 52), data.display_name, 19, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)
+	if player.weapon.has_choice():  # いまの弾の種類と、替えるキー
+		var tint := Color(1.0, 0.62, 0.22) if data.burns else Color(1, 1, 1, 0.9)
+		_text(at - Vector2(0, 80), "弾を入れ替え中" if player.weapon.changing() else "%s  %s" % [Settings.key_name("ammo"), data.ammo_name], 19,
+				Look.YELLOW if player.weapon.changing() else tint, HORIZONTAL_ALIGNMENT_RIGHT)
 	if not data.shield:
 		if player.weapon.reloading():
 			_text(at, "リロード中", 30, Look.YELLOW, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -740,6 +744,11 @@ func _draw_badge(mark: String, c: Vector2, alpha: float) -> void:
 			_board.draw_line(c + Vector2(-13, 0), c + Vector2(13, 0), dark, 5.0)
 			_board.draw_line(c + Vector2(-13, 0), c + Vector2(8, 0), white, 2.2, true)
 			_board.draw_colored_polygon(PackedVector2Array([c + Vector2(7, -4.5), c + Vector2(14, 0), c + Vector2(7, 4.5)]), white)
+		"fire":  # 炎。外がだいだい、中が黄色
+			for layer: Array in [[1.0, Color(1.0, 0.45, 0.1, alpha)], [0.52, Color(1.0, 0.85, 0.35, alpha)]]:
+				var foot := c + Vector2(0, 11)
+				var flame: Array = [Vector2(0, 0), Vector2(-7, -3), Vector2(-9, -9), Vector2(-6, -14), Vector2(-4, -11), Vector2(0, -23), Vector2(5, -14), Vector2(7, -16), Vector2(9, -9), Vector2(7, -3)]
+				_board.draw_colored_polygon(PackedVector2Array(flame.map(func(v: Vector2) -> Vector2: return foot + v * (layer[0] as float))), layer[1])
 		"noscope":  # スコープの円と十字に、斜めの線
 			_board.draw_arc(c, 9.0, 0, TAU, 32, white, 2.0, true)
 			for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
@@ -759,6 +768,8 @@ func _draw_cross() -> void:
 		_draw_scope(c)
 	if _pain > 0.0:
 		_draw_pain(c)
+	if get_parent().fires.burning(player):
+		_draw_fire()
 	_draw_marks(c)  # 相打ちでも見えるように、倒れていても出す
 	if player.dead or player.mech:
 		return
@@ -828,6 +839,20 @@ func _draw_pain(c: Vector2) -> void:
 	var to := _pain_from - player.global_position
 	var angle := atan2(to.x, -to.z) + player.yaw - PI / 2  # 画面の上が正面
 	_cross.draw_arc(c, 90.0, angle - 0.35, angle + 0.35, 16, Color(1, 0.15, 0.1, _pain), 6.0, true)
+
+
+## 自分が燃えている間: 画面の縁に、揺れるだいだい色。下ほど濃い
+func _draw_fire() -> void:
+	var size := _cross.size
+	var flicker := 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.017)
+	var hot := Color(1.0, 0.5, 0.08, 0.34 * flicker)
+	var clear := Color(1.0, 0.5, 0.08, 0.0)
+	var inner := Rect2(Vector2(90, 50), size - Vector2(180, 190))
+	var out := [Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]
+	var within := [inner.position, Vector2(inner.end.x, inner.position.y), inner.end, Vector2(inner.position.x, inner.end.y)]
+	for i in 4:
+		var j := (i + 1) % 4
+		_cross.draw_polygon([out[i], out[j], within[j], within[i]], [hot, hot, clear, clear])
 
 
 ## 確認用: 画面中央付近に実際の命中計算を並べ、当たる所に点を打つ

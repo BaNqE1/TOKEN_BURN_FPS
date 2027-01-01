@@ -4,6 +4,8 @@ extends Node
 const WeaponData := preload("res://scripts/weapons/weapon_data.gd")
 const Ballistics := preload("res://scripts/weapons/ballistics.gd")
 const RELOAD_SOUNDS := {"mag_out": 0.14, "mag_in": 0.54, "bolt": 0.76}  # リロード全体のどこで鳴るか。見た目の動きもこれに合わせる
+const CHANGE_TIME := 0.6     # 弾の種類を入れ替える秒数
+const CHANGE_SOUNDS := {"mag_out": 0.12, "mag_in": 0.6}
 const CLICK_BUFFER := 0.08  # 撃てる直前のクリックを取りこぼさない
 
 signal fired(shot: Dictionary)
@@ -16,10 +18,12 @@ var slots: Array[WeaponData] = []  # 0=主武器 1=サイドアーム
 var slot := 0
 var switch_left := 0.0       # 0より大きい間は持ち替え中で撃てない
 var reload_left := 0.0
+var change_left := 0.0       # 0より大きい間は弾の種類を入れ替え中で撃てない
+var other := false           # もう1種類の弾を選んでいるか。次のラウンドや復活でも覚えておく
 var recoil := Vector2.ZERO  # 視点に足す角度(度)。x=右, y=上
 var rng := RandomNumberGenerator.new()
 
-var _kept := {}              # 外した武器 -> 残弾。選び直しても弾が戻らないように覚えておく
+var _kept := {}              # 外した武器の番号 -> 残弾。選び直しても弾が戻らないように覚えておく
 var _ammos: Array[int] = []  # 持っていない間の残弾
 var _cooldown := 0.0
 var _click := 0.0
@@ -30,10 +34,15 @@ var _kick := Vector2.ZERO   # まだ視点に出ていない跳ね
 
 
 func setup(primary: WeaponData, sidearm: WeaponData = null) -> void:
-	slots = [primary]
+	slots = [_loaded(primary)]
 	if sidearm:
-		slots.append(sidearm)
+		slots.append(_loaded(sidearm))
 	reset()
+
+
+## 選んである種類の弾を込めた銃
+func _loaded(gun: WeaponData) -> WeaponData:
+	return gun.other_ammo if other and gun.other_ammo else gun
 
 
 func reset() -> void:
@@ -46,6 +55,7 @@ func reset() -> void:
 		_ammos.append(each.magazine)
 	ammo = data.magazine
 	reload_left = 0.0
+	change_left = 0.0
 	recoil = Vector2.ZERO
 	_kick = Vector2.ZERO
 	_cooldown = 0.0
@@ -59,11 +69,11 @@ func reset() -> void:
 func refit(primary: WeaponData, sidearm: WeaponData) -> void:
 	_ammos[slot] = ammo
 	for i in slots.size():
-		_kept[slots[i]] = _ammos[i]
-	slots = [primary, sidearm]
+		_kept[slots[i].model] = _ammos[i]
+	slots = [_loaded(primary), _loaded(sidearm)]
 	_ammos.clear()
 	for each in slots:
-		_ammos.append(_kept.get(each, each.magazine))
+		_ammos.append(_kept.get(each.model, each.magazine))
 	if slots[slot] == data:
 		return
 	_draw()
@@ -82,6 +92,7 @@ func _draw() -> void:
 	data = slots[slot]
 	ammo = _ammos[slot]
 	reload_left = 0.0
+	change_left = 0.0
 	switch_left = data.draw_time
 	_cooldown = 0.0
 	_click = 0.0
@@ -103,13 +114,40 @@ func reloading() -> bool:
 	return reload_left > 0.0
 
 
+func changing() -> bool:
+	return change_left > 0.0
+
+
+## 0..1。弾の種類を入れ替えていなければ -1
+func change_progress() -> float:
+	return 1.0 - change_left / CHANGE_TIME if changing() else -1.0
+
+
+## 弾の種類を選べる銃か。data は選んだ弾の側にもなるので、両方を見る
+func has_choice() -> bool:
+	return data.ammo_name != ""
+
+
+func start_change() -> void:
+	if has_choice() and not changing() and not reloading() and not switching():
+		change_left = CHANGE_TIME
+
+
+## 入れ替え終わった。残弾はそのまま
+func _change(primary: WeaponData) -> void:
+	other = not other
+	data = _loaded(primary)
+	slots[slot] = data
+	_index = 0
+
+
 ## 0..1。リロードしていなければ -1
 func reload_progress() -> float:
 	return 1.0 - reload_left / data.reload_time if reloading() else -1.0
 
 
 func start_reload() -> void:
-	if not reloading() and not switching() and ammo < data.magazine:
+	if not reloading() and not switching() and not changing() and ammo < data.magazine:
 		reload_left = data.reload_time
 
 
@@ -139,6 +177,21 @@ func tick(delta: float, player: Node) -> void:
 	if player.cmd.fire_pressed:
 		_click = CLICK_BUFFER
 
+	if changing() and not player.can_change_ammo():
+		change_left = 0.0  # 殴る、投げるなどで取りやめ。種類は変わらない
+	elif changing():
+		var was := change_progress()
+		change_left -= delta
+		var now := 1.0 - change_left / CHANGE_TIME
+		for sound: String in CHANGE_SOUNDS:
+			if was < CHANGE_SOUNDS[sound] and now >= CHANGE_SOUNDS[sound]:
+				reload_step.emit(sound)
+		if change_left <= 0.0:
+			change_left = 0.0
+			_change(player.weapon_data)
+	elif player.cmd.ammo and player.can_change_ammo():
+		start_change()
+
 	if reloading():
 		var before := 1.0 - reload_left / data.reload_time
 		reload_left -= delta
@@ -161,7 +214,7 @@ func tick(delta: float, player: Node) -> void:
 	if not ((player.cmd.fire and data.automatic) or _click > 0.0):
 		_cooldown = maxf(_cooldown, 0.0)
 		return
-	if data.shield or ammo <= 0 or _cooldown > 0.0001 or reloading() or not player.can_fire():
+	if data.shield or ammo <= 0 or _cooldown > 0.0001 or reloading() or changing() or not player.can_fire():
 		return
 	_click = 0.0
 	_fire(player)
@@ -181,6 +234,7 @@ func _fire(player: Node) -> void:
 	var shot := Ballistics.gather(traces)
 	for each: Dictionary in shot.hits:
 		each.kind = data.model
+		each.fire = data.burns
 		each.noscope = data.scope and player.ads <= 0.9  # 0.9 からスコープの画面になる
 		each.killed = each.target.take_hit(each)
 	if not shot.hits.is_empty():

@@ -11,6 +11,11 @@ const Rules := preload("res://scripts/match/rules.gd")
 @export var bolt_action := false         ## 1発ごとにボルトを引く
 @export_range(0.3, 1.2) var move_scale := 1.0  ## 持っている間の移動の速さ
 
+@export_group("弾の種類")
+@export var ammo_name := ""              ## 選べる銃だけ: いまの弾の名前
+@export var other_ammo: Resource         ## もう1種類の弾を込めたときの数値。弾数は同じにする
+@export var burns := false               ## 当たった人が燃える(fires.gd)
+
 @export_group("ダメージ (体力100)")
 @export var chest_damage := 32.0
 @export var belly_damage := 32.0
