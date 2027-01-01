@@ -623,5 +623,5 @@ func _physics_process(delta: float) -> void:
 		if _tick % SEND_EVERY == 0 and not lobby.visible and not Net.spectating():
 			_seq += 1
 			Net.send_state(player.snapshot().pack(_seq))
-	elif map.zone and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	elif map.zone and Settings.mouse_held():
 		map.zone.tick(delta, [player.global_position])

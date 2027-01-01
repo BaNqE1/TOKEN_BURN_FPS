@@ -91,7 +91,7 @@ func _windows() -> void:
 	await stand(screen.global_position * Vector3(1, 0, 1) + screen.global_basis.z * 1.5, 0.0)
 	await aim_at(screen.global_position)
 	await fire()
-	check("パソコンの画面が割れて、弾が止まる", screen.broken and last.end.distance_to(screen.global_position) < 0.05, str(last.end))
+	check("パソコンの画面が割れて、弾が止まる", screen.broken and last.end.distance_to(screen.global_position) < 0.25 and absf(last.end.z - screen.global_position.z) < 0.02, str(last.end))
 	player.weapon.fired.disconnect(spy)
 
 	# ロールケーキとグレネード

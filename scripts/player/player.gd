@@ -381,7 +381,7 @@ func eye_position() -> Vector3:
 # ---- 入力 ----
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not local_input or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if not local_input or not Settings.mouse_held():
 		return
 	if event is InputEventMouseMotion:
 		# 物理フレームを待たずに視点へ反映する
@@ -407,7 +407,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _read_input() -> void:
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if not Settings.mouse_held():
 		cmd = Command.new()
 		_want_slot = -1
 		_sprint_latch = false

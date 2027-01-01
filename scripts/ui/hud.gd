@@ -407,7 +407,7 @@ func set_menu(open: bool) -> void:
 	if not open:
 		Settings.save()
 	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open or _in_lobby() else Input.MOUSE_MODE_CAPTURED
+		Settings.hold_mouse(not open and not _in_lobby())
 
 
 func _input(event: InputEvent) -> void:

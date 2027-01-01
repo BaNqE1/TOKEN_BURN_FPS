@@ -60,6 +60,22 @@ var binds := {}      # 操作 -> [番号, 番号]。0 は空き
 var read_only := false  # テスト用。true なら保存しない
 
 
+## 開発用: tools/test_window.sh から開いた画面。マウスを捕まえず、ほかのゲームの邪魔をしない
+var quiet := OS.get_environment("CQB_QUIET") == "1"
+var _held := false
+
+
+## マウスを視点の操作に使うか
+func hold_mouse(on: bool) -> void:
+	_held = on
+	if not quiet:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+
+
+func mouse_held() -> bool:
+	return _held if quiet else Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+
 func _enter_tree() -> void:
 	Input.use_accumulated_input = false
 	InputMap.add_action("menu")  # Esc は固定。設定を開けなくなるのを防ぐ
