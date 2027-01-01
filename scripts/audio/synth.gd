@@ -279,6 +279,24 @@ func bolt() -> AudioStreamWAV:
 	return _finish(out, 0.75, 1.4)
 
 
+## 機関部のふた: 厚い鉄板が「ガコン」
+func cover() -> AudioStreamWAV:
+	var out := _blank(0.34)
+	_clunk(out, 0.0, 0.5, 1.0)
+	_clunk(out, 0.06, 1.4, 0.7)
+	_band(out, 0.06, 0.5, 30.0, 110.0, 620.0)
+	return _finish(out, 0.75, 1.4)
+
+
+## 弾帯: つながった弾が「ジャラジャラ」と引き出され、受け口に収まる
+func belt() -> AudioStreamWAV:
+	var out := _blank(0.62)
+	_band(out, 0.0, 0.16, 5.0, 220.0, 1300.0, 0.05)
+	_rattle(out, 0.02, 0.46, 20, 0.6)
+	_clunk(out, 0.47, 0.9, 0.9)
+	return _finish(out, 0.7, 1.3)
+
+
 ## 胴体や手足: 鈍く重い当たり。銃声の頭に隠れないよう、わずかに遅らせる
 func hit() -> AudioStreamWAV:
 	var out := _blank(0.24)
@@ -457,9 +475,19 @@ func blaster() -> AudioStreamWAV:
 	return shotgun()
 
 
-## ヒナのLMG(仮)
+## ヒナの機関銃: SCARより低く太い「ドドド」。連射が速いので、低い芯だけを残して短く切る
 func lmg() -> AudioStreamWAV:
-	return scar()
+	var out := _blank(0.36)
+	for i in 24:
+		out[i] += 2.3 * (1.0 - i / 12.0)
+	_band(out, 0.0, 0.6, 190.0, 1000.0, 4800.0)
+	_band(out, 0.0003, 1.7, 62.0, 190.0, 1500.0)
+	_band(out, 0.001, 2.3, 36.0, 42.0, 210.0)
+	_band(out, 0.026, 0.3, 105.0, 320.0, 1700.0)  # 重い遊底の往復と、弾帯が送られる音
+	for i in out.size():
+		out[i] = tanh(out[i] * 0.95) * (1.0 + 0.7 * exp(-260.0 * i / RATE))
+	_reflect(out, [[0.012, 0.2], [0.026, 0.12]])
+	return _finish(out, 0.9, 1.0)
 
 
 ## カリンの対戦車ライフル(仮)

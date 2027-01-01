@@ -224,7 +224,7 @@ func _test_balance() -> void:
 		var took := func(at: float) -> float: return (ceilf(100.0 / data.final_damage("chest", at, 1.0) - 0.0001) - 1.0) * 60.0 / data.rounds_per_minute
 		var side: bool = data in Loadout.SIDEARM
 		var near_by: float = took.call(5.0)
-		var quick: float = 0.19 if data.model == Models.SCAR else 0.21 if data.model == Models.TOKI else 0.36 if side else 0.23  # SCARと2丁SMGは、わざと速い
+		var quick: float = 0.19 if data.model == Models.SCAR else 0.21 if data.model == Models.TOKI else 0.13 if data.model == Models.HINA else 0.36 if side else 0.23  # SCARと2丁SMGは、わざと速い。ヒナのLMGは注文の数値(44ダメージ、毎分900発)で、反動と重さで釣り合わせる(test_hina.gd)
 		check("5mで倒すまで: %s" % data.display_name, near_by >= quick and near_by <= (0.47 if side else 0.28), "%.2f秒 / 25mなら%.2f秒" % [near_by, took.call(25.0)])
 	var guns := Loadout.SIDEARM.duplicate()
 	guns.erase(Loadout.SIDEARM[1])  # 消音拳銃は、静かな分だけ遅い

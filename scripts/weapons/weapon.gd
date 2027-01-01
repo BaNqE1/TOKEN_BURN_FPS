@@ -146,6 +146,9 @@ func tick(delta: float, player: Node) -> void:
 		for sound: String in RELOAD_SOUNDS:
 			if before < RELOAD_SOUNDS[sound] and after >= RELOAD_SOUNDS[sound]:
 				reload_step.emit(sound)
+		for at: float in data.reload_extra:
+			if before < at and after >= at:
+				reload_step.emit(data.reload_extra[at])
 		if reload_left <= 0.0:
 			reload_left = 0.0
 			ammo = data.magazine
@@ -186,18 +189,18 @@ func _fire(player: Node) -> void:
 	if not shot.hits.is_empty():
 		shot.merge(shot.hits[0], true)
 
-	add_recoil()
+	add_recoil(data.crouch_recoil if player.crouched and player.state == player.State.GROUND else 1.0)
 	_heat = minf(_heat + data.hip_spread_per_shot, data.hip_spread_shot_max)
 	_since_shot = 0.0
 	fired.emit(shot)
 
 
 ## 1発分の跳ね。連射が続くほど、読めない揺れが大きくなる
-func add_recoil() -> void:
+func add_recoil(stance := 1.0) -> void:
 	var wild := data.recoil_random * clampf((_index - 1) / 4.0, 0.0, 1.0)
 	var kick := data.recoil_pattern[mini(_index, data.recoil_pattern.size() - 1)]
 	kick += Vector2(rng.randf_range(-1, 1), rng.randf_range(-0.4, 0.4)) * wild
-	_kick += kick * data.recoil()
+	_kick += kick * data.recoil() * stance
 	_index += 1
 
 
