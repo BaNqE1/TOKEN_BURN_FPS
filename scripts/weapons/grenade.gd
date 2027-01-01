@@ -2,6 +2,7 @@ extends Node3D
 ## 飛んでいるグレネード1個。壁と床で跳ねる。爆発の瞬間を決めるのは投げた側だけ。
 
 signal burst(at: Vector3)
+signal flew(from: Vector3, to: Vector3)  # 途中の窓を割る
 
 const WORLD_MASK := 1 | 8  # 壁と、map_base.gd の EXACT
 const GrenadeData := preload("res://scripts/weapons/grenade_data.gd")
@@ -31,6 +32,7 @@ func _physics_process(delta: float) -> void:
 	velocity.y -= data.gravity * delta
 	var space := get_world_3d().direct_space_state
 	var left := delta
+	var before := global_position
 	for i in 4:
 		var step := velocity * left
 		if step.length() < 0.00001:
@@ -53,6 +55,8 @@ func _physics_process(delta: float) -> void:
 		elif hit.normal.y > 0.7:
 			velocity.y = 0.0
 			break
+	if mine and global_position.distance_to(before) > 0.005:
+		flew.emit(before, global_position)
 	# 転がっているときに、床へ沈まない
 	var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
 			global_position + Vector3.UP * SIZE, global_position + Vector3.DOWN * SIZE, WORLD_MASK))

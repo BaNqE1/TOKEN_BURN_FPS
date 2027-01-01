@@ -560,6 +560,20 @@ func door() -> AudioStreamWAV:
 	return _finish(out, 0.7, 1.2)
 
 
+## 窓が割れる音: 割れる瞬間の「パン」と、ばらばらに落ちる高い破片
+func glass() -> AudioStreamWAV:
+	var out := _blank(0.9)
+	_band(out, 0.0, 1.5, 45.0, 1800.0, 9000.0)
+	_band(out, 0.0, 0.7, 30.0, 300.0, 1200.0)
+	_band(out, 0.02, 0.6, 9.0, 3500.0, 11000.0)
+	for i in 22:
+		var at := 0.03 + 0.5 * pow(_rng.randf(), 1.4)
+		var f := _rng.randf_range(2300.0, 6800.0)
+		_tone(out, at, 0.16 * (1.0 - at), _rng.randf_range(28.0, 60.0), f, f * 0.99)
+		_band(out, at, 0.25 * (1.0 - at), 110.0, 3000.0, 9000.0)
+	return _finish(out, 0.75, 1.2)
+
+
 func locked() -> AudioStreamWAV:
 	var out := _blank(0.25)
 	_clunk(out, 0.0, 0.7, 1.2)

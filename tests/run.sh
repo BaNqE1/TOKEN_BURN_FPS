@@ -13,12 +13,12 @@ one() {
   wait $pid 2>/dev/null
   echo "== $1 (${SECONDS}秒)  OK $(grep -c '^OK' "$out")"; grep -vE "^OK|^Godot|^$" "$out"; rm "$out"
 }
-for t in test_movement test_weapon test_arena test_arena_02 test_sidearm test_audio test_person test_maps test_gear; do one $t & done; wait
+for t in test_movement test_weapon test_arena test_arena_02 test_sidearm test_audio test_person test_maps test_gear test_office; do one $t & done; wait
 echo "== 通信"  # 時間を測るので、他のテストと重ねない
 PYTHONIOENCODING=utf-8 python tests/net_check.py
-# 残りの6つは互いに影響しないので、同時に動かす。一度に全部だと重くて参加の順番が狂うので、2組に分ける
+# 残りの7つは互いに影響しないので、同時に動かす。一度に全部だと重くて参加の順番が狂うので、2組に分ける
 export PYTHONIOENCODING=utf-8
-a=$(mktemp); b=$(mktemp); c=$(mktemp); d=$(mktemp); e=$(mktemp); f=$(mktemp)
+a=$(mktemp); b=$(mktemp); c=$(mktemp); d=$(mktemp); e=$(mktemp); f=$(mktemp); g=$(mktemp)
 python tests/match_check.py >"$a" 2>&1 & python tests/gear_check.py >"$b" 2>&1 & python tests/rotate_check.py >"$c" 2>&1 & python tests/team_check.py >"$d" 2>&1 & wait
-python tests/odd_check.py >"$e" 2>&1 & python tests/watch_check.py >"$f" 2>&1 & wait
-echo "== 試合"; cat "$a"; echo "== 装備の通信"; cat "$b"; echo "== マップの変更"; cat "$c"; echo "== チーム戦"; cat "$d"; echo "== 2対1"; cat "$e"; echo "== 観戦と交代"; cat "$f"; rm "$a" "$b" "$c" "$d" "$e" "$f"
+python tests/odd_check.py >"$e" 2>&1 & python tests/watch_check.py >"$f" 2>&1 & python tests/office_check.py >"$g" 2>&1 & wait
+echo "== 試合"; cat "$a"; echo "== 装備の通信"; cat "$b"; echo "== マップの変更"; cat "$c"; echo "== チーム戦"; cat "$d"; echo "== 2対1"; cat "$e"; echo "== 観戦と交代"; cat "$f"; echo "== 窓と落とし戸の通信"; cat "$g"; rm "$a" "$b" "$c" "$d" "$e" "$f" "$g"

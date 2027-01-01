@@ -46,6 +46,8 @@ func _ready() -> void:
 	game.felled.connect($HUD.show_kill)
 	grenades.child_exiting_tree.connect(_refill)
 	player.used.connect(_use)
+	player.swung.connect(smash_between)
+	player.weapon.fired.connect(_break_by_shot)
 	player.watch_next.connect(_watch_next)
 	Net.roster_changed.connect(_on_roster)
 	Net.opponent_joined.connect(_on_joined)
@@ -247,6 +249,45 @@ func _decide_use(i: int) -> void:
 		Net.send_event("door", [game.round_id, i, open])
 
 
+## 自分の弾の通り道にある窓と画面を割り、当たった落とし戸を開ける
+func _break_by_shot(shot: Dictionary) -> void:
+	var parts := {}
+	var hatches := {}
+	for each: Dictionary in shot.traces:
+		for i: int in map.glass_between(each.from, each.end):
+			parts[i] = true
+		for wall: Object in each.struck:
+			if wall.has_meta("breakable"):
+				parts[wall.get_meta("breakable")] = true
+			elif wall.has_meta("hatch"):
+				hatches[wall.get_meta("hatch")] = true
+	smash(parts.keys())
+	for i: int in hatches:
+		if online() and not Net.is_host:
+			Net.send_event("knock", [game.round_id, i])
+		else:
+			_open_hatch(i)
+
+
+## 落とし戸は、撃つと開くだけ。閉じるのは F
+func _open_hatch(i: int) -> void:
+	if map.uses[i].name == "落とし戸" and not map.doors[map.uses[i].doors[0]].is_open:
+		map.set_use(i, true)
+		if online():
+			Net.send_event("door", [game.round_id, i, true])
+
+
+func smash_between(from: Vector3, to: Vector3) -> void:
+	smash(map.glass_between(from, to))
+
+
+## 割る。自分の画面ですぐ割れ、試合中ならほかの全員にも伝える
+func smash(parts: Array) -> void:
+	var fresh := parts.filter(func(i: int) -> bool: return map.breakables[i].smash())
+	if not fresh.is_empty() and online() and game.running():
+		Net.send_event("smash", [game.round_id, fresh])
+
+
 ## 練習では、投げたグレネードが消えたら補充する
 func _refill(_node: Node) -> void:
 	if not online() and is_inside_tree():
@@ -373,6 +414,13 @@ func _on_event(title: String, d: Array, who: int) -> void:
 	elif title == "door" and online() and not Net.is_host and d.size() == 3 and d[0] is int and d[1] is int and d[2] is bool \
 			and d[0] == game.round_id and d[1] >= 0 and d[1] < map.uses.size():
 		map.set_use(d[1], d[2])
+	elif title == "knock" and online() and Net.is_host and d.size() == 2 and d[0] is int and d[1] is int \
+			and d[0] == game.round_id and d[1] >= 0 and d[1] < map.uses.size():
+		_open_hatch(d[1])
+	elif title == "smash" and game.running() and d.size() == 2 and d[0] is int and d[1] is Array and d[0] == game.round_id:
+		for i: Variant in d[1].slice(0, 64):
+			if i is int and i >= 0 and i < map.breakables.size():
+				map.breakables[i].smash()
 	elif title == "ready" and Net.is_host:
 		if not game.running() and d.size() == 1 and d[0] is bool:
 			Net.set_member(who, "ready", d[0])

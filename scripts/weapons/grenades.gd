@@ -26,7 +26,9 @@ func clear() -> void:
 
 
 func _on_threw(from: Vector3, velocity: Vector3) -> void:
-	_launch(from, velocity, true).burst.connect(_explode)
+	var each := _launch(from, velocity, true)
+	each.burst.connect(_explode)
+	each.flew.connect(_main.smash_between)
 	Net.send_event("grenade", [_main.game.round_id, from, velocity])
 
 
@@ -46,6 +48,7 @@ func _explode(at: Vector3) -> void:
 		if each.fuse <= 0.0:
 			each.queue_free()
 	show_burst(at)
+	_main.smash(_main.map.glass_near(at, data.radius))
 	Net.send_event("burst", [_main.game.round_id, at])
 	if _main.online() and not _main.game.hittable():
 		return

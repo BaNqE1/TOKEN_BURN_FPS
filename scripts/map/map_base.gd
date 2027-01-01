@@ -3,9 +3,13 @@ extends Node3D
 
 const Target := preload("res://scripts/map/target.gd")
 const Door := preload("res://scripts/map/door.gd")
+const Hatch := preload("res://scripts/map/hatch.gd")
+const Breakable := preload("res://scripts/map/breakable.gd")
+const Props := preload("res://scripts/map/props.gd")
 const ControlZone := preload("res://scripts/match/control_zone.gd")
 
 const HARD := Color(0.55, 0.57, 0.6)
+const METAL_TRIM := Color(0.24, 0.27, 0.31)
 const LOW := Color(0.35, 0.5, 0.42)
 const FLOOR := Color(0.3, 0.31, 0.33)
 const STEP := Color(0.62, 0.52, 0.3)
@@ -32,6 +36,7 @@ var spread: Array[float] = [0.0, 1.3, -1.3, 2.6, -2.6]  # チームの何人目�
 var _floors: Array[StandardMaterial3D] = []  # 西、東の陣地の床
 var zone: ControlZone                # なければ null
 var doors: Array[Door] = []
+var breakables: Array[Breakable] = []  # 窓ガラスとパソコンの画面。番号で相手に伝える
 var uses: Array[Dictionary] = []     # 触れるもの: {at: 位置の一覧, doors: 動かすドア, name: 名前}
 
 
@@ -343,6 +348,8 @@ func use_name(i: int) -> String:
 	var open: bool = doors[uses[i].doors[0]].is_open
 	if uses[i].name == "壁":
 		return "壁を上げる" if open else "壁を下げる"
+	if uses[i].name == "落とし戸":
+		return "落とし戸を閉じる" if open else "落とし戸を開ける"
 	return "ドアを閉める" if open else "ドアを開ける"
 
 
@@ -361,9 +368,105 @@ func set_use(i: int, open: bool) -> void:
 		doors[index].move_to(open)
 
 
+## ラウンドの初めの状態に戻す。割れた窓も元に戻る
 func reset_doors() -> void:
 	for door in doors:
 		door.reset()
+	for each in breakables:
+		each.reset()
+
+
+# ---- 割れるもの。割った側が番号を送り、全員の画面で割れる(main.gd の smash) ----
+
+func _breakable(at: Vector3, size: Vector3, screen := false) -> Breakable:
+	var each := Breakable.new()
+	each.position = at
+	each.size = size
+	each.screen = screen
+	each.set_meta("breakable", breakables.size())
+	breakables.append(each)
+	return each
+
+
+## 窓ガラス。x0..x1, z0..z1, y0..y1。反対側にも置く。大きい窓は、割れる範囲を分けるために何枚かに区切る
+func _glass(x0: float, x1: float, z0: float, z1: float, y0: float, y1: float) -> void:
+	var along_x := x1 - x0 > z1 - z0
+	var long := maxf(x1 - x0, z1 - z0)
+	var count := maxi(1, roundi(long / 1.7))
+	var step := long / count
+	for i in count:
+		var mid := step * (i + 0.5)
+		var at := Vector3(x0 + mid if along_x else (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2 if along_x else z0 + mid)
+		var size := Vector3(step if along_x else 0.03, y1 - y0, 0.03 if along_x else step)
+		for side: int in [1, -1]:
+			add_child(_breakable(at * Vector3(side, 1, side), size))
+		if i > 0:  # 区切りの桟
+			var post := Vector3(x0 + step * i if along_x else at.x, at.y, at.z if along_x else z0 + step * i)
+			_box(post, Vector3(0.05, y1 - y0, 0.05), METAL_TRIM)
+			_box(post * Vector3(-1, 1, -1), Vector3(0.05, y1 - y0, 0.05), METAL_TRIM)
+
+
+## from から to までの間にある、まだ割れていないガラスの番号
+func glass_between(from: Vector3, to: Vector3) -> Array:
+	var out := []
+	var skip: Array[RID] = []
+	var space := get_world_3d().direct_space_state
+	while out.size() < 12:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Breakable.GLASS, skip))
+		if hit.is_empty():
+			break
+		skip.append(hit.rid)
+		if not hit.collider.broken:
+			out.append(hit.collider.get_meta("breakable"))
+	return out
+
+
+## 爆風で割れるものの番号。壁の向こうは割れない
+func glass_near(at: Vector3, reach: float) -> Array:
+	var out := []
+	var space := get_world_3d().direct_space_state
+	for i in breakables.size():
+		var each := breakables[i]
+		if each.broken or each.global_position.distance_to(at) > reach:
+			continue
+		var to := each.global_position + (at - each.global_position).normalized() * 0.1
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.08, to, 1)).is_empty():
+			out.append(i)
+	return out
+
+
+## 落とし戸。2階の床 y に、x, z を中心に開ける。反対側にも置く。穴は呼ぶ側で空けておく
+func _hatch(x: float, z: float, y: float, wide := 1.6) -> void:
+	for side: int in [1, -1]:
+		var each := Hatch.new()
+		each.size = Vector3(wide, 0.07, wide)
+		each.closed_at = Vector3(x * side, y - 0.035, z * side)
+		each.use = uses.size()
+		each.look = StandardMaterial3D.new()
+		each.look.albedo_color = WOOD
+		each.look.roughness = 1.0
+		_plank_look(each.look)
+		add_child(each)
+		doors.append(each)
+		uses.append({"at": [Vector3(x * side, y + 1.3, z * side), Vector3(x * side, y - 1.3, z * side)], "doors": [doors.size() - 1], "name": "落とし戸"})
+		for edge: Array in [[0.0, 1.0], [0.0, -1.0], [1.0, 0.0], [-1.0, 0.0]]:  # 黄色い縁。床と天井の両方に出す
+			for level: float in [y + 0.003, y - 0.253]:
+				var far := wide / 2 + 0.05
+				_box(each.closed_at * Vector3(1, 0, 1) + Vector3(edge[0] * far, level, edge[1] * far),
+						Vector3(0.1 if edge[0] != 0.0 else wide + 0.2, 0.006, 0.1 if edge[1] != 0.0 else wide + 0.2), RISER, false)
+
+
+## 小物。turn(度)=0 で正面が +Z。反対側にも、180度回した同じものを置く
+func _prop(kind: String, x: float, z: float, turn := 0.0, y := 0.0) -> void:
+	for side: int in [1, -1]:
+		var each := Props.make(kind)
+		each.position = Vector3(x * side, y, z * side)
+		each.rotation.y = deg_to_rad(turn) + (0.0 if side == 1 else PI)
+		add_child(each)
+		for panel: Array in Props.screens(kind):
+			var glass := _breakable(panel[0], panel[1], true)
+			glass.picture = Props.picture(panel[2])
+			each.add_child(glass)
 
 
 func _sign(text: String, at: Vector3) -> void:

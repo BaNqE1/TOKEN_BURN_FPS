@@ -19,6 +19,7 @@ signal respawn_pressed
 signal used
 signal threw(from: Vector3, velocity: Vector3)
 signal watch_next
+signal swung(from: Vector3, to: Vector3)  # ロールケーキが届く範囲。窓を割る
 signal struck(shot: Dictionary)  # ロールケーキが誰かに当たった
 signal was_hurt(damage: float, from: Vector3)
 
@@ -30,7 +31,7 @@ enum State { GROUND, AIR, SLIDE, VAULT }
 const RADIUS := 0.32
 const STAND_HEIGHT := 1.8
 const CROUCH_HEIGHT := 1.2
-const WORLD_MASK := 1 | 4  # 壁と、乗り物の大まかな形(map_base.gd の ROUGH)
+const WORLD_MASK := 1 | 4 | 16  # 壁と、乗り物の大まかな形(map_base.gd の ROUGH)と、割れていないガラス(breakable.gd)
 
 
 class Command:
@@ -317,6 +318,8 @@ func _update_melee(delta: float) -> void:
 	var before := melee.swing_time - _swing
 	_swing = maxf(0.0, _swing - delta)
 	if before < melee.hit_time and melee.swing_time - _swing >= melee.hit_time:
+		var eye := eye_position()
+		swung.emit(eye, eye + aim_basis() * Vector3.FORWARD * melee.reach)
 		var shot := Melee.strike(get_world_3d().direct_space_state, get_tree().get_nodes_in_group("targets"),
 				eye_position(), aim_basis() * Vector3.FORWARD, melee)
 		if shot.is_empty():

@@ -5,11 +5,11 @@ const WeaponData := preload("res://scripts/weapons/weapon_data.gd")
 const WORLD_MASK := 1 | 8  # 壁と、乗り物の見た目どおりの形(map_base.gd の EXACT)
 
 
-## 戻り値: from, dir, end, marks(壁の弾痕), wall(壁で残った割合), walls(抜いた枚数)
+## 戻り値: from, dir, end, marks(壁の弾痕), wall(壁で残った割合), walls(抜いた枚数), struck(当たった壁)
 ## 人に当たれば target, part, distance, damage も入る
 static func trace(space: PhysicsDirectSpaceState3D, targets: Array, from: Vector3,
 		dir: Vector3, data: WeaponData) -> Dictionary:
-	var out := {"from": from, "dir": dir, "marks": [], "wall": 1.0, "walls": 0}
+	var out := {"from": from, "dir": dir, "marks": [], "wall": 1.0, "walls": 0, "struck": []}
 	var start := 0.0
 	var skip: Array[RID] = []
 	while true:
@@ -36,6 +36,7 @@ static func trace(space: PhysicsDirectSpaceState3D, targets: Array, from: Vector
 			return out
 		out.marks.append([hit.position, hit.normal])
 		var wall: Object = hit.collider
+		out.struck.append(wall)
 		if out.walls >= data.max_walls or not wall.has_meta("density"):
 			return out
 		var path := _path_through_box(wall, hit.position, dir)
