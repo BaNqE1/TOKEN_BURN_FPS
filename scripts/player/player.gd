@@ -20,6 +20,7 @@ signal used
 signal threw(from: Vector3, velocity: Vector3)
 signal watch_next
 signal swung(from: Vector3, to: Vector3)  # ロールケーキが届く範囲。窓を割る
+signal crashed(from: Vector3, to: Vector3)  # 割れていない窓へ飛び込んだ。体が通る範囲
 signal struck(shot: Dictionary)  # ロールケーキが誰かに当たった
 signal was_hurt(damage: float, from: Vector3)
 
@@ -32,6 +33,9 @@ const RADIUS := 0.32
 const STAND_HEIGHT := 1.8
 const CROUCH_HEIGHT := 1.2
 const WORLD_MASK := 1 | 4 | 16  # 壁と、乗り物の大まかな形(map_base.gd の ROUGH)と、割れていないガラス(breakable.gd)
+
+
+const SOLID_MASK := 1 | 4      # 乗り越えの判定用。ガラスは割って通れる
 
 
 class Command:
@@ -109,6 +113,7 @@ var _vault_from := Vector3.ZERO
 var _vault_to := Vector3.ZERO
 var _vault_top := 0.0
 var _vault_time := 0.4
+var _vault_shift := Vector3.ZERO  # 窓の桟などをよけて、横へずれる分
 var _phase := 0.0
 var _sprint_latch := false  # トグル式のとき、走り続けているか
 var _sprint_grace := 0.0    # 走れない向きになっても、これだけは待つ(左右の切り返しで止まらない)
@@ -632,17 +637,17 @@ func _blocked_standing() -> bool:
 	return _overlaps(tall, global_position + Vector3.UP * (STAND_HEIGHT * 0.5 + 0.02))
 
 
-func _overlaps(shape: Shape3D, at: Vector3) -> bool:
+func _overlaps(shape: Shape3D, at: Vector3, mask := WORLD_MASK) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.transform = Transform3D(Basis.IDENTITY, at)
-	query.collision_mask = WORLD_MASK
+	query.collision_mask = mask
 	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
-func _ray(from: Vector3, to: Vector3) -> Dictionary:
+func _ray(from: Vector3, to: Vector3, mask := WORLD_MASK) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(
-			PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK))
+			PhysicsRayQueryParameters3D.create(from, to, mask))
 
 
 # ---- リーン ----
@@ -672,18 +677,23 @@ func _try_vault(wish: Vector3) -> bool:
 		return false
 	var base := global_position
 	var forward := Basis(Vector3.UP, yaw) * Vector3.FORWARD
-	var hit := _ray(base + Vector3.UP * (config.vault_min_height - 0.05),
-			base + Vector3.UP * (config.vault_min_height - 0.05) + forward * (RADIUS + config.vault_reach))
-	if hit.is_empty() or absf(hit.normal.y) > 0.1:
-		return false
-	var face: Vector3 = -hit.normal
-	if forward.dot(face) < 0.6:
-		return false
-	var wall: float = (hit.position - base).dot(face)
-	# 斜めに越えられない場所(遮蔽の端など)では、まっすぐ越える
-	if Settings.vault_along_movement and _start_vault(_vault_heading(wish, face), face, wall):
-		return true
-	return _start_vault(face, face, wall)
+	# 机や手すりのように、下が空いている物もある。低い所から順に探す
+	for height: float in [config.vault_min_height - 0.05, 0.58, 0.72, 0.85, 0.97, 1.1, config.vault_max_height - 0.05]:
+		var from := base + Vector3.UP * height
+		var hit := _ray(from, from + forward * (RADIUS + config.vault_reach), SOLID_MASK)
+		if hit.is_empty() or absf(hit.normal.y) > 0.1:
+			continue
+		var face: Vector3 = -hit.normal
+		if forward.dot(face) < 0.6:
+			continue
+		var wall: float = (hit.position - base).dot(face)
+		# 斜めに越えられない場所(遮蔽の端など)では、まっすぐ越える。窓の桟などに当たるなら、横へ少しずれる
+		if Settings.vault_along_movement and _start_vault(_vault_heading(wish, face), face, wall):
+			return true
+		for shift: float in [0.0, 0.12, -0.12, 0.24, -0.24, 0.36, -0.36]:
+			if _start_vault(face, face, wall, face.cross(Vector3.UP) * shift):
+				return true
+	return false
 
 
 ## 進行方向。壁に対して浅すぎる角度は、上限の角度まで起こす
@@ -694,11 +704,11 @@ func _vault_heading(wish: Vector3, face: Vector3) -> Vector3:
 	return face.rotated(Vector3.UP, clampf(angle, -most, most))
 
 
-func _start_vault(dir: Vector3, face: Vector3, wall: float) -> bool:
-	var base := global_position
+func _start_vault(dir: Vector3, face: Vector3, wall: float, shift := Vector3.ZERO) -> bool:
+	var base := global_position + shift
 	var slant := 1.0 / dir.dot(face)  # 斜めだと、同じ厚みでも越える距離が伸びる
 	var over := base + dir * (wall + 0.05) * slant
-	var top := _ray(over + Vector3.UP * (config.vault_max_height + 0.1), over)
+	var top := _ray(over + Vector3.UP * (config.vault_max_height + 0.1), over, SOLID_MASK)
 	if top.is_empty() or top.normal.y < 0.9:
 		return false
 	var height: float = top.position.y - base.y
@@ -706,14 +716,16 @@ func _start_vault(dir: Vector3, face: Vector3, wall: float) -> bool:
 		return false
 
 	var lift := Vector3.UP * (CROUCH_HEIGHT * 0.5 + 0.03)
+	if shift != Vector3.ZERO and _overlaps(_probe, base + lift, SOLID_MASK):
+		return false
 	var landing := Vector3.INF
 	var travel := (wall + 0.05) * slant
 	while travel <= (wall + config.vault_max_thickness + RADIUS) * slant:
 		var spot := base + dir * travel
 		# 途中に高い壁があれば通さない
-		if _overlaps(_probe, spot + Vector3.UP * height + lift):
+		if _overlaps(_probe, spot + Vector3.UP * height + lift, SOLID_MASK):
 			return false
-		if not _overlaps(_probe, spot + lift):
+		if not _overlaps(_probe, spot + lift, SOLID_MASK):
 			landing = spot
 			break
 		travel += 0.05
@@ -729,17 +741,20 @@ func _start_vault(dir: Vector3, face: Vector3, wall: float) -> bool:
 	_vault_t = 0.0
 	# 距離が長くても、ダッシュより速くは進まない
 	_vault_time = maxf(config.vault_time, base.distance_to(landing) / config.sprint_speed)
-	_vault_from = base
+	_vault_shift = shift
+	_vault_from = base - shift
 	_vault_to = landing
 	_vault_top = base.y + height + 0.03
 	velocity = Vector3.ZERO
+	var middle := Vector3.UP * (height + 0.5)  # 途中に割れていない窓があれば、体で割る
+	crashed.emit(base + middle, landing * Vector3(1, 0, 1) + Vector3.UP * base.y + middle + dir * RADIUS)
 	return true
 
 
 func _update_vault(delta: float) -> void:
 	_vault_t = minf(1.0, _vault_t + delta / _vault_time)
 	var across := smoothstep(0.15, 1.0, _vault_t)
-	var at := _vault_from.lerp(_vault_to, across)
+	var at := _vault_from.lerp(_vault_to - _vault_shift, across) + _vault_shift * smoothstep(0.0, 0.3, _vault_t)
 	if _vault_t < 0.4:
 		at.y = lerpf(_vault_from.y, _vault_top, smoothstep(0.0, 0.4, _vault_t))
 	else:

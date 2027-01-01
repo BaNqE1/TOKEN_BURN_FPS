@@ -150,6 +150,7 @@ func _physics_process(delta: float) -> void:
 			_set_phase(Phase.LIVE)
 	elif phase == Phase.LIVE:
 		time_left = maxf(0.0, time_left - delta)
+		_main.map.time = config.round_time - time_left
 	if Net.is_host:
 		_host_tick(delta)
 

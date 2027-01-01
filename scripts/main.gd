@@ -47,6 +47,7 @@ func _ready() -> void:
 	grenades.child_exiting_tree.connect(_refill)
 	player.used.connect(_use)
 	player.swung.connect(smash_between)
+	player.crashed.connect(_crash_through)
 	player.weapon.fired.connect(_break_by_shot)
 	player.watch_next.connect(_watch_next)
 	Net.roster_changed.connect(_on_roster)
@@ -269,9 +270,9 @@ func _break_by_shot(shot: Dictionary) -> void:
 			_open_hatch(i)
 
 
-## 落とし戸は、撃つと開くだけ。閉じるのは F
+## 撃つと動く仕掛け(uses の shoot)。落とし戸は開くだけで、閉じるのは F
 func _open_hatch(i: int) -> void:
-	if map.uses[i].name == "落とし戸" and not map.doors[map.uses[i].doors[0]].is_open:
+	if map.uses[i].get("shoot", false) and not map.doors[map.uses[i].doors[0]].is_open:
 		map.set_use(i, true)
 		if online():
 			Net.send_event("door", [game.round_id, i, true])
@@ -279,6 +280,16 @@ func _open_hatch(i: int) -> void:
 
 func smash_between(from: Vector3, to: Vector3) -> void:
 	smash(map.glass_between(from, to))
+
+
+## 窓へ飛び込んだ。体の幅にかかるガラスを割る
+func _crash_through(from: Vector3, to: Vector3) -> void:
+	var side := (to - from).cross(Vector3.UP).normalized() * (Player.RADIUS - 0.02)
+	var parts := {}
+	for off: Vector3 in [Vector3.ZERO, side, -side]:
+		for i: int in map.glass_between(from + off, to + off):
+			parts[i] = true
+	smash(parts.keys())
 
 
 ## 割る。自分の画面ですぐ割れ、試合中ならほかの全員にも伝える
@@ -623,5 +634,11 @@ func _physics_process(delta: float) -> void:
 		if _tick % SEND_EVERY == 0 and not lobby.visible and not Net.spectating():
 			_seq += 1
 			Net.send_state(player.snapshot().pack(_seq))
-	elif map.zone and Settings.mouse_held():
-		map.zone.tick(delta, [player.global_position])
+	elif Settings.mouse_held():
+		map.time += delta
+		if map.zone:
+			map.zone.tick(delta, [player.global_position])
+	if not online() or Net.is_host and game.hittable():
+		for i: int in map.expired(delta):  # 時間がたつと元に戻る仕掛け
+			if map.want_use(i, places(0) + places(1)) != map.doors[map.uses[i].doors[0]].is_open:
+				_decide_use(i)

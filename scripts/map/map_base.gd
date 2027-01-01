@@ -37,7 +37,11 @@ var _floors: Array[StandardMaterial3D] = []  # 西、東の陣地の床
 var zone: ControlZone                # なければ null
 var doors: Array[Door] = []
 var breakables: Array[Breakable] = []  # 窓ガラスとパソコンの画面。番号で相手に伝える
-var uses: Array[Dictionary] = []     # 触れるもの: {at: 位置の一覧, doors: 動かすドア, name: 名前}
+## 触れるもの: {at: 位置の一覧, doors: 動かすドア, name: 名前}。省いてよいもの:
+##   texts: [閉じているときの案内, 開いているときの案内]  shoot: true なら撃っても開く  hold: 開いてから自動で閉じるまでの秒数
+var uses: Array[Dictionary] = []
+var time := 0.0                      # ラウンドが動き出してからの秒数。全員でほぼ同じなので、時刻で動く仕掛けに使う
+var _held := {}                      # uses の番号 -> 開いてからの秒数
 
 
 ## side の陣地で、チームの index 人目が立つ所
@@ -346,6 +350,8 @@ func find_use(eye: Vector3, look: Vector3) -> int:
 
 func use_name(i: int) -> String:
 	var open: bool = doors[uses[i].doors[0]].is_open
+	if uses[i].has("texts"):
+		return uses[i].texts[int(open)]
 	if uses[i].name == "壁":
 		return "壁を上げる" if open else "壁を下げる"
 	if uses[i].name == "落とし戸":
@@ -368,8 +374,21 @@ func set_use(i: int, open: bool) -> void:
 		doors[index].move_to(open)
 
 
+## hold の秒数が過ぎて、元に戻す時の来た仕掛けの番号。ホスト(1人のときは自分)だけが呼ぶ
+func expired(delta: float) -> Array:
+	var out := []
+	for i in uses.size():
+		if uses[i].has("hold"):
+			_held[i] = _held.get(i, 0.0) + delta if doors[uses[i].doors[0]].is_open else 0.0
+			if _held[i] >= uses[i].hold:
+				out.append(i)
+	return out
+
+
 ## ラウンドの初めの状態に戻す。割れた窓も元に戻る
 func reset_doors() -> void:
+	time = 0.0
+	_held.clear()
 	for door in doors:
 		door.reset()
 	for each in breakables:
@@ -448,7 +467,7 @@ func _hatch(x: float, z: float, y: float, wide := 1.6) -> void:
 		_plank_look(each.look)
 		add_child(each)
 		doors.append(each)
-		uses.append({"at": [Vector3(x * side, y + 1.3, z * side), Vector3(x * side, y - 1.3, z * side)], "doors": [doors.size() - 1], "name": "落とし戸"})
+		uses.append({"at": [Vector3(x * side, y + 1.3, z * side), Vector3(x * side, y - 1.3, z * side)], "doors": [doors.size() - 1], "name": "落とし戸", "shoot": true})
 		for edge: Array in [[0.0, 1.0], [0.0, -1.0], [1.0, 0.0], [-1.0, 0.0]]:  # 黄色い縁。床と天井の両方に出す
 			for level: float in [y + 0.003, y - 0.253]:
 				var far := wide / 2 + 0.05

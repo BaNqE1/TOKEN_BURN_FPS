@@ -61,13 +61,28 @@ func _windows() -> void:
 	check("窓ガラスとパソコンの画面がたくさんある", glass.size() > 60 and screens.size() > 40, "ガラス%d 画面%d" % [glass.size(), screens.size()])
 	check("番号が並びと合っている", range(map.breakables.size()).all(func(i: int) -> bool: return map.breakables[i].get_meta("breakable") == i))
 
-	# 割れる前は人が通れない
+	# 割れる前は、歩いては通れず、ジャンプなら割って飛び込める
 	await stand(Vector3(-17.0, 0, -6.2), -PI / 2)
 	player.cmd.move = Vector2(0, 1)
-	player.cmd.jump = true
 	await seconds(0.8)
+	check("割れていない窓は、歩いては通れない", player.global_position.x < -16.2 and broken().is_empty(), "%.2f" % player.global_position.x)
+	player.cmd.jump = true
+	await seconds(1.0)
 	player.cmd = Player.Command.new()
-	check("割れていない窓は乗り越えられない", player.global_position.x < -16.2, "%.2f" % player.global_position.x)
+	check("割れていない窓へ飛び込むと、割れて中へ入る", player.global_position.x > -15.6 and broken().size() in [1, 2], "%.2f 割れた%d枚" % [player.global_position.x, broken().size()])
+	map.reset_doors()
+	for spot: Array in [[Vector3(-15.0, 3, -7.1), PI / 2, "西"], [Vector3(-11.0, 3, -9.0), 0.0, "北"], [Vector3(-1.0, 3, -9.0), 0.0, "北の桟の前"]]:
+		await stand(spot[0], spot[1])
+		player.cmd.move = Vector2(0, 1)
+		await seconds(0.3)
+		player.cmd.jump = true
+		await ticks(1)
+		player.cmd.jump = false
+		await seconds(1.4)
+		player.cmd = Player.Command.new()
+		var out: Vector3 = player.global_position
+		check("2階の%sの窓から飛び降りられる" % spot[2], out.y < 1.2 and (absf(out.x) > 16.0 or absf(out.z) > 10.0), str(out))
+	map.reset_doors()
 	await stand(Vector3(-17.0, 0, -6.2), -PI / 2)
 	var last := {}
 	var spy := func(shot: Dictionary) -> void: last.merge(shot, true)
