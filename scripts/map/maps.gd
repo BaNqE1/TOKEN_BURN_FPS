@@ -18,6 +18,7 @@ const LIST := {
 	"station": ["駅", "res://scripts/map/arena_station.gd", "56×34m  一段高いホームと、通り抜けられる木造の電車", LARGE],
 	"site": ["工事現場", "res://scripts/map/arena_site.gd", "52×34m  上から撃てる足場と、ベニヤの仕切り", LARGE],
 	"office": ["オフィス", "res://scripts/map/arena_office.gd", "46×30m  吹き抜けの2階建て。割れる窓と、撃つと開く落とし戸", LARGE],
+	"academy": ["キヴォトス学園", "res://scripts/map/arena_academy.gd", "48×32m  2階建ての校舎。通りを走る路面電車、光の盾、黒板の抜け道", LARGE],
 	"range": ["射撃場", "res://scenes/maps/test_room.tscn", "練習用"],
 }
 
