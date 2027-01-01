@@ -11,7 +11,8 @@ const HIGH := {"town": [Vector3(-12.5, 2.7, 0), Vector3(-10.2, 2.7, 0)], "heli":
 	"station": [Vector3(0, 1, 3), Vector3(-7.6, 1, 4)], "site": [Vector3(-10.5, 2.6, 1)],
 	"office": [Vector3(-7, 3, 1.5), Vector3(-7, 3, -7), Vector3(2, 3, -5.5)],
 	"academy": [Vector3(0, 3, 0), Vector3(-10, 3, -4.5), Vector3(-7.5, 3, -8.8), Vector3(1.5, 3, -6.4)],
-	"china": [Vector3(-12.5, 3, -6), Vector3(0, 3, -6), Vector3(0, 3, 0)]}
+	"china": [Vector3(-12.5, 3, -6), Vector3(0, 3, -6), Vector3(0, 3, 0)],
+	"park": [Vector3(-10, 3, -11), Vector3(0.5, 3, -10.75), Vector3(9, 3, -9.5), Vector3(-5, 2.8, -5.25), Vector3(-18, 3.3, 3)]}
 const CLIMB := 0.13  # 1マス進む間に上がれる高さ(坂)
 
 var arena: Node3D
