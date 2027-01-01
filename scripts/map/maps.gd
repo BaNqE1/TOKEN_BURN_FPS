@@ -1,8 +1,8 @@
 extends RefCounted
 ## マップの一覧。番号ではなく名前で送るので、途中に足しても対戦相手とずれない。
 
-const CONQUEST := ["brazil", "town", "office", "burner"]  # コンクエストで使えるマップ(map_base.gd の flags がある)
-const DEATHMATCH := ["park", "town", "burner"]   # チームデスマッチで使えるマップ(respawns がある)
+const CONQUEST := ["brazil", "town", "office", "burner", "sand"]  # コンクエストで使えるマップ(map_base.gd の flags がある)
+const DEATHMATCH := ["park", "town", "burner", "sand"]   # チームデスマッチで使えるマップ(respawns がある)
 const LARGE := "large"  # 4番目がこれなら広いマップ。なければCQB
 
 const LIST := {
@@ -15,6 +15,7 @@ const LIST := {
 	"small": ["小さいマップ", "res://scenes/maps/arena_01.tscn", "24×16m  すぐに接敵"],
 	"burner": ["トークン焼却場", "res://scripts/map/arena_burner.gd", "40×28m  15秒で炉が開く。乗れるベルト、回る換気扇、撃つと崩れるコインの壁"],
 	"town": ["ニュータウン", "res://scripts/map/arena_town.gd", "48×30m  2階建ての家が向かい合う通りに、戦車が2台", LARGE],
+	"sand": ["砂塵", "res://scripts/map/arena_sand.gd", "44×30m  仕掛けなし。長い通り、半開きの扉、撃ち抜ける木箱だけの真っ向勝負", LARGE],
 	"heli": ["ヘリポート", "res://scripts/map/arena_heli.gd", "54×34m  一段高い発着台と、ヘリが2機", LARGE],
 	"depot": ["補給基地", "res://scripts/map/arena_depot.gd", "50×34m  屋根に上がれる倉庫と、広場の戦車", LARGE],
 	"planks": ["長屋", "res://scripts/map/arena_planks.gd", "48×32m  薄い板の家が並ぶ。壁抜きが主役", LARGE],

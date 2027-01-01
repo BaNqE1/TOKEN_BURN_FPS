@@ -12,6 +12,7 @@ const HIGH := {"town": [Vector3(-12.5, 2.7, 0), Vector3(-10.2, 2.7, 0)], "heli":
 	"office": [Vector3(-7, 3, 1.5), Vector3(-7, 3, -7), Vector3(2, 3, -5.5)],
 	"academy": [Vector3(0, 3, 0), Vector3(-10, 3, -4.5), Vector3(-7.5, 3, -8.8), Vector3(1.5, 3, -6.4)],
 	"china": [Vector3(-12.5, 3, -6), Vector3(0, 3, -6), Vector3(0, 3, 0)],
+	"sand": [Vector3(8, 1.3, -12), Vector3(6, 1.3, -12)],
 	"burner": [Vector3(-8.5, 3, -9), Vector3(4, 3, -7.25), Vector3(-17, 3, -10.6)],
 	"park": [Vector3(-10, 3, -11), Vector3(0.5, 3, -10.75), Vector3(9, 3, -9.5), Vector3(-5, 2.88, -5.25), Vector3(-18, 3.4, 3)],
 	"brazil": [Vector3(-12, 3, 9), Vector3(0, 3, 8), Vector3(-18, 3, -9), Vector3(-5, 3, -8)]}
