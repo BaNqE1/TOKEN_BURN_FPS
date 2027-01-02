@@ -11,6 +11,7 @@ const Maps := preload("res://scripts/map/maps.gd")
 const Look := preload("res://scripts/ui/look.gd")
 const Scoreboard := preload("res://scripts/ui/scoreboard.gd")
 const MapPicker := preload("res://scripts/ui/map_picker.gd")
+const ScalePanel := preload("res://scripts/ui/scale_panel.gd")
 const Synth := preload("res://scripts/audio/synth.gd")
 const Modes := preload("res://scripts/match/modes.gd")
 const GOLD := Color(1.0, 0.78, 0.25)  # 頭に当たった印
@@ -58,6 +59,9 @@ var _map_row: Control
 var _pool_button: Button               # 対戦中: 次からのラウンドで使うマップ
 var _pool_row: Control
 var _picker := MapPicker.new()
+var _scale_panel := ScalePanel.new()
+var _scales: Button
+var _scales_row: Control
 var _map_note := Look.label("", 15, Look.SOFT)
 var _rule_choice := OptionButton.new()
 var _health := SpinBox.new()
@@ -188,6 +192,14 @@ func _build_menu() -> void:
 	_pool_row = Look.choice("マップ", _pool_button, 110)
 	box.add_child(_pool_row)
 	box.add_child(Look.choice("ルール", Look.rule_row(_rule_choice, _health, func(v: int) -> void: get_parent().choose_health(v)), 110))
+	_scales = Look.button("", func() -> void:
+		var own: bool = get_parent().can_choose_map()
+		_scale_panel.open(Settings.scales if own else Rules.scales, own))
+	_scales.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_scales.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_scales_row = Look.choice("ダメージ倍率", _scales, 110)
+	box.add_child(_scales_row)
+	_scale_panel.chosen.connect(func(scales: Array) -> void: get_parent().choose_scales(scales))
 	for each in Rules.HANDICAPS:
 		_handicap_choice.add_item(each)
 	_handicap_choice.item_selected.connect(func(index: int) -> void: get_parent().choose_handicap(index))
@@ -215,6 +227,7 @@ func _build_menu() -> void:
 	_back = Look.button("待機画面に戻る", func() -> void: get_parent().back_to_lobby())
 	outer.add_child(Look.row([_back, Look.button("ゲームを終了", func() -> void: get_tree().quit())]))
 	_menu.add_child(_picker)
+	_menu.add_child(_scale_panel)
 
 
 func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
@@ -408,6 +421,7 @@ func _in_lobby() -> bool:
 func set_menu(open: bool) -> void:
 	_menu.visible = open
 	_picker.hide()
+	_scale_panel.hide()
 	_tabs.set_tab_hidden(0, _in_lobby())
 	if open:
 		_tabs.current_tab = 1 if _in_lobby() else 0
@@ -424,9 +438,10 @@ func _input(event: InputEvent) -> void:
 	if _take_key(event):
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("menu") and (_picker.visible or get_parent().lobby.picker.visible):
-		_picker.hide()
-		get_parent().lobby.picker.hide()
+	var open := [_picker, _scale_panel, get_parent().lobby.picker, get_parent().lobby.scale_panel].filter(func(each: Control) -> bool: return each.visible)
+	if event.is_action_pressed("menu") and not open.is_empty():
+		for each: Control in open:
+			each.hide()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("menu"):
 		set_menu(not _menu.visible)
@@ -536,6 +551,8 @@ func _update_menu(main: Node, game: Node) -> void:
 	_character_choice.selected = Characters.LIST.keys().find(Settings.character if free else Characters.current)
 	_handicap_choice.selected = Settings.handicap if free else Rules.handicap
 	Look.show_rule(_rule_choice, _health, Settings.tough if free else Rules.tough, Settings.health if free else Rules.health)
+	_scales_row.visible = Settings.tough if free else Rules.tough
+	_scales.text = Rules.scale_words(Settings.scales if free else Rules.scales)
 	_map_row.visible = not main.online()
 	_pool_row.visible = main.online()
 	_pool_button.disabled = not free

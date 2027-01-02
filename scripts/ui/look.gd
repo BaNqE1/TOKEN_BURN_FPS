@@ -207,7 +207,7 @@ static func row(items: Array, gap := 8) -> HBoxContainer:
 
 
 ## 左に名前、右に操作する部品
-## ルールの一覧と、頭が2倍のときだけ出る体力の欄を並べる
+## ルールの一覧と、体力を選ぶルールのときだけ出る体力の欄を並べる
 static func rule_row(list: OptionButton, health: SpinBox, changed: Callable) -> HBoxContainer:
 	health.min_value = 100
 	health.max_value = 1000

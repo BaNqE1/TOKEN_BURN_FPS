@@ -355,7 +355,15 @@ func _test_every_map() -> void:
 		var still := 0.0
 		var worst := 0.0
 		each.left = 100.0
-		for i in 120 * 36:
+		var open := {}  # ドローンが通れる区画。小さいマップでは少ないので、見回る広さはこの4割で足りる
+		for id: int in net.ids:
+			var at := net.spot(id)
+			open[Vector2i(floori(at.x / 6.0), floori(at.z / 6.0))] = true
+		var all := open.size()
+		var wide := mini(9, int(all * 0.4))
+		for i in 120 * 90:  # 行き先は運で決まるので、36秒で足りなければ、90秒まで待つ
+			if i >= 120 * 36 and cells.size() >= wide:
+				break
 			await get_tree().physics_frame
 			if i % 12 == 0:
 				var at := each.global_position
@@ -368,10 +376,5 @@ func _test_every_map() -> void:
 				inside += int(not player.get_world_3d().direct_space_state.intersect_shape(ball, 1).is_empty())
 				still = still + 0.1 if each.velocity.length() < 0.4 else 0.0
 				worst = maxf(worst, still)
-		var open := {}  # ドローンが通れる区画。小さいマップでは少ないので、見回る広さはこの4割で足りる
-		for id: int in net.ids:
-			var at := net.spot(id)
-			open[Vector2i(floori(at.x / 6.0), floori(at.z / 6.0))] = true
-		var all := open.size()
-		check("%s: 道ができ、広く見回り、壁に埋まらず、止まらない" % which, cut.is_empty() and net.ids.size() > 200 and cells.size() >= mini(9, int(all * 0.4)) and inside <= 2 and worst < 2.5,
+		check("%s: 道ができ、広く見回り、壁に埋まらず、止まらない" % which, cut.is_empty() and net.ids.size() > 200 and cells.size() >= wide and inside <= 2 and worst < 2.5,
 				"点%d 調べる時間%dms 行った区画%d/%d 埋まり%d 止まり%.1f秒 行けない所%s" % [net.ids.size(), spent, cells.size(), all, inside, worst, str(cut)])

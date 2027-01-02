@@ -4,6 +4,7 @@ extends Node
 ## 2人が同じ人を燃やしたら、番号の小さい人だけが与え、その火が消えたらもう1人が続ける。重ねても倍にならず、時間が延びる。
 
 const KillInfo := preload("res://scripts/match/kill_info.gd")
+const Rules := preload("res://scripts/match/rules.gd")
 const Flames := preload("res://scripts/weapons/flames.gd")
 const EVERY := 0.5    # この秒数ごとに
 const DAMAGE := 5.0   # これだけ減る
@@ -105,7 +106,7 @@ func _scorch(body: Node) -> void:
 	if not body.reachable():
 		return
 	var at: Vector3 = body.global_position + Vector3.UP
-	var shot := {"target": body, "part": "burn", "damage": DAMAGE, "kind": KillInfo.GunModels.MICHIRU, "fire": true, "walls": 0, "wall": 1.0,
+	var shot := {"target": body, "part": "burn", "damage": DAMAGE * Rules.scale(Rules.SHOTGUN), "kind": KillInfo.GunModels.MICHIRU, "fire": true, "walls": 0, "wall": 1.0,
 			"end": at, "distance": at.distance_to(_main.player.eye_position())}
 	shot.killed = body.take_hit(shot)
 	hit.emit(shot)

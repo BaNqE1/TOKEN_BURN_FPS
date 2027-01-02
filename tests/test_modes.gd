@@ -475,9 +475,10 @@ func _test_messages() -> void:
 		for title: String in ["revive", "exposed", "restore", "balance", "enter"]:
 			game.lives.receive(title, bad, 1)
 	check("おかしな復活の知らせは使わない", player.life == before)
-	check("始まりの知らせは、モードとマップの組を確かめる", game.start_fits([1, 1.0, 0, 0, "town", 0, 0, 1, 1, "arona", 1, 1])
-			and not game.start_fits([1, 1.0, 0, 0, "open", 0, 0, 1, 1, "arona", 1, 1]) and not game.start_fits([1, 1.0, 0, 0, "town", 0, 0, 1, 1, "arona", 7, 1])
-			and not game.start_fits([1, 1.0, 0, 0, "town", 0, 0, 1, 1, "arona", 1, 0]))
+	check("始まりの知らせは、モードとマップの組を確かめる", game.start_fits([1, 1.0, 0, 0, "town", 0, 0, 1, 1, "arona", 1, 1, Rules.standard()])
+			and not game.start_fits([1, 1.0, 0, 0, "open", 0, 0, 1, 1, "arona", 1, 1, Rules.standard()]) and not game.start_fits([1, 1.0, 0, 0, "town", 0, 0, 1, 1, "arona", 7, 1, Rules.standard()])
+			and not game.start_fits([1, 1.0, 0, 0, "town", 0, 0, 1, 1, "arona", 1, 0, Rules.standard()])
+			and not game.start_fits([1, 1.0, 0, 0, "town", 0, 0, 1, 1, "arona", 1, 1, [200, 60]]) and not game.start_fits([1, 1.0, 0, 0, "town", 0, 0, 1, 1, "arona", 1, 1, [99999, 60, 100, 100, 100, 100]]))
 	game.phase = game.Phase.IDLE
 
 

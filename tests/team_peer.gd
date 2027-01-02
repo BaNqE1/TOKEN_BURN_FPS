@@ -31,6 +31,8 @@ func _ready() -> void:
 	Settings.map = "arena"
 	Settings.shuffle = false
 	Settings.tough = false
+	if me == 0:
+		Settings.scales = [300, 60, 100, 100, 50, 100]
 	Settings.handicap = 0
 	main = load("res://scenes/main.tscn").instantiate()
 	main.get_node("Player").local_input = false
@@ -93,6 +95,7 @@ func healths() -> String:
 func _on_phase(phase: int) -> void:
 	if phase == game.Phase.FREEZE and game.round_id > 0:
 		var at: Vector3 = main.player.global_position
+		line(["scales", game.round_id, "/".join(main.Rules.scales.map(str))])
 		line(["start", game.round_id, snappedf(at.x, 0.1), snappedf(at.z, 0.1), main.living(0), main.living(1)])
 	if phase != game.Phase.LIVE:
 		return
@@ -155,11 +158,12 @@ func _on_phase(phase: int) -> void:
 			if me == 0:  # 試合中に選び直した分は、待機画面にも伝わる
 				main.choose_map("small")
 				main.choose_rule(true)
+				main.choose_scales([150, 80, 100, 70, 40, 200])
 			await wait(0.3)
 			if me == 1:
 				main.back_to_lobby()
 			await wait(0.9)
-			line(["back", main.lobby.visible, game.running(), Net.paired(), main.online(), main.map_name, main.Rules.tough])
+			line(["back", main.lobby.visible, game.running(), Net.paired(), main.online(), main.map_name, main.Rules.tough, "/".join(main.Rules.scales.map(str))])
 			await wait(0.3)
 			get_tree().quit()
 

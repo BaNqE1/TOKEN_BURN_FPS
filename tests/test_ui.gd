@@ -87,6 +87,7 @@ func _test_lobby() -> void:
 	Net.is_host = true
 	Rules.use(200)
 	people(0, 0)
+	Settings.tough = true
 	lobby.refresh()
 	await fits("待機画面(1人)", lobby)
 	for button: Button in lobby._start.find_children("*", "Button", true, false):
@@ -123,6 +124,13 @@ func _test_picker() -> void:
 		check("決定は、スクロールの外にあって押せる", ok.is_visible_in_tree() and not ok.disabled and not _in_scroll(ok))
 		main.lobby.picker.hide()
 	GameModes.use(GameModes.ROUNDS)
+	var scales: Control = main.lobby.scale_panel
+	for free: bool in [true, false]:
+		scales.open([200, 60, 100, 100, 50, 100], free)
+		await fits("ダメージの倍率(%s)" % ("選ぶ人" if free else "見るだけの人"), scales)
+		check("決定は、選べる人にだけ出る", scales._ok.visible == free and scales._spins.all(func(s: SpinBox) -> bool: return s.editable == free))
+	check("開いた値が、そのまま返る", scales.values() == [200, 60, 100, 100, 50, 100], str(scales.values()))
+	scales.hide()
 
 
 func _test_menu() -> void:

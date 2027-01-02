@@ -240,7 +240,7 @@ func _shoot(target: Dummy) -> void:
 		Net.send_event("drone_shot", [_main.game.round_id, own.serial, end], false)
 	if best.is_empty() or best.part == "shield":  # 盾は、いつもどおり止める
 		return
-	var shot := {"target": best.target, "part": info.kill_part, "damage": data.damage, "walls": 0, "wall": 1.0, "end": end, "distance": best.distance}
+	var shot := {"target": best.target, "part": info.kill_part, "damage": data.damage * Rules.scale(Rules.OTHER), "walls": 0, "wall": 1.0, "end": end, "distance": best.distance}
 	shot.killed = best.target.take_hit(shot)
 	if shot.killed:
 		hit.emit(shot)

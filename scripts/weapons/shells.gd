@@ -44,7 +44,7 @@ func _heard(who: int, from: Vector3) -> void:
 
 
 func _power() -> float:
-	return mech.power()
+	return mech.power() * super()
 
 
 func _direct(target: Node, shell: Node) -> float:

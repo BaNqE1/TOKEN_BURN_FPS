@@ -92,7 +92,7 @@ func _ready() -> void:
 			restart_practice())
 	Net.event_received.connect(_on_event)
 	Rules.handicap = Settings.handicap
-	Rules.use(Settings.rule())
+	_use_my_rule()
 	Modes.use(mode())
 	dress(Settings.character)
 	apply_loadout()
@@ -104,6 +104,7 @@ func _ready() -> void:
 	lobby.rule_chosen.connect(choose_rule)
 	lobby.mode_chosen.connect(choose_mode)
 	lobby.health_chosen.connect(choose_health)
+	lobby.scales_chosen.connect(choose_scales)
 	_health_wait.one_shot = true
 	_health_wait.timeout.connect(func() -> void: choose_rule(Settings.tough))
 	add_child(_health_wait)
@@ -222,17 +223,33 @@ func choose_rule(tough: bool) -> void:
 	Settings.tough = tough
 	Settings.save()
 	if _between_matches():
-		Rules.use(Settings.rule())
+		_use_my_rule()
 		show_map(map_name)  # 的と自分の体力を入れ直す
 		_tell_map()
 
 
-## 頭が2倍のルールの体力を選ぶ。矢印を続けて押す間は待ち、止まってからマップを作り直す
+## 体力を選ぶルールの体力を選ぶ。矢印を続けて押す間は待ち、止まってからマップを作り直す
 func choose_health(value: int) -> void:
 	if online() and not Net.is_host:
 		return
 	Settings.health = value
 	_health_wait.start(0.3)
+
+
+## 体力を選ぶルールの、ダメージの倍率を選ぶ。試合中なら次のラウンドから変わる
+func choose_scales(scales: Array) -> void:
+	if not Rules.valid_scales(scales) or (online() and not Net.is_host):
+		return
+	Settings.scales = scales
+	Settings.save()
+	if _between_matches():
+		_use_my_rule()
+		_tell_map()
+
+
+func _use_my_rule() -> void:
+	Rules.use(Settings.rule())
+	Rules.scales = Settings.scales.duplicate()
 
 
 ## 人数が少ない側へのハンデを選ぶ。試合中なら次のラウンドから変わる
@@ -282,7 +299,7 @@ func _tell_map() -> void:
 
 
 func _map_words() -> Array:
-	return [map_name, my_pool(), Settings.rule(), Settings.handicap, Settings.character, mode()]
+	return [map_name, my_pool(), Settings.rule(), Settings.handicap, Settings.character, mode(), Settings.scales]
 
 
 ## 次のラウンドのマップ。ホストだけが決める。2枚以上選んであれば、全部を1回ずつ使い切るまで同じものは出ない
@@ -429,7 +446,7 @@ func _stop_match() -> void:
 		open_lobby()
 	if Net.is_host and online():
 		Rules.handicap = Settings.handicap
-		Rules.use(Settings.rule())  # 試合中に選び直した分を、待機画面にも反映する
+		_use_my_rule()  # 試合中に選び直した分を、待機画面にも反映する
 		dress(Settings.character)
 		if (mode() != Modes.ROUNDS or not Settings.shuffle) and map_name != _my_map():
 			show_map(_my_map())
@@ -483,10 +500,11 @@ func _change_seat(id: int, partner: int) -> void:
 
 
 func _on_event(title: String, d: Array, who: int) -> void:
-	if title == "map" and online() and not Net.is_host and d.size() == 6 and d[0] is String and d[5] is int and Modes.valid(d[5]) and d[0] in Modes.maps(d[5]) \
+	if title == "map" and online() and not Net.is_host and d.size() == 7 and Rules.valid_scales(d[6]) and d[0] is String and d[5] is int and Modes.valid(d[5]) and d[0] in Modes.maps(d[5]) \
 			and not Maps.clean(d[1]).is_empty() and d[2] is int and Rules.valid(d[2]) and d[3] is int and Characters.valid(d[4]) and _between_matches():
 		pool = Maps.clean(d[1])
 		Rules.use(d[2])
+		Rules.scales = d[6]
 		Rules.handicap = clampi(d[3], 0, Rules.HANDICAPS.size() - 1)
 		dress(d[4])
 		var change: bool = Modes.current != d[5]
@@ -636,7 +654,7 @@ func _on_joined() -> void:
 	show_map(_my_map() if Net.is_host else "arena")
 	if Net.is_host:
 		Rules.handicap = Settings.handicap
-		Rules.use(Settings.rule())
+		_use_my_rule()
 		dress(Settings.character)
 		_bag.clear()
 		_tell_map()
@@ -663,7 +681,7 @@ func _on_left() -> void:
 	lobby.away = false
 	player.can_third_person = true
 	Rules.handicap = Settings.handicap
-	Rules.use(Settings.rule())
+	_use_my_rule()
 	dress(Settings.character)
 	Modes.use(mode())
 	show_map(_my_map())

@@ -14,6 +14,7 @@ signal character_chosen(title: String)
 signal mode_chosen(mode: int)
 signal rule_chosen(tough: bool)
 signal health_chosen(value: int)
+signal scales_chosen(scales: Array)
 signal handicap_chosen(kind: int)
 
 const Stage := preload("res://scripts/ui/lobby_stage.gd")
@@ -24,6 +25,7 @@ const Maps := preload("res://scripts/map/maps.gd")
 const MatchConfig := preload("res://scripts/match/match_config.gd")
 const Look := preload("res://scripts/ui/look.gd")
 const MapPicker := preload("res://scripts/ui/map_picker.gd")
+const ScalePanel := preload("res://scripts/ui/scale_panel.gd")
 const Modes := preload("res://scripts/match/modes.gd")
 const PANEL_WIDTH := 500.0
 
@@ -54,6 +56,9 @@ var _names: Array[Label] = [Label.new(), Label.new()]
 var _gear: Array[OptionButton] = []
 var _map: Button           # 押すとマップを選ぶ画面が開く
 var picker := MapPicker.new()
+var scale_panel := ScalePanel.new()
+var _scales: Button
+var _scales_row: Control
 var _map_note := Label.new()
 var _mode := OptionButton.new()
 var _goal := Look.label("", 17)  # 今の人数での目標。チームデスマッチのときだけ出す
@@ -86,6 +91,7 @@ func _ready() -> void:
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_root.add_child(label)
 	_root.add_child(picker)
+	_root.add_child(scale_panel)
 	Net.room_ready.connect(func(code: String) -> void:
 		_code.text = code
 		refresh())
@@ -170,6 +176,14 @@ func _build_panel() -> void:
 		rule_chosen.emit(index == 1)
 		refresh())
 	box.add_child(Look.choice("ルール", Look.rule_row(_rule, _health, health_chosen.emit)))
+	_scales = Look.button("", func() -> void: scale_panel.open(Rules.scales if _map.disabled else Settings.scales, not _map.disabled))
+	_scales.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_scales.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_scales_row = Look.choice("倍率", _scales)
+	box.add_child(_scales_row)
+	scale_panel.chosen.connect(func(scales: Array) -> void:
+		scales_chosen.emit(scales)
+		refresh())
 	for each in Rules.HANDICAPS:
 		_handicap.add_item(each)
 	_handicap.item_selected.connect(func(index: int) -> void:
@@ -361,6 +375,8 @@ func refresh() -> void:
 	_line.visible = not paired
 	_intro.visible = not paired and not _other.visible  # 一覧が全部入るように
 	Look.show_rule(_rule, _health, Rules.tough if _rule.disabled else Settings.tough, Rules.health if _rule.disabled else Settings.health)
+	_scales_row.visible = Rules.tough if _map.disabled else Settings.tough
+	_scales.text = Rules.scale_words(Rules.scales if _map.disabled else Settings.scales)
 	if _map.disabled:
 		picker.hide()
 	_map_note.text = (Maps.LIST[pool[0]][2] if pool.size() == 1 else "、".join(pool.map(func(k: String) -> String: return Maps.LIST[k][0])) if pool.size() <= 3 else "%sごとに変わります。同じマップは続きません" % ("試合" if Modes.respawning() else "ラウンド")) + ("\nキャラ、モード、マップ、ルールは部屋を作った人が選び、全員共通です" if _map.disabled else "")

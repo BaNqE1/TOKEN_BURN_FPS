@@ -5,6 +5,7 @@ extends Node3D
 const Grenade := preload("res://scripts/weapons/grenade.gd")
 const GrenadeData := preload("res://scripts/weapons/grenade_data.gd")
 const Dummy := preload("res://scripts/player/dummy.gd")
+const Rules := preload("res://scripts/match/rules.gd")
 
 const LIFT := 0.08
 
@@ -78,7 +79,7 @@ func _explode(at: Vector3, from: Node = null) -> void:
 
 ## 威力の倍率
 func _power() -> float:
-	return 1.0
+	return Rules.scale(Rules.OTHER)
 
 
 ## 直撃した相手が、爆風の代わりに受けるダメージ。グレネードにはない

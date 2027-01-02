@@ -13,6 +13,7 @@ other_ammo = ExtResource("2")
 pellets = 12
 pellet_spread = 2.1
 head_kills = false
+shotgun = true
 move_scale = 0.97
 chest_damage = 14.0
 belly_damage = 14.0

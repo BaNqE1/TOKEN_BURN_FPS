@@ -2,6 +2,7 @@ extends Node
 ## 個人設定(感度・視野角・装備)とキー割り当て。user://settings.cfg に保存する。
 
 const Characters := preload("res://scripts/player/characters.gd")
+const Rules := preload("res://scripts/match/rules.gd")
 const PATH := "user://settings.cfg"
 const DEG_PER_COUNT := 0.022  # CSと同じ換算。CSの感度をそのまま使える
 const LEVEL := 70.0  # 種類ごとの音量の初期値。この値で、音は元の大きさのまま
@@ -57,8 +58,9 @@ var mode := 0          # 部屋を作ったときの対戦モード。modes.gd �
 var mode_pools := {}   # モードの名前 -> そのモードで前に選んだマップの一覧。「殲滅・制圧」は map と pool
 var handicap := 0      # 部屋を作ったときの、人数が少ない側へのハンデ。rules.gd の HANDICAPS の番号
 var character := "arona"  # 部屋を作ったときに、全員が使うキャラ。characters.gd の名前
-var tough := false    # true なら、部屋を作ったときに頭が2倍のルールにする
+var tough := false    # true なら、部屋を作ったときに体力と倍率を選ぶルールにする
 var health := 200     # そのときの体力
+var scales := Rules.standard()  # そのときのダメージの倍率(%)。rules.gd の SCALES の順
 var details := false  # true なら、速さや姿勢も画面に出す
 var binds := {}      # 操作 -> [番号, 番号]。0 は空き
 var read_only := false:  # テスト用。true なら保存せず、保存してあったモードも使わない
@@ -67,6 +69,7 @@ var read_only := false:  # テスト用。true なら保存せず、保存して
 		if value:
 			mode = 0
 			mode_pools = {}
+			scales = Rules.standard()
 
 
 ## 開発用: tools/test_window.sh から開いた画面。マウスを捕まえず、ほかのゲームの邪魔をしない
@@ -116,6 +119,8 @@ func _enter_tree() -> void:
 		elif file.get_value("play", "health", 300) != 300:  # 300 は前の初期値。選んだ値だけ引き継ぐ
 			health = clampi(file.get_value("play", "health"), 100, 1000)
 		tough = file.get_value("play", "tough", tough) == true
+		var chosen: Variant = file.get_value("play", "scales", scales)
+		scales = chosen if Rules.valid_scales(chosen) else Rules.standard()
 		mode = clampi(file.get_value("play", "mode", mode), 0, 2)
 		var kept: Variant = file.get_value("play", "mode_pools", {})
 		mode_pools = kept if kept is Dictionary else {}
@@ -208,6 +213,7 @@ func save() -> void:
 	file.set_value("play", "pool", pool)
 	file.set_value("play", "tough", tough)
 	file.set_value("play", "head2_health", health)
+	file.set_value("play", "scales", scales)
 	file.set_value("play", "handicap", handicap)
 	file.set_value("play", "mode", mode)
 	file.set_value("play", "mode_pools", mode_pools)

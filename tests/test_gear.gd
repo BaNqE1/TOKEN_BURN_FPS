@@ -124,6 +124,7 @@ func _test_new_guns() -> void:
 		Rules.use(hp)
 		await reset(Vector3(0, 0, 6.5))
 		check("体力%dで始まり、頭は一撃にならない" % hp, player.health == hp and not Loadout.PRIMARY[1].instant_head())
+	_test_scales()
 	check("おかしな体力は受け取らない", Rules.valid(0) and Rules.valid(450) and not Rules.valid(-5) and not Rules.valid(50) and not Rules.valid(5000))
 	Rules.use(0)
 	await reset(Vector3(0, 0, 6.5))
@@ -849,3 +850,30 @@ func _blast_walls(space: PhysicsDirectSpaceState3D, data: Resource) -> void:
 	check("爆発の見た目も、壁の手前で止まる", ball.get_aabb().position.z * 1.05 > -0.5 and ball.get_aabb().end.z > 0.95 and ball.get_aabb().position.y * 1.05 > -0.9, str(ball.get_aabb()))
 	bombs.free()
 	slab.free()
+
+
+## 体力を選ぶルールの、ダメージの倍率
+func _test_scales() -> void:
+	const Rules := preload("res://scripts/match/rules.gd")
+	var grenades: Node = Grenades.new()
+	var shells: Node = preload("res://scripts/weapons/shells.gd").new()
+	var guns := (Loadout.PRIMARY + Loadout.SIDEARM + [Loadout.TWIN, Loadout.PRIMARY[7].other_ammo]).filter(func(d: Resource) -> bool: return not d.shield)
+	var took := func(d: Resource) -> Array: return ["chest", "belly", "head", "shin_l"].map(func(p: String) -> float: return d.final_damage(p, 5.0, 1.0))
+	Rules.use(200)
+	check("標準の倍率は、頭2倍、手足0.6倍", guns.all(func(d: Resource) -> bool: return took.call(d) == [d.chest_damage, d.belly_damage, d.chest_damage * 2.0, d.chest_damage * 0.6]))
+	check("ショットガンは3種類、連射は7種類に分かれる", guns.filter(func(d: Resource) -> bool: return d.shotgun).size() == 3 and guns.filter(func(d: Resource) -> bool: return d.automatic).size() == 7,
+			str(guns.filter(func(d: Resource) -> bool: return d.automatic).map(func(d: Resource) -> String: return d.display_name)))
+	Rules.scales = [300, 100, 150, 80, 50, 200]
+	check("種類ごとの威力と、頭と手足の倍率が効く", guns.all(func(d: Resource) -> bool:
+		var power := 0.5 if d.shotgun else 1.5 if d.automatic else 0.8
+		var got: Array = took.call(d)
+		return is_equal_approx(got[0], d.chest_damage * power) and is_equal_approx(got[1], d.belly_damage * power) and is_equal_approx(got[2], got[0] * 3.0) and is_equal_approx(got[3], got[0])))
+	check("グレネードとメカの榴弾にも、別の倍率が効く", grenades._power() == 2.0 and is_equal_approx(shells._power(), shells.mech.power() * 2.0))
+	Rules.use(0)
+	check("頭が一撃のルールでは、倍率は効かない", guns.all(func(d: Resource) -> bool: return d.power() == 1.0) and Loadout.PRIMARY[3].final_damage("head", 3.0, 1.0) == Loadout.PRIMARY[3].chest_damage * 2.0 and grenades._power() == 1.0)
+	check("おかしな倍率は受け取らない", Rules.valid_scales([200, 60, 100, 100, 100, 100]) and not Rules.valid_scales([200, 60, 100]) and not Rules.valid_scales([200, 60, 100, 100, 100, 0])
+			and not Rules.valid_scales([200.0, 60, 100, 100, 100, 100]) and not Rules.valid_scales(5))
+	check("変えた所だけを短く出す", Rules.scale_words(Rules.standard()) == "標準" and Rules.scale_words([250, 60, 100, 100, 50, 100]) == "頭2.5 散弾0.5")
+	Rules.scales = Rules.standard()
+	grenades.free()
+	shells.free()

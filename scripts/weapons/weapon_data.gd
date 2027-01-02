@@ -22,9 +22,10 @@ const Rules := preload("res://scripts/match/rules.gd")
 @export_group("ダメージ (体力100)")
 @export var chest_damage := 32.0
 @export var belly_damage := 32.0
-@export_range(0, 1) var limb_scale := 0.6  ## 腕と脚は、胸のダメージのこの倍率
+@export_range(0, 1) var limb_scale := 0.6  ## 腕と脚は、胸のダメージのこの倍率。体力を選ぶルールでは、ルールの倍率を使う
 
-@export var head_kills := true           ## 頭に当たれば1発で倒す。頭が2倍のルールでは効かない
+@export var head_kills := true           ## 頭に当たれば1発で倒す。体力を選ぶルールでは効かない
+@export var shotgun := false             ## ショットガン。ルールの「ショットガンの威力」が効く
 @export var mech_scale := 1.0            ## メカのシールドに与えるダメージの倍率。1より大きい銃では、乗り手の頭も同じダメージになる
 @export var shield_stagger := 0.0        ## 弾が盾に当たったとき、盾をのけぞらせる時間(秒)
 
@@ -80,7 +81,7 @@ const Rules := preload("res://scripts/match/rules.gd")
 	Vector2(-0.22, 0.26), Vector2(-0.18, 0.26), Vector2(-0.08, 0.26), Vector2(0.06, 0.26), Vector2(0.12, 0.26)])
 @export var recoil_random := 0.0        ## 連射が続くと加わる、読めない揺れ(度)。最初の2発には付かない
 @export var recoil_scale := 1.0         ## 全体の強さ。まずここを動かす
-@export_range(0, 1) var tough_recoil := 1.0  ## 頭が2倍で、体力が Rules.TOUGH_HEALTH 以上のときの反動の倍率
+@export_range(0, 1) var tough_recoil := 1.0  ## 体力を選ぶルールで、 Rules.TOUGH_HEALTH 以上のときの反動の倍率
 @export_range(0, 1) var crouch_recoil := 1.0  ## しゃがんで撃つときの反動の倍率
 @export var kick_time := 0.04
 @export var recover_delay := 0.1
@@ -88,20 +89,30 @@ const Rules := preload("res://scripts/match/rules.gd")
 @export var pattern_reset_time := 0.3
 
 
+## ルールで選んだ威力の倍率
+func power() -> float:
+	return Rules.scale(Rules.SHOTGUN if shotgun else Rules.AUTO if automatic else Rules.SINGLE)
+
+
+## 距離と壁で減る前のダメージ
 func part_damage(part: String) -> float:
+	return _base(part) * power()
+
+
+func _base(part: String) -> float:
 	if part == "head":
-		return INF if instant_head() else chest_damage * Rules.HEAD_SCALE
+		return INF if instant_head() else chest_damage * Rules.scale(Rules.HEAD)
 	if part == "shield":
 		return 0.0
 	if part == "mech_head":  # メカに乗っている人。シールドが受けるので、頭でも1発にはならない
-		return chest_damage * (Rules.HEAD_SCALE if mech_scale == 1.0 else mech_scale)
+		return chest_damage * (Rules.scale(Rules.HEAD) if mech_scale == 1.0 else mech_scale)
 	if part == "mech":
 		return chest_damage * mech_scale
 	if part in ["chest", "neck", "drone_body", "uav_body"]:
 		return chest_damage
 	if part == "belly" or part == "skirt":  # キャラの腰まわりは腹と同じ
 		return belly_damage
-	return chest_damage * limb_scale
+	return chest_damage * (Rules.scale(Rules.LIMB) if Rules.tough else limb_scale)
 
 
 ## 頭に当たったら、残り体力に関係なく倒すか

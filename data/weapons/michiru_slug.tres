@@ -10,6 +10,7 @@ bolt_action = true
 ammo_name = "炎スラグ"
 burns = true
 head_kills = false
+shotgun = true
 move_scale = 0.97
 chest_damage = 64.0
 belly_damage = 58.0

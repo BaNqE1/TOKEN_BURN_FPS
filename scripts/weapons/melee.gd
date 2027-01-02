@@ -3,6 +3,7 @@ extends RefCounted
 ## 銃と同じく、命中は殴った側の画面で決める。
 
 const MeleeData := preload("res://scripts/weapons/melee_data.gd")
+const Rules := preload("res://scripts/match/rules.gd")
 const WORLD_MASK := 1 | 8  # 壁と、map_base.gd の EXACT
 const BLOCKED := "shield_break"  # 盾に当たったときの部位の名前。盾がのけぞる
 
@@ -65,7 +66,7 @@ static func strike(space: PhysicsDirectSpaceState3D, targets: Array, eye: Vector
 			if not space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, spot, WORLD_MASK)).is_empty():
 				continue
 			best = off
-			out = {"target": target, "part": "melee", "damage": data.damage, "distance": eye.distance_to(spot), "walls": 0, "wall": 1.0}
+			out = {"target": target, "part": "melee", "damage": data.damage * Rules.scale(Rules.OTHER), "distance": eye.distance_to(spot), "walls": 0, "wall": 1.0}
 		if out.get("target") == target and _blocked(target, eye, middle):
 			out.part = BLOCKED
 			out.damage = 0.0

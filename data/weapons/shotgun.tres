@@ -10,6 +10,7 @@ bolt_action = true
 pellets = 12
 pellet_spread = 1.9
 head_kills = false
+shotgun = true
 move_scale = 0.97
 chest_damage = 20.0
 belly_damage = 20.0

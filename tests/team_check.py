@@ -59,5 +59,6 @@ lives = [[float(get(i, "live", n)[1]) for i in range(4 if n == 1 else 5)] for n 
 gaps = [(max(l) - min(l)) * 1000 for l in lives]
 check("全員が同時に動き出す", len(gaps) == 3 and max(gaps) < 70, "ずれms " + " ".join(f"{g:.0f}" for g in gaps))
 same("1人抜けても続く", (0, 1, 2, 4), "short", ["true", "3", "1", "1"])
-same("片方のチームが全員抜けると、全員がつながったまま待機画面へ", (0, 1, 2, 4), "back", ["true", "false", "true", "true", "small", "true"])
+same("片方のチームが全員抜けると、全員がつながったまま待機画面へ", (0, 1, 2, 4), "back", ["true", "false", "true", "true", "small", "true", "150/80/100/70/40/200"])
+same("ダメージの倍率は、始まりの知らせで全員に伝わる", range(4), "scales", ["1", "300/60/100/100/50/100"], 1)
 print(f"失敗: {bad}件")
